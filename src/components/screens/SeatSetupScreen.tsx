@@ -163,9 +163,9 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
   const renderSeatRow = (seat: (typeof seats)[number]) => (
     <div
       key={seat.seatNumber}
-      className="flex h-12 items-center gap-2 rounded-md border border-subtle bg-surface px-2"
+      className="group flex h-12 items-center gap-2 rounded-md border border-subtle bg-surface px-2 transition-colors focus-within:border-sheriff focus-within:bg-elevated"
     >
-      <span className="w-6 shrink-0 text-center text-[14px] font-semibold tabular-nums text-sheriff">
+      <span className="w-7 shrink-0 text-center text-[14px] font-semibold tabular-nums text-secondary transition-colors group-focus-within:text-sheriff">
         {formatSeatNum(seat.seatNumber)}
       </span>
       <input
@@ -189,7 +189,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
       {/* 1. 頂部板子摘要列 */}
-      <section className="shrink-0 space-y-2 border-b border-subtle pb-2">
+      <section className="shrink-0 space-y-2 border-b border-subtle pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[18px] font-semibold leading-6 text-primary">
@@ -200,14 +200,14 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
               <span className="mx-1.5 text-muted">·</span>
               <span>{formatBoardRoleList(board)}</span>
             </div>
-            <div className="mt-0.5 text-[11px] text-sheriff">{modeDescriptor.shortTitle}</div>
+            <div className="mt-0.5 text-[12px] text-secondary">{modeDescriptor.shortTitle}</div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={goToBoardSelect}
-              className="min-h-11 rounded-md border border-subtle bg-surface px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
+              className="tap min-h-11 rounded-md border border-subtle bg-surface px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
             >
               換板
             </button>
@@ -217,7 +217,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                 setSettingsTab('rules');
                 setSettingsOpen(true);
               }}
-              className="min-h-11 rounded-md border border-subtle bg-surface px-3 text-[12px] font-semibold text-primary hover:border-strong"
+              className="tap min-h-11 rounded-md border border-subtle bg-surface px-3 text-[12px] font-semibold text-primary hover:border-strong"
             >
               細節設定
             </button>
@@ -234,10 +234,10 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                   setBoardPlayerCount(cnt);
                   setStartError(null);
                 }}
-                className={`min-h-10 shrink-0 rounded-md px-3 text-[12px] font-semibold tabular-nums transition ${
+                className={`tap-cell min-h-10 shrink-0 rounded-md px-3 text-[12px] font-semibold tabular-nums ${
                   seats.length === cnt
-                    ? 'bg-sheriff text-inverse'
-                    : 'border border-subtle bg-surface text-secondary hover:border-strong'
+                    ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
+                    : 'border border-transparent bg-surface text-secondary hover:bg-elevated'
                 }`}
               >
                 {cnt}人
@@ -259,7 +259,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                   setSettingsTab('special');
                   setSettingsOpen(true);
                 }}
-                className="text-[12px] font-semibold text-wolf hover:underline"
+                className="-mx-2 min-h-10 rounded-md px-2 text-[12px] font-semibold text-wolf transition-colors hover:bg-elevated"
               >
                 傑克性別／第二身分
               </button>
@@ -268,7 +268,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
               <button
                 type="button"
                 onClick={() => setConfirmClearNicknamesOpen(true)}
-                className="text-[12px] font-medium text-muted hover:text-wolf"
+                className="-mx-2 min-h-10 rounded-md px-2 text-[12px] font-medium text-muted transition-colors hover:bg-elevated hover:text-wolf"
               >
                 清空暱稱
               </button>
@@ -285,7 +285,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
       {/* 3. 底部單一主按鈕區 */}
       <footer className="shrink-0 space-y-2 border-t border-subtle pt-2">
         {startError && (
-          <div className="border-l-2 border-wolf bg-wolf-tint px-3 py-1.5 text-[12px] text-wolf">
+          <div className="anim-fade border-l-2 border-wolf bg-wolf-tint px-3 py-1.5 text-[12px] text-wolf">
             {startError}
           </div>
         )}
@@ -295,7 +295,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
             <button
               type="button"
               onClick={onOpenQA}
-              className="min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3.5 text-[14px] font-medium text-secondary hover:border-strong hover:text-primary"
+              className="tap min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3.5 text-[14px] font-medium text-secondary hover:border-strong hover:text-primary"
             >
               規則
             </button>
@@ -308,7 +308,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                 updateHostMode({ controlMode: 'central_control' });
                 setStartError(null);
               }}
-              className="min-h-12 flex-1 rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90"
+              className="tap min-h-12 flex-1 rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90"
             >
               切回單機中央操作
             </button>
@@ -316,7 +316,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
             <button
               type="button"
               onClick={handleStartGame}
-              className="min-h-12 flex-1 rounded-md bg-good px-4 text-[14px] font-semibold text-inverse transition hover:opacity-90"
+              className="tap min-h-12 flex-1 rounded-md bg-good px-4 text-[14px] font-semibold text-inverse hover:opacity-90"
             >
               {hostMode.dealMode === 'physical_deal' ? '進入第一夜' : '隨機發牌並傳閱'}
             </button>
@@ -343,7 +343,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                   key={tab.id}
                   type="button"
                   onClick={() => setSettingsTab(tab.id)}
-                  className={`min-h-11 rounded-md px-2 text-[12px] font-semibold transition ${
+                  className={`min-h-11 tap rounded-md px-2 text-[12px] font-semibold ${
                     active ? 'bg-elevated text-primary' : 'text-secondary hover:text-primary'
                   }`}
                 >
@@ -371,7 +371,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                         key={String(opt.value)}
                         type="button"
                         onClick={() => updateRuleOverrides({ enableSheriff: opt.value })}
-                        className={`min-h-11 rounded-md px-3 text-[12px] font-semibold transition ${
+                        className={`min-h-11 tap rounded-md px-3 text-[12px] font-semibold ${
                           active
                             ? 'border-selected-sheriff bg-sheriff-tint text-primary'
                             : 'border border-subtle bg-canvas text-secondary hover:border-strong'
@@ -396,7 +396,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                           key={opt.value}
                           type="button"
                           onClick={() => updateRuleOverrides({ badgeSwallowRule: opt.value })}
-                          className={`min-h-11 rounded-md px-3 text-[12px] font-semibold transition ${
+                          className={`min-h-11 tap rounded-md px-3 text-[12px] font-semibold ${
                             active
                               ? 'border-selected-sheriff bg-sheriff-tint text-primary'
                               : 'border border-subtle bg-canvas text-secondary hover:border-strong'
@@ -457,7 +457,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                         key={opt.value}
                         type="button"
                         onClick={() => updateRuleOverrides({ victoryMode: opt.value })}
-                        className={`min-h-11 rounded-md px-3 text-[12px] font-semibold transition ${
+                        className={`min-h-11 tap rounded-md px-3 text-[12px] font-semibold ${
                           active
                             ? 'border-selected-sheriff bg-sheriff-tint text-primary'
                             : 'border border-subtle bg-canvas text-secondary hover:border-strong'
@@ -489,7 +489,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                           onClick={() =>
                             updateRuleOverrides({ sheriffUseDeadSideOnDeath: opt.value })
                           }
-                          className={`min-h-11 rounded-md px-2 text-[12px] font-semibold transition ${
+                          className={`min-h-11 tap rounded-md px-2 text-[12px] font-semibold ${
                             active
                               ? 'border-selected-sheriff bg-sheriff-tint text-primary'
                               : 'border border-subtle bg-canvas text-secondary hover:border-strong'
@@ -515,7 +515,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                           key={opt.value}
                           type="button"
                           onClick={() => updateRuleOverrides({ witchSelfSave: opt.value })}
-                          className={`min-h-11 rounded-md px-2 text-[12px] font-semibold transition ${
+                          className={`min-h-11 tap rounded-md px-2 text-[12px] font-semibold ${
                             active
                               ? 'border-selected-sheriff bg-sheriff-tint text-primary'
                               : 'border border-subtle bg-canvas text-secondary hover:border-strong'
@@ -550,7 +550,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                           onClick={() =>
                             updateRuleOverrides({ mechWolfForceLearnNight1: opt.value })
                           }
-                          className={`min-h-11 rounded-md px-3 text-[12px] font-semibold transition ${
+                          className={`min-h-11 tap rounded-md px-3 text-[12px] font-semibold ${
                             active
                               ? 'border-selected-sheriff bg-sheriff-tint text-primary'
                               : 'border border-subtle bg-canvas text-secondary hover:border-strong'

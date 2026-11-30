@@ -51,10 +51,10 @@ export function BoardSelectScreen() {
                 key={filter.value}
                 type="button"
                 onClick={() => setCountFilter(filter.value)}
-                className={`min-h-11 shrink-0 rounded-md px-3 text-[12px] font-semibold transition ${
+                className={`tap-cell min-h-11 shrink-0 rounded-md px-3 text-[12px] font-semibold ${
                   active
-                    ? 'bg-sheriff text-inverse'
-                    : 'border border-subtle bg-surface text-secondary hover:border-strong hover:text-primary'
+                    ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
+                    : 'border border-transparent bg-surface text-secondary hover:bg-elevated hover:text-primary'
                 }`}
               >
                 {filter.label}
@@ -69,13 +69,13 @@ export function BoardSelectScreen() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜尋板子或角色名..."
-            className="min-h-12 w-full rounded-md border border-subtle bg-surface px-3 pr-14 text-[14px] text-primary placeholder:text-muted focus:border-sheriff focus:outline-none"
+            className="min-h-12 w-full rounded-md border border-subtle bg-surface px-3 pr-14 text-base text-primary transition-colors placeholder:text-muted focus:border-sheriff focus:bg-elevated focus:outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute right-1.5 top-1.5 min-h-9 rounded-md px-2.5 text-[12px] font-medium text-secondary hover:bg-elevated hover:text-primary"
+              className="tap absolute right-1.5 top-1.5 min-h-9 rounded-md px-2.5 text-[12px] font-medium text-secondary hover:bg-elevated hover:text-primary"
             >
               清除
             </button>
@@ -85,7 +85,7 @@ export function BoardSelectScreen() {
 
       {/* 板子清單（板子名稱 ＋ 人數 ＋ 具體角色配置清單） */}
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-subtle bg-surface">
-        <div className="flex shrink-0 items-center justify-between border-b border-subtle px-3 py-2 text-[12px] text-secondary">
+        <div className="flex shrink-0 items-center justify-between border-b border-subtle px-3 py-2 text-[12px] text-muted">
           <span>步驟 2 / 2 · 選擇板子</span>
           <span className="tabular-nums">{filteredBoards.length}</span>
         </div>
@@ -99,13 +99,13 @@ export function BoardSelectScreen() {
                 setCountFilter('all');
                 setQuery('');
               }}
-              className="mt-3 min-h-11 rounded-md border border-subtle bg-canvas px-4 text-[12px] font-medium text-primary hover:border-strong"
+              className="tap mt-3 min-h-11 rounded-md border border-subtle bg-canvas px-4 text-[12px] font-medium text-primary hover:border-strong"
             >
               重設篩選
             </button>
           </div>
         ) : (
-          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
+          <div className="min-h-0 flex-1 divide-y divide-subtle overflow-y-auto">
             {filteredBoards.map((board) => {
               const isSelected = activeBoard?.id === board.id;
               return (
@@ -113,10 +113,10 @@ export function BoardSelectScreen() {
                   key={board.id}
                   type="button"
                   onClick={() => setPreviewBoardId(board.id)}
-                  className={`flex min-h-14 w-full flex-col gap-1 rounded-md px-3 py-2.5 text-left transition ${
+                  className={`tap flex min-h-14 w-full flex-col gap-1 px-3 py-2.5 text-left ${
                     isSelected
-                      ? 'border-selected-sheriff bg-sheriff-tint'
-                      : 'border border-subtle bg-canvas hover:border-strong hover:bg-elevated/50'
+                      ? 'border-l-2 border-sheriff bg-sheriff-tint'
+                      : 'border-l-2 border-transparent hover:bg-elevated active:bg-elevated'
                   }`}
                 >
                   <div className="flex w-full items-center justify-between gap-2">
@@ -128,7 +128,7 @@ export function BoardSelectScreen() {
                       {board.name}
                     </span>
                     {isSelected && (
-                      <span className="shrink-0 rounded bg-sheriff px-1.5 py-0.5 text-[11px] font-semibold text-inverse">
+                      <span className="shrink-0 rounded-md border border-sheriff-border px-1.5 py-0.5 text-[12px] font-semibold text-sheriff">
                         已選
                       </span>
                     )}
@@ -149,21 +149,21 @@ export function BoardSelectScreen() {
           <button
             type="button"
             onClick={goToHostSetup}
-            className="min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3 text-[13px] font-medium text-secondary transition hover:border-strong hover:text-primary"
+            className="tap min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
           >
             模式
           </button>
           <button
             type="button"
             onClick={() => setQaOpen(true)}
-            className="min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3.5 text-[14px] font-medium text-secondary transition hover:border-strong hover:text-primary"
+            className="tap min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3.5 text-[14px] font-medium text-secondary hover:border-strong hover:text-primary"
           >
             規則/Q&amp;A
           </button>
           <button
             type="button"
             onClick={() => selectBoard(activeBoard.id)}
-            className="min-h-12 flex-1 truncate rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse transition hover:opacity-90"
+            className="tap min-h-12 flex-1 truncate rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90"
           >
             進入房間：{activeBoard.name}
           </button>

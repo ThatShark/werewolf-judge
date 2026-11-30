@@ -33,7 +33,7 @@ export function SlideDrawer({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex bg-black/78 ${
+      className={`anim-fade fixed inset-0 z-50 flex bg-black/78 ${
         isRight ? 'items-stretch justify-end' : 'items-end justify-center'
       }`}
       role="dialog"
@@ -42,7 +42,7 @@ export function SlideDrawer({
       onClick={onClose}
     >
       <div
-        className={`flex flex-col border-subtle bg-surface ${
+        className={`${isRight ? 'anim-sheet-right' : 'anim-sheet-up'} flex flex-col border-subtle bg-surface ${
           isRight
             ? 'h-full w-full max-w-md border-l'
             : 'max-h-[85dvh] w-full max-w-lg rounded-t-xl border-x border-t md:max-w-2xl'
@@ -55,7 +55,7 @@ export function SlideDrawer({
             type="button"
             onClick={onClose}
             aria-label="關閉"
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-[14px] font-semibold text-secondary transition hover:bg-elevated hover:text-primary"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center tap rounded-md text-[14px] font-semibold text-secondary hover:bg-elevated hover:text-primary"
           >
             ✕
           </button>

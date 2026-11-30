@@ -214,7 +214,7 @@ export function DayAnnouncementScreen() {
       )}
 
       {/* 4. 中央單階段主工作區 */}
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5">
         {forceContinueAfterVictory && (
           <div className="border-l-2 border-sheriff bg-sheriff-tint px-3 py-1.5 text-[12px] font-semibold text-sheriff">
             已解除自動勝負鎖定（法官強制繼續中）
@@ -236,7 +236,7 @@ export function DayAnnouncementScreen() {
           return (
             <>
               {/* 防法官唸錯鐵律：主公告大字只顯示「昨晚死亡：X 號、Y 號」或「昨晚平安夜」，預設隱藏死因 */}
-              <section className="rounded-lg border border-subtle bg-surface p-3.5">
+              <section className="rounded-lg border border-subtle bg-surface p-4">
                 {deaths.length === 0 ? (
                   <div className="border-l-2 border-good pl-3">
                     <div className="text-[12px] font-semibold text-good">昨晚死訊</div>
@@ -265,7 +265,7 @@ export function DayAnnouncementScreen() {
                               key={key}
                               type="button"
                               onClick={() => toggleRevealDeath(key)}
-                              className="flex min-h-11 w-full items-center justify-between gap-2 py-2 text-left"
+                              className="tap flex min-h-11 w-full items-center justify-between gap-2 py-2 text-left transition-colors active:bg-elevated"
                             >
                               <div className="flex min-w-0 items-center gap-2">
                                 <span className="w-6 shrink-0 text-[14px] font-semibold tabular-nums text-wolf">
@@ -340,7 +340,7 @@ export function DayAnnouncementScreen() {
                 <button
                   type="button"
                   onClick={() => setDelayedSkillsDrawerOpen(true)}
-                  className="flex min-h-12 w-full items-center justify-between rounded-md border border-sheriff-border bg-sheriff-tint px-3.5 text-[14px] font-semibold text-sheriff"
+                  className="tap flex min-h-12 w-full items-center justify-between rounded-md border border-sheriff-border bg-sheriff-tint px-3.5 text-[14px] font-semibold text-sheriff"
                 >
                   <span>⚡ 延遲死亡技能（{delayedSkillCount} 項可用）</span>
                   <span className="text-[12px]">展開 →</span>
@@ -399,7 +399,7 @@ export function DayAnnouncementScreen() {
               {/* 結算順序 2：技能與警徽全數結算完畢後，才進入發表遺言（首夜死者有遺言；第二晚起無遺言） */}
               {deaths.length > 0 && (
                 exitStage === 'skills_and_badge' ? (
-                  <div className="border-l-2 border-sheriff bg-sheriff-tint px-3 py-2 text-[12px] font-semibold text-sheriff">
+                  <div className="anim-fade border-l-2 border-sheriff bg-sheriff-tint px-3 py-2 text-[12px] font-semibold text-sheriff">
                     請先完成上方出局技能與警徽移交／撕毀，結算完畢後再進入發表遺言。
                   </div>
                 ) : exitStage === 'last_words' ? (() => {
@@ -447,14 +447,14 @@ export function DayAnnouncementScreen() {
         <button
           type="button"
           onClick={() => setVictoryModalOpen(true)}
-          className="min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
+          className="tap min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
         >
           勝負
         </button>
         <button
           type="button"
           onClick={() => setBurstDrawerOpen(true)}
-          className="min-h-12 shrink-0 rounded-md border border-wolf-border bg-wolf-tint px-3 text-[12px] font-semibold text-wolf hover:opacity-90"
+          className="tap min-h-12 shrink-0 rounded-md border border-wolf-border bg-wolf-tint px-3 text-[12px] font-semibold text-wolf hover:opacity-90"
         >
           自爆/技能
         </button>
@@ -462,7 +462,7 @@ export function DayAnnouncementScreen() {
           type="button"
           disabled={primaryAction.disabled}
           onClick={primaryAction.onClick}
-          className={`min-h-12 flex-1 rounded-md px-4 text-[14px] font-semibold transition ${
+          className={`tap min-h-12 flex-1 rounded-md px-4 text-[14px] font-semibold ${
             primaryAction.disabled
               ? 'cursor-not-allowed bg-elevated text-muted'
               : 'bg-sheriff text-inverse hover:opacity-90'
@@ -505,7 +505,7 @@ export function DayAnnouncementScreen() {
                     reviveWithAlchemySnake(victimSeat);
                     setDelayedSkillsDrawerOpen(false);
                   }}
-                  className="min-h-11 shrink-0 rounded-md bg-good px-3.5 text-[12px] font-semibold text-inverse"
+                  className="tap min-h-11 shrink-0 rounded-md bg-good px-3.5 text-[12px] font-semibold text-inverse"
                 >
                   發動救活
                 </button>
@@ -521,7 +521,7 @@ export function DayAnnouncementScreen() {
                   triggerWhiteCatDelayedDeath();
                   setDelayedSkillsDrawerOpen(false);
                 }}
-                className="min-h-11 shrink-0 rounded-md bg-wolf px-3.5 text-[12px] font-semibold text-primary"
+                className="tap min-h-11 shrink-0 rounded-md bg-wolf px-3.5 text-[12px] font-semibold text-primary"
               >
                 結算出局
               </button>
@@ -537,7 +537,7 @@ export function DayAnnouncementScreen() {
                   triggerOldRascalDelayedDeath();
                   setDelayedSkillsDrawerOpen(false);
                 }}
-                className="min-h-11 shrink-0 rounded-md bg-wolf px-3.5 text-[12px] font-semibold text-primary"
+                className="tap min-h-11 shrink-0 rounded-md bg-wolf px-3.5 text-[12px] font-semibold text-primary"
               >
                 結算出局
               </button>
@@ -553,7 +553,7 @@ export function DayAnnouncementScreen() {
                   triggerBaiZeDelayedDeath();
                   setDelayedSkillsDrawerOpen(false);
                 }}
-                className="min-h-11 shrink-0 rounded-md bg-wolf px-3.5 text-[12px] font-semibold text-primary"
+                className="tap min-h-11 shrink-0 rounded-md bg-wolf px-3.5 text-[12px] font-semibold text-primary"
               >
                 結算出局
               </button>

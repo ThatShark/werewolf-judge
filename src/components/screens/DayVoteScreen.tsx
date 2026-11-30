@@ -108,7 +108,7 @@ export function DayVoteScreen() {
           });
           return (
             <section className="space-y-3">
-              <div className="rounded-lg border border-subtle bg-surface p-3.5 space-y-2">
+              <div className="anim-fade rounded-lg border border-subtle bg-surface p-4 space-y-2">
                 <div
                   className={`border-l-2 pl-3 ${
                     exileResolvedToday.outcome === 'exile'
@@ -148,7 +148,7 @@ export function DayVoteScreen() {
                   type="button"
                   disabled={hasBlockingPendingAction}
                   onClick={() => triggerSequencePrinceRevote()}
-                  className="min-h-12 w-full rounded-md border border-third-border bg-third-tint px-4 text-[14px] font-semibold text-third hover:opacity-90 disabled:opacity-40"
+                  className="tap min-h-12 w-full rounded-md border border-third-border bg-third-tint px-4 text-[14px] font-semibold text-third hover:opacity-90 disabled:opacity-40"
                 >
                   定序王子翻牌：重新進行放逐投票
                 </button>
@@ -165,7 +165,7 @@ export function DayVoteScreen() {
         <button
           type="button"
           onClick={() => setVictoryModalOpen(true)}
-          className="min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
+          className="tap min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
         >
           勝負
         </button>
@@ -173,7 +173,7 @@ export function DayVoteScreen() {
           <button
             type="button"
             onClick={() => setSkillsDrawerOpen(true)}
-            className="min-h-12 shrink-0 rounded-md border border-wolf-border bg-wolf-tint px-3 text-[12px] font-semibold text-wolf hover:opacity-90"
+            className="tap min-h-12 shrink-0 rounded-md border border-wolf-border bg-wolf-tint px-3 text-[12px] font-semibold text-wolf hover:opacity-90"
           >
             狼女孩自爆
           </button>
@@ -182,7 +182,7 @@ export function DayVoteScreen() {
           type="button"
           disabled={hasBlockingPendingAction}
           onClick={handlePrimaryNextNight}
-          className={`min-h-12 flex-1 rounded-md px-4 text-[14px] font-semibold transition ${
+          className={`tap min-h-12 flex-1 rounded-md px-4 text-[14px] font-semibold ${
             hasBlockingPendingAction
               ? 'cursor-not-allowed bg-elevated text-muted'
               : exileResolvedToday

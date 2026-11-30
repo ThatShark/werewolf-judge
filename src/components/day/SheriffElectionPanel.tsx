@@ -160,7 +160,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
                 type="button"
                 disabled={disabled}
                 onClick={() => toggleCandidate(seat.seatNumber)}
-                className={`min-h-12 rounded-md px-2.5 text-left transition ${
+                className={`tap-cell relative min-h-14 rounded-md px-2.5 text-left ${
                   active
                     ? 'border-selected-sheriff bg-sheriff-tint text-primary'
                     : 'border border-subtle bg-surface text-secondary hover:border-strong'
@@ -187,7 +187,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
             setPkSpeakingIdx(0);
             setLastOutcomeNotice(null);
           }}
-          className="min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
+          className="tap tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
         >
           {selectedSignupSeats.length === 0
             ? '無人上警（警徽流失）'
@@ -227,7 +227,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
               return (
                 <div
                   key={seatNum}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 ${
+                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors ${
                     isCurrent
                       ? 'border-selected-sheriff bg-sheriff-tint'
                       : isDone
@@ -247,7 +247,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
                     type="button"
                     disabled={disabled}
                     onClick={() => setPendingWithdrawSeat(seatNum)}
-                    className="min-h-8 rounded border border-subtle bg-surface px-2 text-[12px] text-secondary hover:border-wolf-border hover:text-wolf"
+                    className="tap min-h-10 rounded-md border border-subtle bg-surface px-2.5 text-[12px] text-secondary hover:border-wolf-border hover:text-wolf"
                   >
                     退水
                   </button>
@@ -283,7 +283,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
           type="button"
           disabled={disabled}
           onClick={advanceSheriffToVoting}
-          className="min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
+          className="tap tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
         >
           發言完畢 → 進入警下投票
         </button>
@@ -326,7 +326,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
           <span className="text-[12px] text-secondary">依上警發言逆序</span>
         </div>
 
-        <div className="space-y-2 rounded-lg border border-sheriff-border bg-surface p-3">
+        <div className="space-y-2 rounded-md border-l-2 border-sheriff bg-sheriff-tint p-3">
           <div className="text-[12px] text-secondary">PK 逆序發言名單：</div>
           <div className="flex flex-wrap gap-1.5">
             {pkOrder.map((seatNum, idx) => {
@@ -335,7 +335,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
               return (
                 <span
                   key={seatNum}
-                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 text-[14px] font-semibold tabular-nums ${
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 text-[14px] font-semibold tabular-nums transition-colors ${
                     isCurrent
                       ? 'bg-sheriff text-inverse'
                       : isDone
@@ -372,7 +372,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
           type="button"
           disabled={disabled}
           onClick={advanceSheriffPkToVoting}
-          className="min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
+          className="tap tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
         >
           PK 發言完畢 → 進入 PK 投票
         </button>
@@ -411,7 +411,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
         <button
           type="button"
           onClick={() => setVoteInputMode('by_candidate')}
-          className={`min-h-10 rounded-md text-[12px] font-semibold transition ${
+          className={`tap min-h-11 rounded-md text-[12px] font-semibold ${
             voteInputMode === 'by_candidate'
               ? 'bg-elevated text-sheriff'
               : 'text-secondary hover:text-primary'
@@ -422,7 +422,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
         <button
           type="button"
           onClick={() => setVoteInputMode('by_voter')}
-          className={`min-h-10 rounded-md text-[12px] font-semibold transition ${
+          className={`tap min-h-11 rounded-md text-[12px] font-semibold ${
             voteInputMode === 'by_voter'
               ? 'bg-elevated text-sheriff'
               : 'text-secondary hover:text-primary'
@@ -446,7 +446,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
           return (
             <div
               key={seatNum}
-              className={`flex h-12 items-center justify-between gap-1 rounded-md px-2 ${
+              className={`flex h-14 items-center justify-between gap-1 rounded-md px-2 transition-colors ${
                 isActive
                   ? 'border-selected-sheriff bg-sheriff-tint'
                   : 'border border-subtle bg-surface'
@@ -460,7 +460,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
                 <span className="text-[14px] font-semibold tabular-nums text-primary">
                   {formatSeatNum(seatNum)} 號
                 </span>
-                <span className="text-[18px] font-semibold tabular-nums text-sheriff">
+                <span className="min-w-8 text-right text-[20px] font-semibold tabular-nums text-sheriff">
                   {voteCount}
                 </span>
               </button>
@@ -472,7 +472,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
                     setSelectedCandidateTab(seatNum);
                     setVotesDraft(assignAllVotesToCandidate(eligibleVoters, seatNum));
                   }}
-                  className="min-h-8 shrink-0 rounded border border-subtle bg-canvas px-1.5 text-[12px] font-semibold text-secondary hover:border-sheriff-border hover:text-sheriff disabled:opacity-40"
+                  className="tap min-h-10 shrink-0 rounded-md border border-subtle bg-canvas px-2 text-[12px] font-semibold text-secondary hover:border-sheriff-border hover:text-sheriff disabled:opacity-40"
                 >
                   全票
                 </button>
@@ -482,7 +482,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
                   type="button"
                   disabled={disabled}
                   onClick={() => setPendingWithdrawSeat(seatNum)}
-                  className="min-h-8 shrink-0 rounded border border-subtle bg-canvas px-1.5 text-[12px] text-secondary hover:border-wolf-border hover:text-wolf"
+                  className="tap min-h-10 shrink-0 rounded-md border border-subtle bg-canvas px-2 text-[12px] text-secondary hover:border-wolf-border hover:text-wolf"
                 >
                   退水
                 </button>
@@ -510,7 +510,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
           <div className="text-[12px] text-secondary tabular-nums">
             點選投給 <strong className="text-sheriff">{formatSeatNum(activeCandidateForTally)} 號</strong> 的警下座位
           </div>
-          <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
             {eligibleVoters.map((voterSeat) => {
               const target = normalizedVotes[voterSeat] ?? null;
               const isForActive = target === activeCandidateForTally;
@@ -525,7 +525,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
                       toggleVoterForCandidate(prev, activeCandidateForTally, voterSeat),
                     )
                   }
-                  className={`min-h-11 rounded-md text-[14px] font-semibold tabular-nums transition ${
+                  className={`tap-cell min-h-12 rounded-md text-[14px] font-semibold tabular-nums ${
                     isForActive
                       ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
                       : isForOther
@@ -558,7 +558,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
                         [voterSeat]: null,
                       }))
                     }
-                    className={`min-h-9 rounded-md px-2 text-[12px] font-semibold ${
+                    className={`tap min-h-10 rounded-md px-2 text-[12px] font-semibold ${
                       picked === null
                         ? 'border-selected-wolf bg-wolf-tint text-wolf'
                         : 'border border-subtle bg-canvas text-muted'
@@ -577,7 +577,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
                           [voterSeat]: prev[voterSeat] === cand ? null : cand,
                         }))
                       }
-                      className={`min-h-9 min-w-9 rounded-md px-2 text-[12px] font-semibold tabular-nums ${
+                      className={`tap-cell min-h-10 min-w-10 rounded-md px-2 text-[12px] font-semibold tabular-nums ${
                         picked === cand
                           ? 'bg-sheriff text-inverse'
                           : 'border border-subtle bg-canvas text-secondary'
@@ -597,7 +597,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
         type="button"
         disabled={disabled}
         onClick={() => setConfirmSubmitOpen(true)}
-        className="min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
+        className="tap tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
       >
         {isPk ? '確認 PK 投票結果' : '確認警長投票結果'}
       </button>

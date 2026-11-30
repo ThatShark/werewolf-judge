@@ -187,65 +187,104 @@ export function SpeakingTimerPanel() {
   return (
     <section className="space-y-3">
       {/* 專業計時器主面盤 */}
-      <div className="rounded-lg border border-subtle bg-surface p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-[12px] font-semibold tabular-nums text-secondary">
-              {currentSpeakerSeat !== null
-                ? `發言中 ${currentSpeakerIndex + 1} / ${speakingQueue.length}`
-                : isSpeakingFinished
-                  ? `發言完畢 ${speakingQueue.length} / ${speakingQueue.length}`
-                  : `${formatChineseDay(round)} 發言計時`}
-            </div>
-            <div className="mt-0.5 flex items-center gap-1.5 truncate text-[18px] font-semibold leading-6 tabular-nums text-primary">
-              <span className="truncate">
-                {currentSpeakerSeat !== null
-                  ? `${formatSeatNum(currentSpeakerSeat)} 號${
-                      currentSpeakerObj?.nickname.trim()
-                        ? ` ${currentSpeakerObj.nickname.trim()}`
-                        : ''
-                    }`
-                  : isSpeakingFinished
-                    ? '所有人發言完畢'
-                    : '尚未抽取順序'}
+      <div className="rounded-lg border border-subtle bg-surface p-4">
+        <div className="flex items-center justify-between gap-2 text-[12px] font-semibold tabular-nums text-secondary">
+          <span>
+            {currentSpeakerSeat !== null
+              ? `發言中 ${currentSpeakerIndex + 1} / ${speakingQueue.length}`
+              : isSpeakingFinished
+                ? `發言完畢 ${speakingQueue.length} / ${speakingQueue.length}`
+                : `${formatChineseDay(round)} 發言計時`}
+          </span>
+          {currentSpeakerSeat !== null &&
+            speakingQueue.length > 0 &&
+            currentSpeakerIndex === speakingQueue.length - 1 && (
+              <span className="shrink-0 rounded-md border border-sheriff-border bg-sheriff-tint px-2 py-0.5 text-[12px] font-semibold leading-4 text-sheriff">
+                歸票位
               </span>
-              {currentSpeakerSeat !== null &&
-                speakingQueue.length > 0 &&
-                currentSpeakerIndex === speakingQueue.length - 1 && (
-                  <span className="shrink-0 rounded-md border border-sheriff-border bg-sheriff-tint px-1.5 py-0.5 text-[12px] font-semibold leading-4 text-sheriff">
-                    歸票位
-                  </span>
-                )}
+            )}
+        </div>
+
+        <div className="mt-2 flex items-center gap-3">
+          <div
+            className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-md border text-[18px] font-semibold tabular-nums transition-colors ${
+              currentSpeakerSeat === null
+                ? 'border-subtle bg-canvas text-muted'
+                : isCurrentSpeakerSheriff
+                  ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
+                  : 'border border-strong bg-elevated text-primary'
+            }`}
+          >
+            {currentSpeakerSeat !== null ? formatSeatNum(currentSpeakerSeat) : '--'}
+            {isCurrentSpeakerSheriff && (
+              <span className="absolute -right-1 -top-1 rounded-md bg-sheriff px-1 text-[12px] font-semibold leading-4 text-inverse">
+                警
+              </span>
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[14px] font-semibold text-primary">
+              {currentSpeakerSeat !== null
+                ? currentSpeakerObj?.nickname.trim() || `${formatSeatNum(currentSpeakerSeat)} 號`
+                : isSpeakingFinished
+                  ? '所有人發言完畢'
+                  : '尚未抽取順序'}
+            </div>
+            <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-secondary">
+              <span
+                className={`inline-block h-1.5 w-1.5 rounded-full ${
+                  remainingSeconds === 0 ? 'bg-wolf' : timerRunning ? 'bg-good' : 'bg-muted'
+                }`}
+              />
+              <span>{remainingSeconds === 0 ? '時間到' : timerRunning ? '計時中' : '已暫停'}</span>
             </div>
           </div>
 
           <div
-            className={`shrink-0 font-mono text-[36px] font-bold leading-none tabular-nums ${
+            className={`shrink-0 font-mono text-[48px] font-bold leading-none tracking-tight tabular-nums transition-colors ${
               remainingSeconds === 0
                 ? 'text-wolf'
                 : remainingSeconds <= 10
                   ? 'text-sheriff'
-                  : 'text-primary'
+                  : timerRunning
+                    ? 'text-primary'
+                    : 'text-secondary'
             }`}
           >
             {formatTimer(remainingSeconds)}
           </div>
         </div>
 
+        <div className="mt-3 h-0.5 w-full overflow-hidden rounded-sm bg-elevated">
+          <div
+            className={`h-full transition-[width] duration-1000 ease-linear ${
+              remainingSeconds === 0
+                ? 'bg-wolf'
+                : remainingSeconds <= 10
+                  ? 'bg-sheriff'
+                  : 'bg-secondary'
+            }`}
+            style={{
+              width: `${activePresetSec > 0 ? Math.min(100, (remainingSeconds / activePresetSec) * 100) : 0}%`,
+            }}
+          />
+        </div>
+
         {/* 主控制列：-10s / 開始暫停 / +10s */}
-        <div className="mt-3 grid grid-cols-4 gap-1.5">
+        <div className="mt-3 grid grid-cols-4 gap-2">
           <button
             type="button"
             onClick={() => adjustSpeakerTime(-10)}
             aria-label="減少 10 秒"
-            className="min-h-12 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-secondary hover:border-strong hover:text-primary"
+            className="tap min-h-14 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-secondary hover:border-strong hover:text-primary"
           >
             -10s
           </button>
           <button
             type="button"
             onClick={handleToggleStartPause}
-            className={`col-span-2 min-h-12 rounded-md px-2 text-[14px] font-semibold transition ${
+            className={`tap col-span-2 min-h-14 rounded-md px-2 text-[14px] font-semibold ${
               timerRunning
                 ? 'border border-sheriff-border bg-sheriff-tint text-sheriff'
                 : 'bg-sheriff text-inverse hover:opacity-90'
@@ -257,13 +296,13 @@ export function SpeakingTimerPanel() {
             type="button"
             onClick={() => adjustSpeakerTime(10)}
             aria-label="增加 10 秒"
-            className="min-h-12 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-good hover:border-strong"
+            className="tap min-h-14 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-good hover:border-strong"
           >
             +10s
           </button>
         </div>
 
-        <div className="mt-2 grid grid-cols-4 gap-1.5">
+        <div className="mt-2 grid grid-cols-4 gap-1 rounded-md border border-subtle bg-canvas p-1">
           {TIMER_PRESETS.map((sec) => (
             <button
               key={sec}
@@ -273,10 +312,10 @@ export function SpeakingTimerPanel() {
                 setManualPresetSec(sec);
                 setDefaultSpeakDuration(sec);
               }}
-              className={`min-h-10 rounded-md text-[12px] font-semibold tabular-nums transition ${
+              className={`tap-cell min-h-11 rounded-md text-[12px] font-semibold tabular-nums ${
                 activePresetSec === sec
-                  ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
-                  : 'border border-subtle bg-canvas text-secondary hover:border-strong'
+                  ? 'bg-elevated text-sheriff'
+                  : 'text-secondary hover:text-primary'
               }`}
             >
               {sec}秒
@@ -284,7 +323,7 @@ export function SpeakingTimerPanel() {
           ))}
         </div>
 
-        <div className="mt-2 grid grid-cols-2 gap-1.5">
+        <div className="mt-2 grid grid-cols-2 gap-2">
           <button
             type="button"
             disabled={speakingQueue.length === 0 || currentSpeakerIndex <= 0}
@@ -292,7 +331,7 @@ export function SpeakingTimerPanel() {
               setTimerRunning(false);
               prevSpeaker();
             }}
-            className="min-h-11 rounded-md border border-sheriff-border bg-elevated px-3 text-[12px] font-semibold text-primary transition hover:border-sheriff disabled:cursor-not-allowed disabled:border-subtle disabled:bg-canvas disabled:text-muted disabled:opacity-40"
+            className="tap min-h-12 rounded-md border border-subtle bg-elevated px-3 text-[12px] font-semibold text-secondary hover:border-strong hover:text-primary disabled:cursor-not-allowed disabled:border-subtle disabled:bg-canvas disabled:text-muted disabled:opacity-40"
           >
             ← 上一位
           </button>
@@ -305,7 +344,7 @@ export function SpeakingTimerPanel() {
               setTimerRunning(false);
               nextSpeaker();
             }}
-            className="min-h-11 rounded-md border border-strong bg-elevated px-3 text-[12px] font-semibold text-primary transition hover:opacity-90 disabled:cursor-not-allowed disabled:border-subtle disabled:bg-canvas disabled:text-muted disabled:opacity-40"
+            className="tap min-h-12 rounded-md border border-strong bg-elevated px-3 text-[12px] font-semibold text-primary hover:opacity-90 disabled:cursor-not-allowed disabled:border-subtle disabled:bg-canvas disabled:text-muted disabled:opacity-40"
           >
             下一位 →
           </button>
@@ -322,7 +361,7 @@ export function SpeakingTimerPanel() {
                 key={seatNum}
                 type="button"
                 onClick={() => setSelectedDeadAnchor(seatNum)}
-                className={`min-h-9 rounded-md px-2.5 font-semibold tabular-nums ${
+                className={`tap-cell min-h-11 min-w-11 rounded-md px-2.5 font-semibold tabular-nums ${
                   effectiveDeadAnchor === seatNum
                     ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
                     : 'border border-subtle bg-surface text-secondary'
@@ -348,7 +387,7 @@ export function SpeakingTimerPanel() {
             <button
               type="button"
               onClick={() => handleGenerate('random')}
-              className={`min-h-11 rounded-md px-1 text-[12px] font-semibold transition ${
+              className={`tap min-h-11 rounded-md px-1 text-[12px] font-semibold ${
                 speakingMeta?.mode === 'random'
                   ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
                   : 'border border-transparent bg-surface text-secondary hover:bg-elevated hover:text-primary'
@@ -362,7 +401,7 @@ export function SpeakingTimerPanel() {
               <button
                 type="button"
                 onClick={() => handleGenerate('sheriff_left')}
-                className={`min-h-11 rounded-md px-1 text-[12px] font-semibold transition ${
+                className={`tap min-h-11 rounded-md px-1 text-[12px] font-semibold ${
                   speakingMeta?.mode === 'sheriff_left'
                     ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
                     : 'border border-transparent bg-surface text-secondary hover:bg-elevated hover:text-primary'
@@ -373,7 +412,7 @@ export function SpeakingTimerPanel() {
               <button
                 type="button"
                 onClick={() => handleGenerate('sheriff_right')}
-                className={`min-h-11 rounded-md px-1 text-[12px] font-semibold transition ${
+                className={`tap min-h-11 rounded-md px-1 text-[12px] font-semibold ${
                   speakingMeta?.mode === 'sheriff_right'
                     ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
                     : 'border border-transparent bg-surface text-secondary hover:bg-elevated hover:text-primary'
@@ -389,7 +428,7 @@ export function SpeakingTimerPanel() {
                 type="button"
                 disabled={effectiveDeadAnchor === null}
                 onClick={() => handleGenerate('dead_left')}
-                className={`min-h-11 rounded-md px-1 text-[12px] font-semibold transition ${
+                className={`tap min-h-11 rounded-md px-1 text-[12px] font-semibold ${
                   effectiveDeadAnchor === null
                     ? 'cursor-not-allowed border border-transparent bg-canvas text-muted opacity-45'
                     : speakingMeta?.mode === 'dead_left'
@@ -403,7 +442,7 @@ export function SpeakingTimerPanel() {
                 type="button"
                 disabled={effectiveDeadAnchor === null}
                 onClick={() => handleGenerate('dead_right')}
-                className={`min-h-11 rounded-md px-1 text-[12px] font-semibold transition ${
+                className={`tap min-h-11 rounded-md px-1 text-[12px] font-semibold ${
                   effectiveDeadAnchor === null
                     ? 'cursor-not-allowed border border-transparent bg-canvas text-muted opacity-45'
                     : speakingMeta?.mode === 'dead_right'
@@ -425,7 +464,7 @@ export function SpeakingTimerPanel() {
               aria-label="手動指定發言起點座位"
               value={manualStartSeat ?? aliveSeatNumbers[0]}
               onChange={(e) => setManualStartSeat(Number(e.target.value))}
-              className="min-h-9 rounded-md border border-subtle bg-canvas px-2 text-[12px] font-semibold tabular-nums text-primary"
+              className="min-h-11 rounded-md border border-subtle bg-canvas px-2 text-base font-semibold tabular-nums text-primary"
             >
               {aliveSeatNumbers.map((sn) => (
                 <option key={sn} value={sn}>
@@ -442,7 +481,7 @@ export function SpeakingTimerPanel() {
                   aliveSeatNumbers[(idx - 1 + aliveSeatNumbers.length) % aliveSeatNumbers.length];
                 generateSpeakingOrder({ mode: 'dead_left', referenceDeadSeat: prevSeat });
               }}
-              className={`min-h-9 rounded-md px-2.5 font-semibold transition ${
+              className={`tap min-h-11 rounded-md px-2.5 font-semibold ${
                 speakingMeta?.direction === 'clockwise'
                   ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
                   : 'border border-transparent bg-canvas text-secondary hover:bg-elevated hover:text-primary'
@@ -458,7 +497,7 @@ export function SpeakingTimerPanel() {
                 const nextSeat = aliveSeatNumbers[(idx + 1) % aliveSeatNumbers.length];
                 generateSpeakingOrder({ mode: 'dead_right', referenceDeadSeat: nextSeat });
               }}
-              className={`min-h-9 rounded-md px-2.5 font-semibold transition ${
+              className={`tap min-h-11 rounded-md px-2.5 font-semibold ${
                 speakingMeta?.direction === 'counterclockwise'
                   ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
                   : 'border border-transparent bg-canvas text-secondary hover:bg-elevated hover:text-primary'
@@ -487,7 +526,7 @@ export function SpeakingTimerPanel() {
                 setTimerRunning(false);
                 resetSpeakingOrder();
               }}
-              className="text-[12px] text-muted hover:text-primary"
+              className="tap -mr-2 min-h-9 rounded-md px-2 text-[12px] text-muted hover:text-wolf"
             >
               清除
             </button>
@@ -500,7 +539,7 @@ export function SpeakingTimerPanel() {
               return (
                 <span
                   key={`${seatNum}-${idx}`}
-                  className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-semibold tabular-nums ${
+                  className={`inline-flex h-8 min-w-9 items-center justify-center gap-1 rounded-md px-2 text-[12px] font-semibold tabular-nums transition-colors ${
                     isCurrent
                       ? 'bg-sheriff text-inverse'
                       : isDone

@@ -85,7 +85,7 @@ export function InlineCountdownTimer({
   };
 
   return (
-    <div className="rounded-lg border border-subtle bg-surface p-3 space-y-2">
+    <div className="rounded-lg border border-subtle bg-surface p-3.5 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="text-[12px] font-semibold text-secondary">{title}</div>
@@ -100,7 +100,7 @@ export function InlineCountdownTimer({
           )}
         </div>
         <div
-          className={`shrink-0 font-mono text-[28px] font-bold leading-none tabular-nums ${
+          className={`shrink-0 font-mono text-[40px] font-bold leading-none tracking-tight tabular-nums transition-colors ${
             remaining === 0
               ? 'text-wolf'
               : remaining <= 10
@@ -112,18 +112,25 @@ export function InlineCountdownTimer({
         </div>
       </div>
 
+      <div className="h-0.5 w-full overflow-hidden rounded-sm bg-elevated">
+        <div
+          className={`h-full transition-[width] duration-1000 ease-linear ${remaining === 0 ? 'bg-wolf' : remaining <= 10 ? 'bg-sheriff' : 'bg-secondary'}`}
+          style={{ width: `${duration > 0 ? Math.min(100, (remaining / duration) * 100) : 0}%` }}
+        />
+      </div>
+
       <div className="grid grid-cols-4 gap-1.5">
         <button
           type="button"
           onClick={() => handleAdjust(-10)}
-          className="min-h-11 rounded-md border border-subtle bg-canvas text-[12px] font-semibold tabular-nums text-secondary hover:border-strong hover:text-primary"
+          className="tap min-h-12 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-secondary hover:border-strong hover:text-primary"
         >
           -10s
         </button>
         <button
           type="button"
           onClick={handleToggle}
-          className={`col-span-2 min-h-11 rounded-md px-2 text-[14px] font-semibold transition ${
+          className={`tap col-span-2 min-h-12 rounded-md px-2 text-[14px] font-semibold ${
             running
               ? 'border border-sheriff-border bg-sheriff-tint text-sheriff'
               : 'bg-sheriff text-inverse hover:opacity-90'
@@ -134,7 +141,7 @@ export function InlineCountdownTimer({
         <button
           type="button"
           onClick={() => handleAdjust(10)}
-          className="min-h-11 rounded-md border border-subtle bg-canvas text-[12px] font-semibold tabular-nums text-good hover:border-strong"
+          className="tap min-h-12 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-good hover:border-strong"
         >
           +10s
         </button>
@@ -146,7 +153,7 @@ export function InlineCountdownTimer({
             key={sec}
             type="button"
             onClick={() => handleSelectPreset(sec)}
-            className={`min-h-9 flex-1 rounded-md text-[12px] font-semibold tabular-nums transition ${
+            className={`tap-cell min-h-11 flex-1 rounded-md text-[12px] font-semibold tabular-nums ${
               duration === sec
                 ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
                 : 'border border-subtle bg-canvas text-secondary hover:border-strong'
@@ -158,7 +165,7 @@ export function InlineCountdownTimer({
         <button
           type="button"
           onClick={resetTimer}
-          className="min-h-9 rounded-md border border-subtle bg-canvas px-2.5 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
+          className="tap min-h-11 rounded-md border border-subtle bg-canvas px-2.5 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
         >
           重設
         </button>
@@ -173,7 +180,7 @@ export function InlineCountdownTimer({
             resetTimer();
             onPrev();
           }}
-          className="min-h-11 rounded-md border border-sheriff-border bg-elevated px-3 text-[12px] font-semibold text-primary transition hover:border-sheriff disabled:cursor-not-allowed disabled:border-subtle disabled:bg-canvas disabled:text-muted disabled:opacity-40"
+          className="tap min-h-12 rounded-md border border-subtle bg-elevated px-3 text-[12px] font-semibold text-secondary hover:border-strong hover:text-primary disabled:cursor-not-allowed disabled:border-subtle disabled:bg-canvas disabled:text-muted disabled:opacity-40"
         >
           ← 上一位
         </button>
@@ -185,7 +192,7 @@ export function InlineCountdownTimer({
             resetTimer();
             onNext();
           }}
-          className="min-h-11 rounded-md border border-strong bg-elevated px-3 text-[12px] font-semibold text-primary transition hover:opacity-90 disabled:cursor-not-allowed disabled:border-subtle disabled:bg-canvas disabled:text-muted disabled:opacity-40"
+          className="tap min-h-12 rounded-md border border-strong bg-elevated px-3 text-[12px] font-semibold text-primary hover:opacity-90 disabled:cursor-not-allowed disabled:border-subtle disabled:bg-canvas disabled:text-muted disabled:opacity-40"
         >
           下一位 →
         </button>

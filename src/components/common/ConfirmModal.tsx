@@ -34,13 +34,13 @@ export function ConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/78 p-4 sm:items-center"
+      className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-black/78 p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-sm rounded-lg border border-strong bg-surface p-4"
+        className="anim-sheet-up w-full max-w-sm rounded-lg border border-strong bg-surface p-4"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-[18px] font-semibold leading-6 text-primary">{title}</h2>
@@ -52,14 +52,14 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-12 flex-1 rounded-md border border-subtle bg-canvas px-4 text-[14px] font-medium text-secondary transition hover:border-strong hover:text-primary"
+            className="tap min-h-12 flex-1 rounded-md border border-subtle bg-canvas px-4 text-[14px] font-medium text-secondary hover:border-strong hover:text-primary"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`min-h-12 flex-1 rounded-md px-4 text-[14px] font-semibold transition ${confirmStyle}`}
+            className={`tap min-h-12 flex-1 rounded-md px-4 text-[14px] font-semibold ${confirmStyle}`}
           >
             {confirmLabel}
           </button>

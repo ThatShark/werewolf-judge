@@ -252,7 +252,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
           <span className="text-[12px] text-secondary">依白天發言順序逆序</span>
         </div>
 
-        <div className="space-y-2 rounded-lg border border-sheriff-border bg-surface p-3">
+        <div className="space-y-2 rounded-md border-l-2 border-sheriff bg-sheriff-tint p-3">
           <div className="text-[12px] text-secondary">
             平票候選人 PK 發言順序（發言結束後由非 PK 玩家重新投票）：
           </div>
@@ -263,7 +263,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
               return (
                 <span
                   key={seatNum}
-                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 text-[14px] font-semibold tabular-nums ${
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 text-[14px] font-semibold tabular-nums transition-colors ${
                     isCurrent
                       ? 'bg-sheriff text-inverse'
                       : isDone
@@ -304,7 +304,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
             setPkSpeakerIdx(0);
             advanceExilePkToVoting();
           }}
-          className="min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
+          className="tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
         >
           PK 發言完畢 → 進入 PK 重新投票
         </button>
@@ -321,10 +321,12 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
     return (
       <div
         key={seat.seatNumber}
-        className={`flex h-12 w-full items-center justify-between gap-1 rounded-md px-2 transition ${
+        className={`tap flex h-14 w-full items-center justify-between gap-1 rounded-md px-2 ${
           isActive
             ? 'border-selected-sheriff bg-sheriff-tint text-primary'
-            : 'border border-subtle bg-surface text-primary hover:border-strong'
+            : isTop
+              ? 'border border-wolf-border bg-wolf-tint text-primary'
+              : 'border border-subtle bg-surface text-primary hover:border-strong'
         }`}
       >
         <button
@@ -343,10 +345,10 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
           </div>
           <div className="flex shrink-0 items-center gap-1 tabular-nums">
             {extra > 0 && (
-              <span className="text-[12px] font-semibold text-third">+{extra}</span>
+              <span className="rounded-md bg-third-tint px-1 text-[12px] font-semibold text-third">+{extra}</span>
             )}
             <span
-              className={`text-[18px] font-semibold leading-none ${
+              className={`min-w-8 text-right text-[20px] font-semibold leading-none ${
                 isTop ? 'text-wolf' : total > 0 ? 'text-primary' : 'text-muted'
               }`}
             >
@@ -367,7 +369,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
             {exilePkCandidates.length > 0 ? 'PK 投票' : '放逐計票'}
           </span>
           {tallyPreview && tallyPreview.topSeats.length > 0 && tallyPreview.maxVotes > 0 && (
-            <span className="truncate text-[12px] font-semibold tabular-nums text-wolf">
+            <span className="truncate rounded-md border border-wolf-border bg-wolf-tint px-2 py-0.5 text-[12px] font-semibold tabular-nums text-wolf">
               領先 {tallyPreview.topSeats.map(formatSeatNum).join('/')}（{tallyPreview.maxVotes}）
             </span>
           )}
@@ -375,7 +377,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
         <button
           type="button"
           onClick={() => setMenuOpen(true)}
-          className="min-h-10 shrink-0 rounded-md border border-subtle bg-surface px-2.5 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
+          className="tap min-h-11 shrink-0 rounded-md border border-subtle bg-surface px-2.5 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
         >
           更多
         </button>
@@ -386,7 +388,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
         <button
           type="button"
           onClick={() => setVoteInputMode('by_candidate')}
-          className={`min-h-10 rounded-md text-[12px] font-semibold transition ${
+          className={`tap min-h-11 rounded-md text-[12px] font-semibold ${
             voteInputMode === 'by_candidate'
               ? 'bg-elevated text-sheriff'
               : 'text-secondary hover:text-primary'
@@ -397,7 +399,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
         <button
           type="button"
           onClick={() => setVoteInputMode('by_voter')}
-          className={`min-h-10 rounded-md text-[12px] font-semibold transition ${
+          className={`tap min-h-11 rounded-md text-[12px] font-semibold ${
             voteInputMode === 'by_voter'
               ? 'bg-elevated text-sheriff'
               : 'text-secondary hover:text-primary'
@@ -408,11 +410,11 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
       </div>
 
       {activeModifierTags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 rounded border border-subtle bg-surface px-2.5 py-2">
+        <div className="flex flex-wrap gap-1.5">
           {activeModifierTags.map((tag) => (
             <span
               key={tag}
-              className="rounded border border-info/40 bg-info-tint/60 px-2 py-0.5 text-[11px] font-semibold text-info"
+              className="rounded-md border border-third-border bg-third-tint px-2 py-0.5 text-[12px] font-semibold text-third"
             >
               {tag}
             </span>
@@ -421,7 +423,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
       )}
 
       {lastTallyNotice && (
-        <div className="border-l-2 border-sheriff bg-surface px-3 py-1.5 text-[12px] font-semibold text-sheriff tabular-nums">
+        <div className="anim-fade border-l-2 border-sheriff bg-surface px-3 py-1.5 text-[12px] font-semibold text-sheriff tabular-nums">
           {lastTallyNotice}
         </div>
       )}
@@ -474,7 +476,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
                 type="button"
                 disabled={disabled || eligibleVoters.length === 0}
                 onClick={() => handleAllVotesForCandidate(activeCandidateForTally)}
-                className="min-h-9 rounded-md border border-sheriff-border bg-sheriff-tint px-2.5 text-[12px] font-semibold text-sheriff hover:opacity-90 disabled:opacity-40"
+                className="tap min-h-10 rounded-md border border-sheriff-border bg-sheriff-tint px-2.5 text-[12px] font-semibold text-sheriff hover:opacity-90 disabled:opacity-40"
               >
                 全票
               </button>
@@ -482,13 +484,13 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
                 type="button"
                 disabled={disabled || (votersByCandidate[activeCandidateForTally] ?? []).length === 0}
                 onClick={() => handleClearVotesForCandidate(activeCandidateForTally)}
-                className="min-h-9 rounded-md border border-subtle bg-canvas px-2.5 text-[12px] font-semibold text-secondary hover:border-wolf-border hover:text-wolf disabled:opacity-40"
+                className="tap min-h-10 rounded-md border border-subtle bg-canvas px-2.5 text-[12px] font-semibold text-secondary hover:border-wolf-border hover:text-wolf disabled:opacity-40"
               >
                 全取消
               </button>
             </div>
           </div>
-          <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
             {eligibleVoters.map((voterSeat) => {
               const votedTarget = normalizedVotes[voterSeat] ?? null;
               const isForActive = votedTarget === activeCandidateForTally;
@@ -500,7 +502,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
                   type="button"
                   disabled={disabled}
                   onClick={() => handleToggleVoter(voterSeat)}
-                  className={`min-h-11 rounded-md text-[14px] font-semibold tabular-nums transition ${
+                  className={`tap-cell relative min-h-12 rounded-md text-[14px] font-semibold tabular-nums ${
                     isForActive
                       ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
                       : isForOther
@@ -509,7 +511,16 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
                   }`}
                 >
                   {formatSeatNum(voterSeat)}
-                  {isSheriff && <span className="ml-0.5 text-[12px] text-sheriff">*</span>}
+                  {isSheriff && (
+                    <span className="absolute right-1 top-0.5 text-[12px] font-semibold leading-4 text-sheriff">
+                      警
+                    </span>
+                  )}
+                  {isForOther && (
+                    <span className="block text-[12px] font-medium leading-4 text-muted">
+                      →{formatSeatNum(votedTarget as number)}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -536,7 +547,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
                         [voterSeat]: null,
                       }))
                     }
-                    className={`min-h-9 rounded-md px-2 text-[12px] font-semibold ${
+                    className={`tap min-h-10 rounded-md px-2 text-[12px] font-semibold ${
                       picked === null
                         ? 'border-selected-wolf bg-wolf-tint text-wolf'
                         : 'border border-subtle bg-canvas text-muted'
@@ -555,7 +566,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
                           [voterSeat]: prev[voterSeat] === target ? null : target,
                         }))
                       }
-                      className={`min-h-9 min-w-9 rounded-md px-2 text-[12px] font-semibold tabular-nums ${
+                      className={`tap-cell min-h-10 min-w-10 rounded-md px-2 text-[12px] font-semibold tabular-nums ${
                         picked === target
                           ? 'bg-sheriff text-inverse'
                           : 'border border-subtle bg-canvas text-secondary'
@@ -576,7 +587,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
         type="button"
         disabled={disabled}
         onClick={() => setConfirmBallotOpen(true)}
-        className={`min-h-12 w-full rounded-md px-4 text-[14px] font-semibold transition ${
+        className={`tap min-h-12 w-full rounded-md px-4 text-[14px] font-semibold ${
           disabled
             ? 'cursor-not-allowed bg-elevated text-muted'
             : 'bg-sheriff text-inverse hover:opacity-90'
@@ -594,7 +605,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
               <button
                 type="button"
                 onClick={() => setVoteInputMode('by_candidate')}
-                className={`min-h-11 rounded-md text-[14px] font-semibold ${
+                className={`tap min-h-11 rounded-md text-[14px] font-semibold ${
                   voteInputMode === 'by_candidate'
                     ? 'border-selected-sheriff bg-sheriff-tint text-primary'
                     : 'border border-subtle bg-canvas text-secondary'
@@ -605,7 +616,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
               <button
                 type="button"
                 onClick={() => setVoteInputMode('by_voter')}
-                className={`min-h-11 rounded-md text-[14px] font-semibold ${
+                className={`tap min-h-11 rounded-md text-[14px] font-semibold ${
                   voteInputMode === 'by_voter'
                     ? 'border-selected-sheriff bg-sheriff-tint text-primary'
                     : 'border border-subtle bg-canvas text-secondary'
@@ -638,7 +649,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
                             [seatNum]: Math.max(0, (prev[seatNum] ?? 0) - 1),
                           }))
                         }
-                        className="min-h-8 min-w-8 rounded bg-surface text-[12px] text-secondary"
+                        className="tap min-h-10 min-w-10 rounded-md bg-surface text-[14px] text-secondary"
                       >
                         −
                       </button>
@@ -653,7 +664,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
                             [seatNum]: (prev[seatNum] ?? 0) + 1,
                           }))
                         }
-                        className="min-h-8 min-w-8 rounded bg-surface text-[12px] text-secondary"
+                        className="tap min-h-10 min-w-10 rounded-md bg-surface text-[14px] text-secondary"
                       >
                         +
                       </button>
@@ -672,7 +683,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
                   key={s.seatNumber}
                   type="button"
                   onClick={() => setQuickExileSeat(s.seatNumber)}
-                  className={`min-h-10 rounded-md text-[12px] font-semibold tabular-nums ${
+                  className={`tap-cell min-h-11 rounded-md text-[12px] font-semibold tabular-nums ${
                     quickExileSeat === s.seatNumber
                       ? 'border-selected-wolf bg-wolf-tint text-wolf'
                       : 'border border-subtle bg-canvas text-secondary'
@@ -686,7 +697,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
               type="button"
               disabled={disabled || quickExileSeat === null}
               onClick={() => setConfirmQuickExileOpen(true)}
-              className="min-h-11 w-full rounded-md bg-wolf text-[14px] font-semibold text-primary disabled:bg-elevated disabled:text-muted"
+              className="tap min-h-12 w-full rounded-md bg-wolf text-[14px] font-semibold text-primary disabled:bg-elevated disabled:text-muted"
             >
               {quickExileSeat !== null
                 ? `直接放逐 ${formatSeatNum(quickExileSeat)} 號`
@@ -702,7 +713,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
                 setExtraVotes({});
                 setMenuOpen(false);
               }}
-              className="min-h-11 flex-1 rounded-md border border-subtle bg-canvas text-[12px] font-semibold text-secondary hover:text-primary"
+              className="tap min-h-11 flex-1 rounded-md border border-subtle bg-canvas text-[12px] font-semibold text-secondary hover:text-primary"
             >
               清空草稿
             </button>

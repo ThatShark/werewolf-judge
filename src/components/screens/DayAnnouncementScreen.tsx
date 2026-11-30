@@ -249,7 +249,10 @@ export function DayAnnouncementScreen() {
                     <div className="border-l-2 border-wolf pl-3">
                       <div className="text-[12px] font-semibold text-wolf">昨晚死訊</div>
                       <h1 className="mt-0.5 text-[18px] font-semibold leading-6 tabular-nums text-primary">
-                        昨晚死亡：{deaths.map((d) => `${formatSeatNum(d.seat)} 號`).join('、')}
+                        昨晚死亡：
+                        <span className="text-wolf">
+                          {deaths.map((d) => `${formatSeatNum(d.seat)} 號`).join('、')}
+                        </span>
                       </h1>
                     </div>
 
@@ -265,7 +268,11 @@ export function DayAnnouncementScreen() {
                               key={key}
                               type="button"
                               onClick={() => toggleRevealDeath(key)}
-                              className="tap flex min-h-11 w-full items-center justify-between gap-2 py-2 text-left transition-colors active:bg-elevated"
+                              className={`tap flex min-h-11 w-full items-center justify-between gap-2 py-2 text-left transition-colors ${
+                                isRevealed
+                                  ? 'rounded-md bg-elevated px-2'
+                                  : 'active:bg-elevated'
+                              }`}
                             >
                               <div className="flex min-w-0 items-center gap-2">
                                 <span className="w-6 shrink-0 text-[14px] font-semibold tabular-nums text-wolf">
@@ -276,7 +283,7 @@ export function DayAnnouncementScreen() {
                                 </span>
                                 {isRevealed && role && (
                                   <span
-                                    className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[12px] font-medium ${getRoleBadgeClasses(role.id)}`}
+                                    className={`anim-fade shrink-0 rounded-md border px-1.5 py-0.5 text-[12px] font-medium ${getRoleBadgeClasses(role.id)}`}
                                   >
                                     {role.name}
                                   </span>
@@ -284,9 +291,16 @@ export function DayAnnouncementScreen() {
                               </div>
                               <div className="shrink-0 text-[12px] text-muted">
                                 {isRevealed ? (
-                                  <span className="text-wolf">{formatDeathReason(death.reason)}</span>
+                                  <span className="anim-fade font-medium text-wolf">
+                                    {formatDeathReason(death.reason)}
+                                  </span>
                                 ) : (
-                                  <span title="點擊檢視法官視角死因">ⓘ 死因</span>
+                                  <span
+                                    title="點擊檢視法官視角死因"
+                                    className="inline-flex min-h-8 items-center rounded-md border border-subtle px-2 text-[12px] text-secondary"
+                                  >
+                                    ⓘ 死因
+                                  </span>
                                 )}
                               </div>
                             </button>
@@ -301,7 +315,7 @@ export function DayAnnouncementScreen() {
               {/* 公共宣告資訊（熊咆哮／月靈狼／高級平民／猩紅／河豚） */}
               {bearRoar && (
                 <div
-                  className={`border-l-2 bg-surface px-3 py-2 text-[14px] font-semibold ${
+                  className={`border-l-2 bg-surface px-3 py-2.5 text-[14px] font-semibold ${
                     bearRoar.roared ? 'border-sheriff text-sheriff' : 'border-good text-good'
                   }`}
                 >
@@ -310,13 +324,13 @@ export function DayAnnouncementScreen() {
               )}
 
               {lastMoonSpiritHowl && lastMoonSpiritHowl.moonSpiritSeat !== null && (
-                <div className="border-l-2 border-third bg-surface px-3 py-2 text-[14px] font-semibold text-third">
+                <div className="border-l-2 border-third bg-surface px-3 py-2.5 text-[14px] font-semibold text-third">
                   {lastMoonSpiritHowl.howled ? '昨夜月靈狼嗥叫了' : '昨夜月靈狼沒有嗥叫'}
                 </div>
               )}
 
               {lastSeniorVillagerReveal && lastSeniorVillagerReveal.seatNumber !== null && round === 1 && (
-                <div className="border-l-2 border-good bg-surface px-3 py-2 text-[14px] font-semibold text-primary tabular-nums">
+                <div className="border-l-2 border-good bg-surface px-3 py-2.5 text-[14px] font-semibold text-primary tabular-nums">
                   {lastSeniorVillagerReveal.revealed
                     ? `公開宣布：${formatSeatNum(lastSeniorVillagerReveal.seatNumber)} 號為高級平民`
                     : '本日不公布高級平民'}
@@ -324,14 +338,15 @@ export function DayAnnouncementScreen() {
               )}
 
               {combatState && combatState.scarletAttachedSeats.length > 0 && (
-                <div className="border-l-2 border-wolf bg-surface px-3 py-2 text-[12px] text-wolf tabular-nums">
-                  猩紅附著：{combatState.scarletAttachedSeats.map(formatSeatNum).join('、')} 號
+                <div className="border-l-2 border-wolf bg-surface px-3 py-2 text-[12px] text-secondary tabular-nums">
+                  <span className="font-semibold text-wolf">猩紅附著</span>：
+                  {combatState.scarletAttachedSeats.map(formatSeatNum).join('、')} 號
                 </div>
               )}
 
               {combatState?.pufferfishWolfKilledToday && (
-                <div className="border-l-2 border-sheriff bg-surface px-3 py-2 text-[12px] text-sheriff">
-                  河豚翻牌：今日狼美人魅惑失效
+                <div className="border-l-2 border-sheriff bg-surface px-3 py-2 text-[12px] text-secondary">
+                  <span className="font-semibold text-sheriff">河豚翻牌</span>：今日狼美人魅惑失效
                 </div>
               )}
 

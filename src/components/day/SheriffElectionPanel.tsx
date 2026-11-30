@@ -145,7 +145,12 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
     return (
       <section className="space-y-3">
         <div className="flex items-center justify-between text-[12px]">
-          <span className="text-[14px] font-semibold text-primary">步驟 A · 勾選上警名單</span>
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-sheriff-border bg-sheriff-tint text-[12px] font-semibold text-sheriff">
+              A
+            </span>
+            <span className="text-[14px] font-semibold text-primary">勾選上警名單</span>
+          </div>
           <span className="text-secondary">
             {ruleOverrides.badgeSwallowRule === 'double_explode' ? '雙爆吞徽' : '單爆吞徽'}
           </span>
@@ -166,6 +171,11 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
                     : 'border border-subtle bg-surface text-secondary hover:border-strong'
                 }`}
               >
+                {active && (
+                  <span className="absolute right-1.5 top-1 text-[12px] font-semibold leading-4 text-sheriff">
+                    ✓
+                  </span>
+                )}
                 <div className="text-[14px] font-semibold tabular-nums text-primary">
                   {formatSeatNum(seat.seatNumber)}
                 </div>
@@ -187,7 +197,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
             setPkSpeakingIdx(0);
             setLastOutcomeNotice(null);
           }}
-          className="tap tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
+          className="tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
         >
           {selectedSignupSeats.length === 0
             ? '無人上警（警徽流失）'
@@ -212,42 +222,56 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
     return (
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[14px] font-semibold text-primary">步驟 B · 上警競選發言</span>
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-sheriff-border bg-sheriff-tint text-[12px] font-semibold text-sheriff">
+              B
+            </span>
+            <span className="text-[14px] font-semibold text-primary">上警競選發言</span>
+          </div>
           <span className="text-[12px] font-semibold text-sheriff">{dirLabel}</span>
         </div>
 
-        <div className="space-y-2 rounded-lg border border-subtle bg-surface p-3">
-          <div className="text-[12px] text-secondary">
-            發言順序（點擊候選人可隨時「退水」）：
+        <div className="overflow-hidden rounded-lg border border-subtle bg-surface">
+          <div className="border-b border-subtle px-3 py-2 text-[12px] text-secondary">
+            發言順序（點擊候選人可隨時「退水」）
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="divide-y divide-subtle">
             {order.map((seatNum, idx) => {
               const isCurrent = idx === clampedIdx;
               const isDone = idx < clampedIdx;
               return (
                 <div
                   key={seatNum}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors ${
+                  className={`flex min-h-12 items-center justify-between gap-2 px-3 py-1.5 transition-colors ${
                     isCurrent
-                      ? 'border-selected-sheriff bg-sheriff-tint'
+                      ? 'border-l-2 border-sheriff bg-sheriff-tint'
                       : isDone
-                        ? 'border border-subtle bg-canvas opacity-55'
-                        : 'border border-subtle bg-canvas'
+                        ? 'border-l-2 border-transparent opacity-55'
+                        : 'border-l-2 border-transparent'
                   }`}
                 >
-                  <span className="text-[12px] text-muted tabular-nums">{idx + 1}.</span>
-                  <span
-                    className={`text-[14px] font-semibold tabular-nums ${
-                      isCurrent ? 'text-sheriff' : 'text-primary'
-                    }`}
-                  >
-                    {formatSeatNum(seatNum)} 號
-                  </span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="w-5 shrink-0 text-[12px] text-muted tabular-nums">
+                      {idx + 1}.
+                    </span>
+                    <span
+                      className={`text-[14px] font-semibold tabular-nums ${
+                        isCurrent ? 'text-sheriff' : 'text-primary'
+                      }`}
+                    >
+                      {formatSeatNum(seatNum)} 號
+                    </span>
+                    {isCurrent && (
+                      <span className="rounded-md border border-sheriff-border bg-sheriff-tint px-1.5 py-0.5 text-[12px] font-semibold leading-4 text-sheriff">
+                        發言中
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     disabled={disabled}
                     onClick={() => setPendingWithdrawSeat(seatNum)}
-                    className="tap min-h-10 rounded-md border border-subtle bg-surface px-2.5 text-[12px] text-secondary hover:border-wolf-border hover:text-wolf"
+                    className="tap min-h-10 shrink-0 rounded-md border border-subtle bg-canvas px-3 text-[12px] font-medium text-secondary hover:border-wolf-border hover:text-wolf"
                   >
                     退水
                   </button>
@@ -256,7 +280,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
             })}
           </div>
           {sheriffState.withdrawnSeats.length > 0 && (
-            <div className="border-t border-subtle pt-2 text-[12px] text-muted tabular-nums">
+            <div className="border-t border-subtle px-3 py-2 text-[12px] text-muted tabular-nums">
               已退水（首輪無投票權，PK 時恢復）：{sheriffState.withdrawnSeats.map(formatSeatNum).join('、')} 號
             </div>
           )}
@@ -283,7 +307,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
           type="button"
           disabled={disabled}
           onClick={advanceSheriffToVoting}
-          className="tap tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
+          className="tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
         >
           發言完畢 → 進入警下投票
         </button>
@@ -322,7 +346,12 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
     return (
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[14px] font-semibold text-sheriff">步驟 D · 警長平票 PK 發言</span>
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-sheriff-border bg-sheriff-tint text-[12px] font-semibold text-sheriff">
+              D
+            </span>
+            <span className="text-[14px] font-semibold text-sheriff">警長平票 PK 發言</span>
+          </div>
           <span className="text-[12px] text-secondary">依上警發言逆序</span>
         </div>
 
@@ -372,7 +401,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
           type="button"
           disabled={disabled}
           onClick={advanceSheriffPkToVoting}
-          className="tap tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
+          className="tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
         >
           PK 發言完畢 → 進入 PK 投票
         </button>
@@ -401,9 +430,14 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[14px] font-semibold text-primary">
-          {isPk ? '步驟 D · 警長 PK 投票' : '步驟 C · 警下投票'}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-sheriff-border bg-sheriff-tint text-[12px] font-semibold text-sheriff">
+            {isPk ? 'D' : 'C'}
+          </span>
+          <span className="text-[14px] font-semibold text-primary">
+            {isPk ? '警長 PK 投票' : '警下投票'}
+          </span>
+        </div>
       </div>
 
       {/* 計票模式切換直接外移至主畫面 */}
@@ -534,6 +568,11 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
                   }`}
                 >
                   {formatSeatNum(voterSeat)}
+                  {isForOther && (
+                    <span className="block text-[12px] font-medium leading-4 text-muted">
+                      →{formatSeatNum(target as number)}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -597,7 +636,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
         type="button"
         disabled={disabled}
         onClick={() => setConfirmSubmitOpen(true)}
-        className="tap tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
+        className="tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
       >
         {isPk ? '確認 PK 投票結果' : '確認警長投票結果'}
       </button>

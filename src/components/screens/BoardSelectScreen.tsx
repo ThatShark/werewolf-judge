@@ -87,7 +87,7 @@ export function BoardSelectScreen() {
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-subtle bg-surface">
         <div className="flex shrink-0 items-center justify-between border-b border-subtle px-3 py-2 text-[12px] text-muted">
           <span>步驟 2 / 2 · 選擇板子</span>
-          <span className="tabular-nums">{filteredBoards.length}</span>
+          <span className="tabular-nums">{filteredBoards.length} 個板子</span>
         </div>
 
         {filteredBoards.length === 0 ? (

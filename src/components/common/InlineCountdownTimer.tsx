@@ -85,27 +85,33 @@ export function InlineCountdownTimer({
   };
 
   return (
-    <div className="rounded-lg border border-subtle bg-surface p-3.5 space-y-2.5">
+    <div className="rounded-lg border border-subtle bg-surface p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="text-[12px] font-semibold text-secondary">{title}</div>
-          {currentSpeakerLabel ? (
+          {currentSpeakerLabel && (
             <div className="mt-0.5 truncate text-[14px] font-semibold tabular-nums text-primary">
               {currentSpeakerLabel}
             </div>
-          ) : (
-            <div className="mt-0.5 text-[12px] text-muted">
-              {remaining === 0 ? '時間到' : running ? '倒數中' : '就緒'}
-            </div>
           )}
+          <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-secondary">
+            <span
+              className={`inline-block h-1.5 w-1.5 rounded-full ${
+                remaining === 0 ? 'bg-wolf' : running ? 'bg-good' : 'bg-muted'
+              }`}
+            />
+            <span>{remaining === 0 ? '時間到' : running ? '計時中' : '已暫停'}</span>
+          </div>
         </div>
         <div
-          className={`shrink-0 font-mono text-[40px] font-bold leading-none tracking-tight tabular-nums transition-colors ${
+          className={`shrink-0 font-mono text-[48px] font-bold leading-none tracking-tight tabular-nums transition-colors ${
             remaining === 0
               ? 'text-wolf'
               : remaining <= 10
                 ? 'text-sheriff'
-                : 'text-primary'
+                : running
+                  ? 'text-primary'
+                  : 'text-secondary'
           }`}
         >
           {formatSec(remaining)}
@@ -119,18 +125,18 @@ export function InlineCountdownTimer({
         />
       </div>
 
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-4 gap-2">
         <button
           type="button"
           onClick={() => handleAdjust(-10)}
-          className="tap min-h-12 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-secondary hover:border-strong hover:text-primary"
+          className="tap min-h-14 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-secondary hover:border-strong hover:text-primary"
         >
           -10s
         </button>
         <button
           type="button"
           onClick={handleToggle}
-          className={`tap col-span-2 min-h-12 rounded-md px-2 text-[14px] font-semibold ${
+          className={`tap col-span-2 min-h-14 rounded-md px-2 text-[14px] font-semibold ${
             running
               ? 'border border-sheriff-border bg-sheriff-tint text-sheriff'
               : 'bg-sheriff text-inverse hover:opacity-90'
@@ -141,37 +147,39 @@ export function InlineCountdownTimer({
         <button
           type="button"
           onClick={() => handleAdjust(10)}
-          className="tap min-h-12 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-good hover:border-strong"
+          className="tap min-h-14 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-good hover:border-strong"
         >
           +10s
         </button>
       </div>
 
       <div className="flex items-center gap-1.5">
-        {presets.map((sec) => (
-          <button
-            key={sec}
-            type="button"
-            onClick={() => handleSelectPreset(sec)}
-            className={`tap-cell min-h-11 flex-1 rounded-md text-[12px] font-semibold tabular-nums ${
-              duration === sec
-                ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
-                : 'border border-subtle bg-canvas text-secondary hover:border-strong'
-            }`}
-          >
-            {sec}秒
-          </button>
-        ))}
+        <div className="flex flex-1 gap-1 rounded-md border border-subtle bg-canvas p-1">
+          {presets.map((sec) => (
+            <button
+              key={sec}
+              type="button"
+              onClick={() => handleSelectPreset(sec)}
+              className={`tap-cell min-h-11 flex-1 rounded-md text-[12px] font-semibold tabular-nums ${
+                duration === sec
+                  ? 'bg-elevated text-sheriff'
+                  : 'text-secondary hover:text-primary'
+              }`}
+            >
+              {sec}秒
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           onClick={resetTimer}
-          className="tap min-h-11 rounded-md border border-subtle bg-canvas px-2.5 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
+          className="tap min-h-11 shrink-0 rounded-md border border-subtle bg-canvas px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
         >
           重設
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 border-t border-subtle pt-2">
+      <div className="grid grid-cols-2 gap-2 border-t border-subtle pt-2">
         <button
           type="button"
           disabled={!onPrev || !canPrev}

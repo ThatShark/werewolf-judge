@@ -212,7 +212,9 @@ export function SpeakingTimerPanel() {
                 ? 'border-subtle bg-canvas text-muted'
                 : isCurrentSpeakerSheriff
                   ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
-                  : 'border border-strong bg-elevated text-primary'
+                  : speakingQueue.length > 0 && currentSpeakerIndex === speakingQueue.length - 1
+                    ? 'border-sheriff-border bg-sheriff-tint text-sheriff'
+                    : 'border-strong bg-elevated text-primary'
             }`}
           >
             {currentSpeakerSeat !== null ? formatSeatNum(currentSpeakerSeat) : '--'}
@@ -352,7 +354,8 @@ export function SpeakingTimerPanel() {
       </div>
 
       {/* 發言順序抽取 */}
-      <div className="space-y-2">
+      <div className="space-y-2 border-t border-subtle pt-3">
+        <div className="text-[12px] font-semibold text-secondary">發言順序</div>
         {showDeadSideButtons && deadAnchorChoices.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
             <span className="text-secondary">基準死者</span>

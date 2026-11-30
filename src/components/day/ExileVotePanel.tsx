@@ -454,7 +454,8 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
 
       <div className="flex items-center justify-between text-[12px] text-secondary tabular-nums">
         <span>
-          已投 {eligibleVoters.length - abstainerCount} 人 · 棄票 {abstainerCount} 人
+          已投 <strong className="font-semibold text-primary">{eligibleVoters.length - abstainerCount}</strong> 人 · 棄票{' '}
+          <strong className="font-semibold text-primary">{abstainerCount}</strong> 人
         </span>
         {activeSheriffSeat !== null && (
           <span className="font-semibold text-sheriff">

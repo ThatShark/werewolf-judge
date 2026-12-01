@@ -82,6 +82,8 @@ export type DeathReason =
   | 'xu_xian_kill'
   | 'xu_xian_link'
   | 'avenger_assassinate'
+  | 'shadow_avenger_link'
+  | 'shadow_avenger_kill'
   | 'jack_ripper_kill'
   | 'pandora_poison'
   | 'pandora_knife'

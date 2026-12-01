@@ -1,4 +1,5 @@
 import { getRoleById } from '../data/roles';
+import { isFirstNightWakingWolf } from './factionHelpers';
 import { findAliveNeighbors } from './inspectionRoles';
 import { isSeatWolfFaction } from './topFiveRoles';
 import type {
@@ -34,9 +35,12 @@ export function createInitialConversionState(): ConversionRuntimeState {
     wildChildTurnedWolf: false,
     shadowMasterSeat: null,
     shadowInheritedRoleId: null,
+    shadowInheritedHybridIdolSeat: null,
+    shadowHybridMutualGood: false,
     shadowAvengerThirdParty: false,
     avengerAlignedFaction: null,
     avengerInstantWin: false,
+    avengerAssassinateUsed: false,
     puppetSeat: null,
     zombieInfectedSeats: [],
     chameleonWolfSeat: null,
@@ -64,12 +68,43 @@ export function cloneConversionState(state: ConversionRuntimeState): ConversionR
   };
 }
 
-/** 判斷座位是否與任意狼人陣營玩家相鄰（覺醒石像鬼／傀儡狼首夜轉化限制） */
+export const WIND_ESPIONAGE_BOARD_IDS: ReadonlySet<string> = new Set([
+  '10p-wind-espionage',
+  '12p-wind-espionage',
+]);
+
+/** 判斷座位是否與任意狼人陣營玩家相鄰（傀儡狼等通用限制） */
 export function isAdjacentToWolf(seats: PlayerSeat[], targetSeatNumber: number): boolean {
   const { leftNeighbor, rightNeighbor } = findAliveNeighbors(seats, targetSeatNumber);
   return Boolean(
     (leftNeighbor && isSeatWolfFaction(leftNeighbor)) ||
       (rightNeighbor && isSeatWolfFaction(rightNeighbor)),
+  );
+}
+
+/** 判斷目標座位是否與指定座位左右相鄰（存活座位環狀相鄰） */
+export function isAdjacentToSeat(
+  seats: PlayerSeat[],
+  anchorSeatNumber: number,
+  targetSeatNumber: number,
+): boolean {
+  if (anchorSeatNumber === targetSeatNumber) return false;
+  const { leftNeighbor, rightNeighbor } = findAliveNeighbors(seats, anchorSeatNumber);
+  return (
+    leftNeighbor?.seatNumber === targetSeatNumber ||
+    rightNeighbor?.seatNumber === targetSeatNumber
+  );
+}
+
+/** 判斷目標座位是否與「第一晚狼人階段睜眼的狼隊友」任一位左右相鄰 */
+export function isAdjacentToFirstNightWakingWolves(
+  seats: PlayerSeat[],
+  targetSeatNumber: number,
+): boolean {
+  const { leftNeighbor, rightNeighbor } = findAliveNeighbors(seats, targetSeatNumber);
+  return Boolean(
+    (leftNeighbor && isFirstNightWakingWolf(leftNeighbor)) ||
+      (rightNeighbor && isFirstNightWakingWolf(rightNeighbor)),
   );
 }
 
@@ -230,9 +265,16 @@ export function canAwakenedGargoyleConvert(
   seats: PlayerSeat[],
   targetSeat: number | null,
   round: number,
+  options?: {
+    boardId?: string;
+    /** 雙覺醒石像鬼板（《風聲諜影》）中，指定當前睜眼的該名覺醒石像鬼座號 */
+    actorSeatNumber?: number;
+  },
 ): ActionCheckResult {
-  const ag = seats.find((s) => s.roleId === 'awakened_gargoyle' && s.isAlive);
-  if (!ag) return { allowed: false, reason: '場上沒有存活的覺醒石像鬼' };
+  const aliveGargoyles = seats
+    .filter((s) => s.roleId === 'awakened_gargoyle' && s.isAlive)
+    .sort((a, b) => a.seatNumber - b.seatNumber);
+  if (aliveGargoyles.length === 0) return { allowed: false, reason: '場上沒有存活的覺醒石像鬼' };
   if (targetSeat === null) return { allowed: true };
   if (round !== 1) return { allowed: false, reason: '覺醒石像鬼僅能在第一晚轉化玩家' };
   const target = seats.find((s) => s.seatNumber === targetSeat);
@@ -245,8 +287,32 @@ export function canAwakenedGargoyleConvert(
   ) {
     return { allowed: false, reason: '覺醒石像鬼僅能轉化非原生狼陣營玩家' };
   }
-  if (!isAdjacentToWolf(seats, targetSeat)) {
-    return { allowed: false, reason: '覺醒石像鬼轉化目標必須位於狼隊隔壁' };
+
+  const isWindEspionage =
+    Boolean(options?.boardId && WIND_ESPIONAGE_BOARD_IDS.has(options.boardId)) ||
+    aliveGargoyles.length >= 2;
+
+  if (isWindEspionage) {
+    if (options?.actorSeatNumber != null) {
+      if (!isAdjacentToSeat(seats, options.actorSeatNumber, targetSeat)) {
+        return {
+          allowed: false,
+          reason: `僅能轉化 ${options.actorSeatNumber} 號覺醒石像鬼本人左右相鄰玩家`,
+        };
+      }
+      return { allowed: true };
+    }
+    const adjacentToAnyGargoyle = aliveGargoyles.some((g) =>
+      isAdjacentToSeat(seats, g.seatNumber, targetSeat),
+    );
+    if (!adjacentToAnyGargoyle) {
+      return { allowed: false, reason: '風聲諜影中僅能轉化覺醒石像鬼本人左右相鄰玩家' };
+    }
+    return { allowed: true };
+  }
+
+  if (!isAdjacentToFirstNightWakingWolves(seats, targetSeat)) {
+    return { allowed: false, reason: '覺醒石像鬼轉化目標必須位於首夜睜眼狼隊友隔壁' };
   }
   return { allowed: true };
 }
@@ -504,6 +570,9 @@ export function syncConversionOnDeaths(
   seats: PlayerSeat[],
   state: ConversionRuntimeState,
   round: number,
+  options?: {
+    hybridIdolSeat?: number | null;
+  },
 ): {
   seats: PlayerSeat[];
   state: ConversionRuntimeState;
@@ -618,11 +687,25 @@ export function syncConversionOnDeaths(
     }
   }
 
-  // 9. 影子：主人出局後繼承主人身分（若主人為混血兒且混到第三方/狼人，同樣跟隨其陣營）
+  // 9. 影子＋復仇者第三方情侶鏈同生共死
+  if (nextState.shadowAvengerThirdParty) {
+    const shadow = updatedSeats.find((s) => s.roleId === 'shadow');
+    const avenger = updatedSeats.find((s) => s.roleId === 'avenger');
+    if (shadow && !shadow.isAlive && avenger?.isAlive) {
+      killLinked(avenger.seatNumber, 'shadow_avenger_link');
+    } else if (avenger && !avenger.isAlive && shadow?.isAlive) {
+      killLinked(shadow.seatNumber, 'shadow_avenger_link');
+    }
+  }
+
+  // 9b. 影子：主人出局後繼承主人身分（若主人為混血兒，則繼承混血兒身分並得知其榜樣）
   if (nextState.shadowMasterSeat !== null && !nextState.shadowInheritedRoleId) {
     const master = updatedSeats.find((s) => s.seatNumber === nextState.shadowMasterSeat);
     if (master && !master.isAlive && !nextState.shadowAvengerThirdParty) {
       nextState.shadowInheritedRoleId = master.roleId;
+      if (master.roleId === 'hybrid' && options?.hybridIdolSeat != null) {
+        nextState.shadowInheritedHybridIdolSeat = options.hybridIdolSeat;
+      }
       if (master.roleId) {
         updatedSeats = updatedSeats.map((s) =>
           s.roleId === 'shadow'
@@ -682,6 +765,26 @@ export function resolveAvengerAssassinate(
   killedSeat: number | null;
   instantVictory: VictoryResult;
 } {
+  if (state.shadowAvengerThirdParty) {
+    return {
+      allowed: false,
+      reason: '影子與復仇者已連為第三方情侶鏈，失去原有刺殺技能',
+      seats,
+      state,
+      killedSeat: null,
+      instantVictory: { winner: null, winReason: null },
+    };
+  }
+  if (state.avengerAssassinateUsed) {
+    return {
+      allowed: false,
+      reason: '復仇者死亡刺殺技能已使用',
+      seats,
+      state,
+      killedSeat: null,
+      instantVictory: { winner: null, winReason: null },
+    };
+  }
   const target = seats.find((s) => s.seatNumber === targetSeat);
   if (!target || !target.isAlive) {
     return {
@@ -694,6 +797,7 @@ export function resolveAvengerAssassinate(
     };
   }
   const nextState = cloneConversionState(state);
+  nextState.avengerAssassinateUsed = true;
   if (target.roleId === 'shadow' && !nextState.shadowInheritedRoleId) {
     nextState.avengerInstantWin = true;
     return {
@@ -823,6 +927,21 @@ export function checkConversionThirdPartyVictory(
         return {
           winner: 'third_party',
           winReason: '鬼魂新娘第三方陣營屠城獲勝！',
+        };
+      }
+    }
+    if (state.shadowAvengerThirdParty) {
+      const shadowSeat = seats.find((s) => s.roleId === 'shadow')?.seatNumber;
+      const avengerSeat = seats.find((s) => s.roleId === 'avenger')?.seatNumber;
+      const tpSet = new Set([
+        ...(shadowSeat != null ? [shadowSeat] : []),
+        ...(avengerSeat != null ? [avengerSeat] : []),
+        ...hybridIdolAlignedThirdPartySeats,
+      ]);
+      if (tpSet.size > 0 && aliveSeats.every((s) => tpSet.has(s.seatNumber))) {
+        return {
+          winner: 'third_party',
+          winReason: '影子與復仇者第三方情侶鏈屠城獲勝！',
         };
       }
     }

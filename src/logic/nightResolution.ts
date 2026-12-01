@@ -1151,8 +1151,17 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
           draft.awakenedGargoyleConvertTarget !== null
         ? [draft.awakenedGargoyleConvertTarget]
         : [];
-  for (const convertTargetSeat of gargoyleConvertTargets) {
-    const check = canAwakenedGargoyleConvert(updatedSeats, convertTargetSeat, round);
+  const aliveGargoyleSeats = updatedSeats
+    .filter((s) => s.roleId === 'awakened_gargoyle' && s.isAlive)
+    .sort((a, b) => a.seatNumber - b.seatNumber);
+  for (let idx = 0; idx < gargoyleConvertTargets.length; idx += 1) {
+    const convertTargetSeat = gargoyleConvertTargets[idx];
+    const actorSeatNumber =
+      aliveGargoyleSeats.length >= 2 ? aliveGargoyleSeats[idx]?.seatNumber : undefined;
+    const check = canAwakenedGargoyleConvert(updatedSeats, convertTargetSeat, round, {
+      boardId: input.boardId,
+      actorSeatNumber,
+    });
     if (!check.allowed) throw new Error(check.reason);
     nextConversionState.awakenedGargoyleConvertedSeat = convertTargetSeat;
     if (!nextConversionState.awakenedGargoyleConvertedSeats) {
@@ -1383,6 +1392,72 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
       throw new Error(hybridCheck.reason);
     }
     nextHybridState = applyHybridChooseIdol(nextHybridState, updatedSeats, draft.hybridIdolTarget);
+  }
+
+  // 0.5b 《影子 & 復仇者》首夜 5 條特殊陣營連動（混血兒 × 影子 × 復仇者）
+  if (round === 1 && nextConversionState.shadowMasterSeat !== null) {
+    const shadowSeat = updatedSeats.find((s) => s.roleId === 'shadow');
+    const avengerSeat = updatedSeats.find((s) => s.roleId === 'avenger');
+    const hybridSeat = updatedSeats.find((s) => s.roleId === 'hybrid');
+    const master = updatedSeats.find((s) => s.seatNumber === nextConversionState.shadowMasterSeat);
+    const hybridIdolSeat = nextHybridState.idolSeat;
+    const hybridIdol =
+      hybridIdolSeat != null
+        ? updatedSeats.find((s) => s.seatNumber === hybridIdolSeat)
+        : undefined;
+
+    if (master?.roleId === 'avenger') {
+      // 規則 1：影子選到復仇者 → 二人連為同生共死帶刀第三方情侶鏈
+      nextConversionState.shadowAvengerThirdParty = true;
+      nextConversionState.avengerAlignedFaction = 'third_party';
+      nextConversionState.shadowHybridMutualGood = false;
+    } else if (master?.roleId === 'hybrid' && hybridSeat) {
+      if (hybridIdol?.roleId === 'avenger') {
+        // 規則 5：混血兒選復仇者，且影子選混血兒 → 按影子+復仇者成第三方進行，混血兒幫情侶但不一起睜眼
+        nextConversionState.shadowAvengerThirdParty = true;
+        nextConversionState.avengerAlignedFaction = 'third_party';
+        nextConversionState.shadowHybridMutualGood = false;
+        nextHybridState = { ...nextHybridState, alignedFaction: 'third_party' };
+      } else if (hybridIdol?.roleId === 'shadow') {
+        // 規則 4：影子與混血兒互選 → 兩人均幫好人玩、不占坑位；此時復仇者勝利條件與狼人陣營相同
+        nextConversionState.shadowAvengerThirdParty = false;
+        nextConversionState.shadowHybridMutualGood = true;
+        nextConversionState.avengerAlignedFaction = 'wolf';
+        nextHybridState = { ...nextHybridState, alignedFaction: 'good' };
+      } else {
+        // 規則 3：影子選到混血兒 → 混血兒死後繼承混血兒並得知榜樣，不占坑位；復仇者與混血兒陣營對立
+        nextConversionState.shadowAvengerThirdParty = false;
+        nextConversionState.shadowHybridMutualGood = false;
+        const hybridIsWolf = nextHybridState.alignedFaction === 'wolf';
+        nextConversionState.avengerAlignedFaction = hybridIsWolf ? 'good' : 'wolf';
+      }
+    } else if (master) {
+      nextConversionState.shadowAvengerThirdParty = false;
+      nextConversionState.shadowHybridMutualGood = false;
+      nextConversionState.avengerAlignedFaction = isSeatWolfFaction(master) ? 'good' : 'wolf';
+    }
+
+    // 規則 2：混血兒若選到影子或復仇者，勝利條件即為其所選對象之最終陣營
+    if (hybridSeat && hybridIdolSeat != null) {
+      if (avengerSeat && hybridIdolSeat === avengerSeat.seatNumber) {
+        nextHybridState = {
+          ...nextHybridState,
+          alignedFaction: nextConversionState.avengerAlignedFaction ?? 'good',
+        };
+      } else if (shadowSeat && hybridIdolSeat === shadowSeat.seatNumber && !nextConversionState.shadowHybridMutualGood) {
+        const shadowFaction = nextConversionState.shadowAvengerThirdParty
+          ? 'third_party'
+          : master
+            ? isSeatWolfFaction(master)
+              ? 'wolf'
+              : 'good'
+            : 'good';
+        nextHybridState = {
+          ...nextHybridState,
+          alignedFaction: shadowFaction,
+        };
+      }
+    }
   }
 
   // 1. 機械狼第一晚學習（在通靈師查驗前執行，使當晚通靈師查驗即可反映所學身分）
@@ -1765,7 +1840,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
           : seat,
       );
       nextSeedWolfState.infectedSeat = requestedSeedInfectTarget;
-      nextHybridState = syncHybridAffiliation(nextHybridState, updatedSeats);
+      nextHybridState = syncHybridAffiliation(nextHybridState, updatedSeats, nextConversionState);
     }
   }
 
@@ -2601,7 +2676,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
       nextMechWolfState = syncMechWolfTeamStatus(updatedSeats, nextMechWolfState);
       nextTreasureMasterState = syncTreasureMasterTeamStatus(updatedSeats, nextTreasureMasterState);
       nextHiddenWolfState = syncHiddenWolfTeamStatus(updatedSeats, nextHiddenWolfState);
-      nextHybridState = syncHybridAffiliation(nextHybridState, updatedSeats);
+      nextHybridState = syncHybridAffiliation(nextHybridState, updatedSeats, nextConversionState);
       nextGargoyleState = syncGargoyleTeamStatus(updatedSeats, nextGargoyleState);
       nextPumpkinGhostState = syncPumpkinGhostInheritance(
         updatedSeats,
@@ -3370,7 +3445,22 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     }
   }
 
-  const convSync = syncConversionOnDeaths(updatedSeats, nextConversionState, round);
+  if (
+    round >= 2 &&
+    nextConversionState.shadowAvengerThirdParty &&
+    draft.shadowAvengerKillTarget != null
+  ) {
+    const aliveShadow = updatedSeats.find((s) => s.roleId === 'shadow' && s.isAlive);
+    const aliveAvenger = updatedSeats.find((s) => s.roleId === 'avenger' && s.isAlive);
+    if (aliveShadow && aliveAvenger) {
+      // 影子＋復仇者第三方情侶鏈帶刀：女巫救不了、守衛守不住
+      doKill(draft.shadowAvengerKillTarget, 'shadow_avenger_kill');
+    }
+  }
+
+  const convSync = syncConversionOnDeaths(updatedSeats, nextConversionState, round, {
+    hybridIdolSeat: nextHybridState.idolSeat,
+  });
   updatedSeats = convSync.seats;
   nextConversionState = convSync.state;
   for (const ld of convSync.linkedDeaths) {
@@ -4131,7 +4221,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
   nextMechWolfState = syncMechWolfTeamStatus(updatedSeats, nextMechWolfState);
   nextTreasureMasterState = syncTreasureMasterTeamStatus(updatedSeats, nextTreasureMasterState);
   nextHiddenWolfState = syncHiddenWolfTeamStatus(updatedSeats, nextHiddenWolfState);
-  nextHybridState = syncHybridAffiliation(nextHybridState, updatedSeats);
+  nextHybridState = syncHybridAffiliation(nextHybridState, updatedSeats, nextConversionState);
   nextGargoyleState = syncGargoyleTeamStatus(updatedSeats, nextGargoyleState);
   nextPumpkinGhostState = syncPumpkinGhostInheritance(
     updatedSeats,

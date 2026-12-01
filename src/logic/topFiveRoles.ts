@@ -219,7 +219,21 @@ export function syncHybridAffiliation(
   if (state.idolSeat === null) return state;
   const idol = seats.find((seat) => seat.seatNumber === state.idolSeat);
   if (!idol) return state;
-  const nextFaction = getSeatEffectiveFaction(idol, conversionState);
+  let nextFaction = getSeatEffectiveFaction(idol, conversionState);
+  if (conversionState?.shadowHybridMutualGood && idol.roleId === 'shadow') {
+    nextFaction = 'good';
+  } else if (idol.roleId === 'avenger' && conversionState?.avengerAlignedFaction) {
+    nextFaction = conversionState.avengerAlignedFaction;
+  } else if (idol.roleId === 'shadow') {
+    if (conversionState?.shadowAvengerThirdParty) {
+      nextFaction = 'third_party';
+    } else if (conversionState?.shadowMasterSeat != null) {
+      const master = seats.find((s) => s.seatNumber === conversionState.shadowMasterSeat);
+      if (master) {
+        nextFaction = getSeatEffectiveFaction(master, conversionState);
+      }
+    }
+  }
   if (nextFaction === state.alignedFaction) return state;
   return {
     ...state,

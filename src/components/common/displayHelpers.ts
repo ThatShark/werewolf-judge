@@ -1,4 +1,5 @@
 import { getRoleById } from '../../data/roles';
+import { getBoardCompositionForPlayerCount } from '../../logic/setup';
 import type {
   BoardDefinition,
   DeathReason,
@@ -83,6 +84,8 @@ export const DEATH_REASON_LABELS: Record<DeathReason, string> = {
   xu_xian_kill: '許仙尋香魅影靈襲出局',
   xu_xian_link: '許仙綁定鏈殉情出局',
   avenger_assassinate: '復仇者刺殺出局',
+  shadow_avenger_link: '影子與復仇者情侶鏈殉情出局',
+  shadow_avenger_kill: '影子與復仇者第三方帶刀擊殺',
   jack_ripper_kill: '開膛手傑克擊殺出局',
   pandora_poison: '開啟潘朵拉魔盒毒藥出局',
   pandora_knife: '遭潘朵拉魔盒刀襲擊出局',
@@ -200,12 +203,13 @@ export function formatSeatNum(seatNumber: number): string {
  * 列出板子具體角色配置清單（例如：「預言家、女巫、獵人、白痴、4狼、4民」）。
  * 若含第三方角色直接列出角色名稱，不顯示「幾三方」數量標籤。
  */
-export function formatBoardRoleList(board: BoardDefinition): string {
+export function formatBoardRoleList(board: BoardDefinition, playerCount?: number): string {
+  const comp = getBoardCompositionForPlayerCount(board, playerCount);
   const parts: string[] = [];
 
   // 1. 神職（非平民好人）
   const villagerSlots: Array<{ roleId: string; count: number }> = [];
-  for (const slot of board.composition.good) {
+  for (const slot of comp.good) {
     const role = getRoleById(slot.roleId);
     if (role?.category === 'villager') {
       villagerSlots.push(slot);
@@ -216,7 +220,7 @@ export function formatBoardRoleList(board: BoardDefinition): string {
   }
 
   // 2. 第三方角色直接列在角色清單中（不加「三方」數量標籤）
-  for (const slot of board.composition.thirdParty ?? []) {
+  for (const slot of comp.thirdParty ?? []) {
     const role = getRoleById(slot.roleId);
     const name = role?.name ?? slot.roleId;
     parts.push(slot.count > 1 ? `${name}×${slot.count}` : name);
@@ -224,7 +228,7 @@ export function formatBoardRoleList(board: BoardDefinition): string {
 
   // 3. 狼人陣營（特殊狼列名稱，普通小狼顯示「N狼」）
   let plainWolfCount = 0;
-  for (const slot of board.composition.wolf) {
+  for (const slot of comp.wolf) {
     if (slot.roleId === 'wolf') {
       plainWolfCount += slot.count;
     } else {

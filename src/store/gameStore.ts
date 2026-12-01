@@ -362,6 +362,7 @@ function finalizeDayDeathSync(
     seatsAfterAction,
     options.conversionStateOverride ?? state.conversionState ?? createInitialConversionState(),
     state.round,
+    { hybridIdolSeat: state.hybridState?.idolSeat },
   );
   const nextThirdPartySpecialState = syncBatch5LoneWolfTeamStatus(
     convSync.seats,
@@ -1116,7 +1117,7 @@ export const useGameStore = create<GameStore>()(
         const { selectedBoardId, round, currentStepIndex, hostMode } = state;
         const board = getBoardById(selectedBoardId);
         if (!board) return;
-        const steps = getNightSteps(board, round, hostMode.dealMode);
+        const steps = getNightSteps(board, round, hostMode.dealMode, state.seats.length);
         if (currentStepIndex < steps.length - 1) {
           set({
             currentStepIndex: currentStepIndex + 1,
@@ -1133,7 +1134,7 @@ export const useGameStore = create<GameStore>()(
           const board = getBoardById(state.selectedBoardId);
           let nextDraft = state.currentNightDraft;
           if (board) {
-            const steps = getNightSteps(board, state.round, state.hostMode.dealMode);
+            const steps = getNightSteps(board, state.round, state.hostMode.dealMode, state.seats.length);
             nextDraft = clearNightStepDraftFields(nextDraft, steps[state.currentStepIndex]);
             nextDraft = clearNightStepDraftFields(nextDraft, steps[prevIdx]);
           }
@@ -1151,7 +1152,7 @@ export const useGameStore = create<GameStore>()(
         if (state.round === 1 && state.hostMode.dealMode === 'physical_deal') return false;
         const board = getBoardById(state.selectedBoardId);
         if (!board) return false;
-        const steps = getNightSteps(board, state.round, state.hostMode.dealMode);
+        const steps = getNightSteps(board, state.round, state.hostMode.dealMode, state.seats.length);
         const remainingSteps = steps.slice(state.currentStepIndex + 1);
         const seerIdx = steps.findIndex((s) => s.actionType === 'seer_check');
         const witchIdx = steps.findIndex((s) => s.actionType === 'witch_action');
@@ -1212,7 +1213,7 @@ export const useGameStore = create<GameStore>()(
 
         const board = getBoardById(state.selectedBoardId);
         const nightSteps = board
-          ? getNightSteps(board, state.round, state.hostMode.dealMode)
+          ? getNightSteps(board, state.round, state.hostMode.dealMode, state.seats.length)
           : [];
         const seerIdx = nightSteps.findIndex((s) => s.actionType === 'seer_check');
         const witchIdx = nightSteps.findIndex((s) => s.actionType === 'witch_action');
@@ -1770,6 +1771,7 @@ export const useGameStore = create<GameStore>()(
           ...(shouldEnterNightNow
             ? {
                 round: nextRound,
+                dayStage: 'death_announcement' as const,
                 currentStepIndex: 0,
                 currentNightDraft: createEmptyNightDraft(nextRound),
                 speakingQueue: [],
@@ -1781,6 +1783,7 @@ export const useGameStore = create<GameStore>()(
                 exilePkSpeakingOrder: [],
                 exileResolvedToday: null,
                 pendingNightAnnouncement: null,
+                pendingSelfExplodeSeat: null,
               }
             : {}),
         });
@@ -1835,6 +1838,7 @@ export const useGameStore = create<GameStore>()(
           ...(shouldEnterNightNow
             ? {
                 round: nextRound,
+                dayStage: 'death_announcement' as const,
                 currentStepIndex: 0,
                 currentNightDraft: createEmptyNightDraft(nextRound),
                 speakingQueue: [],
@@ -1846,6 +1850,7 @@ export const useGameStore = create<GameStore>()(
                 exilePkSpeakingOrder: [],
                 exileResolvedToday: null,
                 pendingNightAnnouncement: null,
+                pendingSelfExplodeSeat: null,
               }
             : {}),
         });
@@ -3402,6 +3407,7 @@ export const useGameStore = create<GameStore>()(
             sheriffState: nextSheriffState,
             dayHistory: nextDayHistory,
             round: nextRound,
+            dayStage: 'death_announcement',
             currentStepIndex: 0,
             currentNightDraft: createEmptyNightDraft(nextRound),
             speakingQueue: [],
@@ -3409,6 +3415,8 @@ export const useGameStore = create<GameStore>()(
             speakingMeta: null,
             remainingSeconds: state.defaultSpeakDurationSec,
             exilePkCandidates: [],
+            exilePkStage: 'none',
+            exilePkSpeakingOrder: [],
             exileResolvedToday: null,
             pendingNightAnnouncement: null,
             pendingShooters: [],
@@ -3560,6 +3568,7 @@ export const useGameStore = create<GameStore>()(
             sheriffState: nextSheriffState,
             dayHistory: nextDayHistory,
             round: nextRound,
+            dayStage: 'death_announcement',
             currentStepIndex: 0,
             currentNightDraft: createEmptyNightDraft(nextRound),
             speakingQueue: [],
@@ -3841,7 +3850,15 @@ export const useGameStore = create<GameStore>()(
         if (!res.allowed) {
           return { allowed: false, reason: res.reason };
         }
-        const synced = finalizeDayDeathSync(state, res.seats);
+        const explodeBadge = handleSheriffElectionExplode(
+          state.sheriffState,
+          state.ruleOverrides.badgeSwallowRule,
+        );
+        const seatsWithDeferred = mergePendingNightDeaths(
+          res.seats,
+          state.pendingNightAnnouncement,
+        );
+        const synced = finalizeDayDeathSync(state, seatsWithDeferred);
         const triggerGameOver = shouldTriggerAutoVictory(
           synced.victory,
           state.forceContinueAfterVictory,
@@ -3850,8 +3867,38 @@ export const useGameStore = create<GameStore>()(
           res.breakupDeathSeat !== null
             ? `${wolfGirlSeat} 號（狼女孩）白天自爆分手，帶走伴侶 ${res.breakupDeathSeat} 號並進入黑夜`
             : `${wolfGirlSeat} 號（狼女孩）白天自爆，強制進入黑夜`;
+        let nextDayHistory = appendDayEvent(state.dayHistory, state.round, summary, {
+          type: 'self_explode',
+          summary,
+          actorSeat: wolfGirlSeat,
+          targetSeat: res.breakupDeathSeat,
+          eliminatedSeats: [
+            wolfGirlSeat,
+            ...(res.breakupDeathSeat !== null ? [res.breakupDeathSeat] : []),
+          ],
+          outcomeTag: 'wolf_girl_explode',
+        });
+        if (explodeBadge.swallowed) {
+          const swallowSummary =
+            state.ruleOverrides.badgeSwallowRule === 'double_explode'
+              ? '警上階段狼女孩觸發第二次自爆，正式吞警徽（本局無警長）'
+              : '警上階段狼女孩自爆，吞警徽（本局無警長）';
+          nextDayHistory = appendDayEvent(nextDayHistory, state.round, swallowSummary, {
+            type: 'sheriff_swallowed',
+            summary: swallowSummary,
+            actorSeat: wolfGirlSeat,
+          });
+        } else if (explodeBadge.deferred) {
+          const deferSummary =
+            '雙爆吞警徽：警上首次狼女孩自爆入夜，隔天天亮將跳過警上發言直接進入退水與警下投票';
+          nextDayHistory = appendDayEvent(nextDayHistory, state.round, deferSummary, {
+            type: 'sheriff_deferred_explode',
+            summary: deferSummary,
+            actorSeat: wolfGirlSeat,
+          });
+        }
         const nextRound = state.round + 1;
-        const nextSheriffState = syncSheriffBadgeOnDeaths(state.sheriffState, synced.seats);
+        const nextSheriffState = syncSheriffBadgeOnDeaths(explodeBadge.sheriffState, synced.seats);
         const shouldEnterNightNow =
           !triggerGameOver && nextSheriffState.pendingBadgeTransferFrom === null;
         set({
@@ -3863,20 +3910,11 @@ export const useGameStore = create<GameStore>()(
           conversionState: synced.conversionState,
           thirdPartySpecialState: synced.thirdPartySpecialState,
           sheriffState: nextSheriffState,
-          pendingSelfExplodeSeat: res.pendingSelfExplodeSeat,
+          pendingSelfExplodeSeat: null,
+          pendingNightAnnouncement: null,
           enterNightAfterPendingShooters:
             !triggerGameOver && nextSheriffState.pendingBadgeTransferFrom !== null,
-          dayHistory: appendDayEvent(state.dayHistory, state.round, summary, {
-            type: 'self_explode',
-            summary,
-            actorSeat: wolfGirlSeat,
-            targetSeat: res.breakupDeathSeat,
-            eliminatedSeats: [
-              wolfGirlSeat,
-              ...(res.breakupDeathSeat !== null ? [res.breakupDeathSeat] : []),
-            ],
-            outcomeTag: 'wolf_girl_explode',
-          }),
+          dayHistory: nextDayHistory,
           winner: triggerGameOver ? synced.victory.winner : state.winner,
           winReason: triggerGameOver ? synced.victory.winReason : state.winReason,
           preGameOverPhase: triggerGameOver ? 'day_vote' : state.preGameOverPhase,
@@ -3884,6 +3922,7 @@ export const useGameStore = create<GameStore>()(
           ...(shouldEnterNightNow
             ? {
                 round: nextRound,
+                dayStage: 'death_announcement' as const,
                 currentStepIndex: 0,
                 currentNightDraft: createEmptyNightDraft(nextRound),
                 speakingQueue: [],

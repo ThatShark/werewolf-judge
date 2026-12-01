@@ -266,9 +266,15 @@ export interface ConversionRuntimeState {
   wildChildTurnedWolf: boolean;
   shadowMasterSeat: number | null;
   shadowInheritedRoleId: string | null;
+  /** 影子選中混血兒且混血兒死後繼承混血兒身分時，得知之混血兒榜樣座號 */
+  shadowInheritedHybridIdolSeat?: number | null;
+  /** 影子與混血兒互選：兩人均幫好人且不占坑位 */
+  shadowHybridMutualGood?: boolean;
   shadowAvengerThirdParty: boolean;
   avengerAlignedFaction: 'good' | 'wolf' | 'third_party' | null;
   avengerInstantWin: boolean;
+  /** 復仇者死亡刺殺是否已使用（防重複觸發） */
+  avengerAssassinateUsed?: boolean;
   puppetSeat: number | null;
   zombieInfectedSeats: number[];
   chameleonWolfSeat: number | null;

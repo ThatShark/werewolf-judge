@@ -61,12 +61,16 @@ export function canEclipseMaidDevour(
   if (round < 2) {
     return { allowed: false, reason: '蝕日侍女自第二晚起才可發動吞噬技能。' };
   }
+  const actor = seats.find((s) => s.roleId === 'eclipse_maid' && s.isAlive);
+  if (actor && targetSeat === actor.seatNumber) {
+    return { allowed: false, reason: '不可選自己' };
+  }
   const target = seats.find((s) => s.seatNumber === targetSeat);
   if (!target || !target.isAlive) {
     return { allowed: false, reason: '僅能吞噬存活玩家。' };
   }
   if (isSeatWolfFaction(target)) {
-    return { allowed: false, reason: '蝕日侍女僅能吞噬非狼人陣營的玩家。' };
+    return { allowed: false, reason: '不可選狼隊友' };
   }
   return { allowed: true };
 }

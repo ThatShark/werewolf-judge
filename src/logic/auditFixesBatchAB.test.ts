@@ -394,14 +394,14 @@ describe('Batch A & B 規格對帳修復與零測試角色完整行為斷言', (
         'awakened_gargoyle',
         'wolf',
         'mech_wolf',
-        'villager',
         'seer',
         'witch',
+        'villager',
       ]);
       const n1Fail = resolveNight({
         seats,
         round: 1,
-        draft: { ...createEmptyNightDraft(1), awakenedGargoyleConvertTarget: 3, mechWolfLearnTarget: 5 },
+        draft: { ...createEmptyNightDraft(1), awakenedGargoyleConvertTarget: 3, mechWolfLearnTarget: 4 },
         ruleOverrides: DEFAULT_RULE_OVERRIDES,
         witchAntidoteUsed: false,
         witchPoisonUsed: false,
@@ -414,7 +414,7 @@ describe('Batch A & B 規格對帳修復與零測試角色完整行為斷言', (
       const n1ConvertVillager = resolveNight({
         seats: n1Fail.seats,
         round: 1,
-        draft: { ...createEmptyNightDraft(1), awakenedGargoyleConvertTarget: 4 },
+        draft: { ...createEmptyNightDraft(1), awakenedGargoyleConvertTarget: 6 },
         ruleOverrides: { ...DEFAULT_RULE_OVERRIDES, mechWolfForceLearnNight1: false },
         witchAntidoteUsed: false,
         witchPoisonUsed: false,
@@ -422,7 +422,7 @@ describe('Batch A & B 規格對帳修復與零測試角色完整行為斷言', (
         mechWolfState: createInitialMechWolfState(),
         pendingSelfExplodeSeat: null,
       });
-      expect(n1ConvertVillager.seats[3].statuses.convertedByAwakenedGargoyle).toBe(true);
+      expect(n1ConvertVillager.seats[5].statuses.convertedByAwakenedGargoyle).toBe(true);
       // 場上唯一平民被轉化為狼人後，仍保留原始平民邊存在判定並觸發狼人屠民勝（不因轉化而漏判屠邊）
       const v = checkVictory(n1ConvertVillager.seats, DEFAULT_RULE_OVERRIDES, undefined, {
         conversionState: n1ConvertVillager.conversionState,

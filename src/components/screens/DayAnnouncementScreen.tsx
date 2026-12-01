@@ -487,9 +487,39 @@ export function DayAnnouncementScreen() {
         </button>
       </footer>
 
+      {/* 高優先級阻塞彈窗：於警長競選或白天發言階段發生警長自爆／連鎖開槍時，立即浮現交接警徽與開槍結算 */}
+      {dayStage !== 'death_announcement' && (hasPendingBadgeTransfer || hasPendingShooters) && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/78 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="max-h-[86dvh] w-full max-w-lg space-y-3 overflow-y-auto">
+            {sheriffState.pendingBadgeTransferFrom !== null && (
+              <SheriffBadgeTransferCard
+                fromSeat={sheriffState.pendingBadgeTransferFrom}
+                seats={seats}
+                onTransfer={transferSheriffBadge}
+                onDestroy={destroySheriffBadge}
+              />
+            )}
+            {pendingShooters.map((shooter) => (
+              <PendingShooterCard
+                key={shooter.seatNumber}
+                shooter={shooter}
+                seats={seats}
+                onShoot={triggerShoot}
+                onAwakenedHunterShoot={awakenedHunterShoot}
+                onSkip={skipShoot}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 階段一～三通用：狼人自爆與日間突發技能抽屜 */}
       <SlideDrawer
-        open={burstDrawerOpen}
+        open={burstDrawerOpen && !hasPendingBadgeTransfer && !hasPendingShooters}
         onClose={() => setBurstDrawerOpen(false)}
         title="自爆與日間技能"
         placement="bottom"

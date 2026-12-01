@@ -406,7 +406,7 @@ describe('全板子 100% 自動化驗證與無頭模擬測試套件', () => {
       expect(state.round).toBe(1);
 
       // 第一晚：逐步推進所有步驟（若含機械狼則填入合法學習目標）
-      const night1Steps = getNightSteps(board, 1, 'online_deal');
+      const night1Steps = getNightSteps(board, 1, 'online_deal', state.seats.length);
       const mechSeat = state.seats.find((s) => s.roleId === 'mech_wolf');
       const nonMechSeat = state.seats.find((s) => s.roleId !== 'mech_wolf');
 
@@ -459,7 +459,7 @@ describe('全板子 100% 自動化驗證與無頭模擬測試套件', () => {
         expect(state.round).toBe(2);
         expect(state.currentStepIndex).toBe(0);
 
-        const night2Steps = getNightSteps(board, 2, 'online_deal');
+        const night2Steps = getNightSteps(board, 2, 'online_deal', state.seats.length);
         for (let stepIdx = 0; stepIdx < night2Steps.length; stepIdx += 1) {
           expect(useGameStore.getState().currentStepIndex).toBe(stepIdx);
           if (stepIdx < night2Steps.length - 1) {

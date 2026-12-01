@@ -6,6 +6,7 @@ import {
   createEmptyNightDraft,
   createInitialMechWolfState,
   createInitialSeats,
+  getBoardCompositionForPlayerCount,
   getNightSteps,
   resolveNight,
   validateRoleAssignment,
@@ -70,12 +71,13 @@ describe('全量 143 板子與 130 角色資料完整性驗證', () => {
 
   it('全部 143 個板子皆可正常配齊角色並跑完第一晚與第二晚夜間結算不報錯', () => {
     for (const board of ALL_BOARDS) {
+      const activeComp = getBoardCompositionForPlayerCount(board, board.playerCount);
       const wolfPool: string[] = [];
-      for (const slot of board.composition.wolf) {
+      for (const slot of activeComp.wolf) {
         for (let i = 0; i < slot.count; i += 1) wolfPool.push(slot.roleId);
       }
       const otherPool: string[] = [];
-      for (const slot of [...board.composition.good, ...(board.composition.thirdParty ?? [])]) {
+      for (const slot of [...activeComp.good, ...(activeComp.thirdParty ?? [])]) {
         for (let i = 0; i < slot.count; i += 1) otherPool.push(slot.roleId);
       }
 

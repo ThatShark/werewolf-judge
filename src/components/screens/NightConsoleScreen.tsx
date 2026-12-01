@@ -19,15 +19,19 @@ import {
   canBigBadWolfExtraKill,
   canBigGreyWolfKill,
   canBlackBatShield,
+  canCrowCurse,
   canDarkNightEnvoyShield,
   canDaylightScholarAct,
   canDemonHunterHunt,
   canDemonWolfCheck,
   canDreamCatcherDream,
+  canEclipseMaidDevour,
   canEnchanterBewitch,
   canFortuneTellerMark,
   canFoxCubCharm,
+  canGreyWolfBossSteal,
   canGuardTarget,
+  canHappySheepAct,
   canHybridChooseIdol,
   canJackRipperKill,
   canJackRipperSelectFanatic,
@@ -37,12 +41,16 @@ import {
   canMuteElderMute,
   canNightNobleChooseServant,
   canNightmareFear,
+  canPandoraGift,
+  canPandoraKnifeHolderAttack,
   canPenguinFreeze,
   canPerseusExecute,
+  canPoliceDogAct,
   canPuppetChoose,
   canRadiantEarlShield,
   canScarletAttach,
   canSeedWolfInfect,
+  canShadowChoose,
   canSilentNightMentorAct,
   canSocialiteFavor,
   canSuperGravekeeperChooseHeir,
@@ -54,6 +62,7 @@ import {
   canWolfBeautyCharm,
   canWolfRavenClawKill,
   canWolfYoungerBrotherAwakenedKill,
+  canWolvesIdentifyLittleGirl,
   areAllAliveWolvesAsleep,
   canPoisonerUsePoison,
   canThiefChooseCard,
@@ -68,6 +77,7 @@ import {
   createInitialPumpkinGhostState,
   createInitialSeedWolfState,
   createInitialSuperGravekeeperState,
+  createInitialThirdPartySpecialState,
   createInitialTreasureMasterState,
   evaluateAwakenedDreamTargetActed,
   evaluateMoonSpiritHowl,
@@ -93,9 +103,12 @@ import {
   getTouchConfirmEventAfterStep,
   getTouchConfirmSeatOrder,
   getUnclaimedSeatNumbers,
+  getWakingWolfTeammateSeats,
   getWolfWitchCheckResult,
   isFirstNightNoWolfKillBoard,
   isJackSecondIdentityBoard,
+  isLoneWolfJoinedTeam,
+  isLoneWolfRole,
   isSeatWolfFaction,
   resolveActiveLuckyActorForNight,
   resolveUnclaimedRoleFallback,
@@ -209,8 +222,8 @@ export function NightConsoleScreen() {
 
   const board = getBoardById(selectedBoardId);
   const steps = useMemo(
-    () => (board ? getNightSteps(board, round, hostMode.dealMode) : []),
-    [board, round, hostMode.dealMode],
+    () => (board ? getNightSteps(board, round, hostMode.dealMode, seats.length) : []),
+    [board, round, hostMode.dealMode, seats.length],
   );
   const currentStep = steps[currentStepIndex];
 
@@ -320,7 +333,7 @@ export function NightConsoleScreen() {
 
   const claimSummary = useMemo(() => {
     if (!board || !currentStep || !isPhysicalDealFirstNight) return null;
-    return getStepClaimSummary(board, seats, currentStep.actorRoleIds);
+    return getStepClaimSummary(board, seats, currentStep.actorRoleIds, currentStep.actionType);
   }, [board, currentStep, isPhysicalDealFirstNight, seats]);
 
   const isClaimStage = Boolean(
@@ -1465,7 +1478,20 @@ export function NightConsoleScreen() {
         return { selected: pendingTarget === seatNumber, disabled: !check.allowed, reason: check.reason, onSelect: toggleTarget };
       }
       case 'assassin_wolf_assassinate': {
-        return { selected: pendingTarget === seatNumber, disabled: !isAlive || round < 2, reason: round < 2 ? '第 2 晚起' : !isAlive ? '已出局' : undefined, onSelect: toggleTarget };
+        const isWolfTarget = Boolean(seat && isSeatWolfFaction(seat));
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || round < 2 || isWolfTarget,
+          reason:
+            round < 2
+              ? '第 2 晚起'
+              : !isAlive
+                ? '已出局'
+                : isWolfTarget
+                  ? '不可選狼隊友'
+                  : undefined,
+          onSelect: toggleTarget,
+        };
       }
       case 'big_bad_wolf_kill': {
         const check = canBigBadWolfExtraKill(seats, seatNumber);
@@ -1564,10 +1590,11 @@ export function NightConsoleScreen() {
           };
         }
         const [a, b] = pendingDualTargets;
+        const isBrideSelf = seat?.roleId === 'ghost_bride';
         return {
           selected: a === seatNumber || b === seatNumber,
-          disabled: !isAlive,
-          reason: !isAlive ? '已出局' : undefined,
+          disabled: !isAlive || isBrideSelf,
+          reason: isBrideSelf ? '不可選自己' : !isAlive ? '已出局' : undefined,
           onSelect: () => {
             setPendingDualTargets(([first, second]) => {
               if (first === seatNumber) return [second, null];
@@ -1579,14 +1606,56 @@ export function NightConsoleScreen() {
           },
         };
       }
-      case 'cupid_link':
-      case 'scent_phantom_link':
-      case 'xu_xian_action': {
+      case 'cupid_link': {
         const [a, b] = pendingDualTargets;
         return {
           selected: a === seatNumber || b === seatNumber,
-          disabled: !isAlive,
-          reason: !isAlive ? '已出局' : undefined,
+          disabled: !isAlive || round !== 1,
+          reason: round !== 1 ? '僅限首夜' : !isAlive ? '已出局' : undefined,
+          onSelect: () => {
+            setPendingDualTargets(([first, second]) => {
+              if (first === seatNumber) return [second, null];
+              if (second === seatNumber) return [first, null];
+              if (first === null) return [seatNumber, second];
+              if (second === null) return [first, seatNumber];
+              return [second, seatNumber];
+            });
+          },
+        };
+      }
+      case 'scent_phantom_link': {
+        const [a, b] = pendingDualTargets;
+        const alreadyTriggered = conversionState.scentPhantomTriggered;
+        return {
+          selected: a === seatNumber || b === seatNumber,
+          disabled: !isAlive || alreadyTriggered,
+          reason: alreadyTriggered ? '鏈子已觸發' : !isAlive ? '已出局' : undefined,
+          onSelect: () => {
+            setPendingDualTargets(([first, second]) => {
+              if (first === seatNumber) return [second, null];
+              if (second === seatNumber) return [first, null];
+              if (first === null) return [seatNumber, second];
+              if (second === null) return [first, seatNumber];
+              return [second, seatNumber];
+            });
+          },
+        };
+      }
+      case 'xu_xian_action': {
+        const [a, b] = pendingDualTargets;
+        const alreadyTriggered = conversionState.xuXianTriggered;
+        const lastPair: number[] = conversionState.xuXianLastBoundPair ?? [];
+        const inLastPair = lastPair.includes(seatNumber);
+        return {
+          selected: a === seatNumber || b === seatNumber,
+          disabled: !isAlive || alreadyTriggered || inLastPair,
+          reason: alreadyTriggered
+            ? '綁定鏈已觸發'
+            : inLastPair
+              ? '不可連兩晚綁定'
+              : !isAlive
+                ? '已出局'
+                : undefined,
           onSelect: () => {
             setPendingDualTargets(([first, second]) => {
               if (first === seatNumber) return [second, null];
@@ -1624,7 +1693,19 @@ export function NightConsoleScreen() {
         return { selected: pendingTarget === seatNumber, disabled: !check.allowed, reason: check.reason, onSelect: toggleTarget };
       }
       case 'awakened_gargoyle_convert': {
-        const check = canAwakenedGargoyleConvert(seats, seatNumber, round);
+        const aliveGargoyles = seats
+          .filter((s) => s.roleId === 'awakened_gargoyle' && s.isAlive)
+          .sort((a, b) => a.seatNumber - b.seatNumber);
+        const actorSeatNumber =
+          aliveGargoyles.length >= 2
+            ? currentStep.stepId === 'awakened_gargoyle_convert_2'
+              ? aliveGargoyles[1]?.seatNumber
+              : aliveGargoyles[0]?.seatNumber
+            : undefined;
+        const check = canAwakenedGargoyleConvert(seats, seatNumber, round, {
+          boardId: board.id,
+          actorSeatNumber,
+        });
         return { selected: pendingTarget === seatNumber, disabled: !check.allowed, reason: check.reason, onSelect: toggleTarget };
       }
       case 'puppet_wolf_choose': {
@@ -1645,23 +1726,158 @@ export function NightConsoleScreen() {
               );
         return { selected: pendingTarget === seatNumber, disabled: !check.allowed, reason: check.reason, onSelect: toggleTarget };
       }
-      case 'white_snake_action':
-      case 'awakened_lonely_girl_choose':
-      case 'wild_child_choose':
-      case 'shadow_choose':
-      case 'chameleon_wolf_choose':
-      case 'pandora_gift':
-      case 'pandora_knife':
-      case 'sleeping_beauty_pick':
-      case 'exotic_prince_check':
-      case 'nine_tails_mark':
-      case 'bai_ze_clear':
-      case 'crow_curse':
+      case 'shadow_choose': {
+        if (round === 1) {
+          const check = canShadowChoose(seats, seatNumber, round);
+          return { selected: pendingTarget === seatNumber, disabled: !check.allowed, reason: check.reason, onSelect: toggleTarget };
+        }
+        const canCoupleKill = conversionState.shadowAvengerThirdParty;
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !canCoupleKill || !isAlive,
+          reason: !canCoupleKill ? '未成情侶鏈' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'wild_child_choose': {
+        const isSelf = seat?.roleId === 'wild_child';
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || isSelf || round !== 1,
+          reason: round !== 1 ? '僅限首夜' : isSelf ? '不可選自己' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'awakened_lonely_girl_choose': {
+        const isSelf = seat?.roleId === 'awakened_lonely_girl';
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || isSelf || round !== 1,
+          reason: round !== 1 ? '僅限首夜' : isSelf ? '不可選自己' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'chameleon_wolf_choose': {
+        const isSelf = seat?.roleId === 'chameleon_wolf_king';
+        const isWolf = Boolean(seat && isSeatWolfFaction(seat));
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || isSelf || isWolf || round !== 1,
+          reason:
+            round !== 1
+              ? '僅限首夜'
+              : isSelf
+                ? '不可選自己'
+                : isWolf
+                  ? '不可選狼隊友'
+                  : !isAlive
+                    ? '已出局'
+                    : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'pandora_gift': {
+        const tps = thirdPartySpecialState ?? createInitialThirdPartySpecialState();
+        const defaultItem = tps.pandoraRemainingBoxes[0] ?? 'knife';
+        const check = canPandoraGift(seats, tps, seatNumber, defaultItem);
+        return { selected: pendingTarget === seatNumber, disabled: !check.allowed, reason: check.reason, onSelect: toggleTarget };
+      }
+      case 'pandora_knife': {
+        const tps = thirdPartySpecialState ?? createInitialThirdPartySpecialState();
+        const check = canPandoraKnifeHolderAttack(seats, tps, seatNumber);
+        return { selected: pendingTarget === seatNumber, disabled: !check.allowed, reason: check.reason, onSelect: toggleTarget };
+      }
+      case 'crow_curse': {
+        const tps = thirdPartySpecialState ?? createInitialThirdPartySpecialState();
+        const check = canCrowCurse(seats, tps, seatNumber);
+        return { selected: pendingTarget === seatNumber, disabled: !check.allowed, reason: check.reason, onSelect: toggleTarget };
+      }
+      case 'sleeping_beauty_pick': {
+        const tps = thirdPartySpecialState ?? createInitialThirdPartySpecialState();
+        const isSelf = seat?.roleId === 'sleeping_beauty';
+        const alreadyAsleep = tps.sleepingSeats.includes(seatNumber);
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || isSelf || alreadyAsleep,
+          reason: isSelf ? '不可選自己' : alreadyAsleep ? '已沉睡' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'exotic_prince_check': {
+        const isSelf = seat?.roleId === 'exotic_prince';
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || isSelf,
+          reason: isSelf ? '不可選自己' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'nine_tails_mark': {
+        const tps = thirdPartySpecialState ?? createInitialThirdPartySpecialState();
+        const isSelf = seat?.roleId === 'nine_tails_wolf';
+        const alreadyMarked = tps.nineTailsMarkedSeats.includes(seatNumber);
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || isSelf || alreadyMarked,
+          reason: isSelf ? '不可選自己' : alreadyMarked ? '已標記' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'bai_ze_clear': {
+        const isSelf = seat?.roleId === 'bai_ze';
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || isSelf,
+          reason: isSelf ? '不可選自己' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'butler_tea': {
+        const tps = thirdPartySpecialState ?? createInitialThirdPartySpecialState();
+        const isSelf = seat?.roleId === 'butler';
+        const alreadyServed = tps.butlerServedSeats.includes(seatNumber);
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || isSelf || alreadyServed,
+          reason: isSelf ? '不可選自己' : alreadyServed ? '已上過茶' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'wolf_maid_tea': {
+        const tps = thirdPartySpecialState ?? createInitialThirdPartySpecialState();
+        const isSelf = seat?.roleId === 'wolf_maid';
+        const alreadyServed = tps.wolfMaidServedSeats.includes(seatNumber);
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || isSelf || alreadyServed,
+          reason: isSelf ? '不可選自己' : alreadyServed ? '已上過茶' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
       case 'miracle_merchant_gift':
       case 'black_market_gift':
-      case 'evil_merchant_gift':
-      case 'butler_tea':
-      case 'wolf_maid_tea':
+      case 'evil_merchant_gift': {
+        const isSelf =
+          (currentStep.actionType === 'miracle_merchant_gift' && seat?.roleId === 'miracle_merchant') ||
+          (currentStep.actionType === 'black_market_gift' && seat?.roleId === 'black_market_merchant') ||
+          (currentStep.actionType === 'evil_merchant_gift' && seat?.roleId === 'evil_merchant');
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || isSelf,
+          reason: isSelf ? '不可贈禮給自己' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'white_snake_action': {
+        const unlocked = conversionState.whiteSnakeUnlockedAttack;
+        const isSelf = seat?.roleId === 'white_snake_seer';
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || isSelf || !unlocked,
+          reason: !unlocked ? '許仙未出局' : isSelf ? '不可選自己' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
       case 'lucky_item_action': {
         const luckyNight1Blocked =
           round === 1 && activeLuckyActor !== null && !activeLuckyActor.allowedThisRound;
@@ -1672,22 +1888,92 @@ export function NightConsoleScreen() {
           onSelect: toggleTarget,
         };
       }
-      case 'happy_sheep_action':
-      case 'police_dog_action':
-      case 'little_girl_identify':
+      case 'happy_sheep_action': {
+        const mode = currentNightDraft.happySheepMode ?? 'guard';
+        const check = canHappySheepAct(seats, finalBatchState, mode, seatNumber);
+        return { selected: pendingTarget === seatNumber, disabled: !check.allowed, reason: check.reason, onSelect: toggleTarget };
+      }
+      case 'police_dog_action': {
+        const check = canPoliceDogAct(seats, finalBatchState, round);
         return {
           selected: pendingTarget === seatNumber,
-          disabled: !isAlive,
-          reason: !isAlive ? '已出局' : undefined,
+          disabled: !isAlive || !check.allowed,
+          reason: !check.allowed ? check.reason : !isAlive ? '已出局' : undefined,
           onSelect: toggleTarget,
         };
-      case 'eclipse_maid_devour':
-      case 'grey_wolf_boss_steal':
-      case 'masked_wolf_action':
-      case 'medium_channel':
+      }
+      case 'little_girl_identify': {
+        const check = canWolvesIdentifyLittleGirl(round, finalBatchState);
         return {
-          selected: pendingDualTargets.includes(seatNumber),
-          disabled: currentStep.actionType === 'masked_wolf_action' ? !isAlive : false,
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || !check.allowed,
+          reason: !check.allowed ? check.reason : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'eclipse_maid_devour': {
+        const [devourSeat, skillSeat] = pendingDualTargets;
+        const isSelected = devourSeat === seatNumber || skillSeat === seatNumber;
+        if (devourSeat === null || devourSeat === seatNumber) {
+          const check = canEclipseMaidDevour(seats, round, seatNumber);
+          return {
+            selected: isSelected,
+            disabled: !check.allowed,
+            reason: check.allowed ? undefined : check.reason,
+            onSelect: () => {
+              setPendingDualTargets(([first, second]) =>
+                first === seatNumber ? [null, null] : [seatNumber, second],
+              );
+            },
+          };
+        }
+        return {
+          selected: isSelected,
+          disabled: !isAlive || round < 2,
+          reason: round < 2 ? '第 2 晚起' : !isAlive ? '已出局' : undefined,
+          onSelect: () => {
+            setPendingDualTargets(([first, second]) => [
+              first,
+              second === seatNumber ? null : seatNumber,
+            ]);
+          },
+        };
+      }
+      case 'grey_wolf_boss_steal': {
+        const [stealSeat, skillSeat] = pendingDualTargets;
+        const isSelected = stealSeat === seatNumber || skillSeat === seatNumber;
+        if (stealSeat === null || stealSeat === seatNumber) {
+          const check = canGreyWolfBossSteal(seats, finalBatchState, seatNumber);
+          return {
+            selected: isSelected,
+            disabled: !check.allowed,
+            reason: check.allowed ? undefined : check.reason,
+            onSelect: () => {
+              setPendingDualTargets(([first, second]) =>
+                first === seatNumber ? [null, null] : [seatNumber, second],
+              );
+            },
+          };
+        }
+        return {
+          selected: isSelected,
+          disabled: !isAlive,
+          reason: !isAlive ? '已出局' : undefined,
+          onSelect: () => {
+            setPendingDualTargets(([first, second]) => [
+              first,
+              second === seatNumber ? null : seatNumber,
+            ]);
+          },
+        };
+      }
+      case 'masked_wolf_action': {
+        const [firstSeat, secondSeat] = pendingDualTargets;
+        const isSelf = seat?.roleId === 'masked_wolf';
+        return {
+          selected: firstSeat === seatNumber || secondSeat === seatNumber,
+          disabled: !isAlive || isSelf,
+          reason: isSelf ? '不可選自己' : !isAlive ? '已出局' : undefined,
           onSelect: () => {
             setPendingDualTargets(([first, second]) => {
               if (first === seatNumber) return [second, null];
@@ -1698,12 +1984,32 @@ export function NightConsoleScreen() {
             });
           },
         };
-      case 'dancer_dance':
-      case 'super_black_market_gift':
+      }
+      case 'medium_channel': {
+        const [deadSeat, heirSeat] = pendingDualTargets;
+        const isSelf = seat?.roleId === 'medium';
         return {
-          selected: pendingMultiTargets.includes(seatNumber),
-          disabled: !isAlive,
-          reason: !isAlive ? '已出局' : undefined,
+          selected: deadSeat === seatNumber || heirSeat === seatNumber,
+          disabled: isSelf,
+          reason: isSelf ? '不可選通靈者本人' : undefined,
+          onSelect: () => {
+            setPendingDualTargets(([d, h]) =>
+              !isAlive
+                ? [d === seatNumber ? null : seatNumber, h]
+                : [d, h === seatNumber ? null : seatNumber],
+            );
+          },
+        };
+      }
+      case 'dancer_dance': {
+        const tps = thirdPartySpecialState ?? createInitialThirdPartySpecialState();
+        const isSelf = seat?.roleId === 'dancer';
+        const alreadyDanced = tps.dancerVisitedSeats.includes(seatNumber);
+        const isSelected = pendingMultiTargets.includes(seatNumber);
+        return {
+          selected: isSelected,
+          disabled: !isAlive || isSelf || alreadyDanced,
+          reason: isSelf ? '不可選舞者本人' : alreadyDanced ? '已進過舞池' : !isAlive ? '已出局' : undefined,
           onSelect: () => {
             setPendingMultiTargets((prev) => {
               if (prev.includes(seatNumber)) {
@@ -1716,6 +2022,26 @@ export function NightConsoleScreen() {
             });
           },
         };
+      }
+      case 'super_black_market_gift': {
+        const isSelf = seat?.roleId === 'super_black_market_merchant';
+        return {
+          selected: pendingMultiTargets.includes(seatNumber),
+          disabled: !isAlive || isSelf,
+          reason: isSelf ? '不可贈禮給自己' : !isAlive ? '已出局' : undefined,
+          onSelect: () => {
+            setPendingMultiTargets((prev) => {
+              if (prev.includes(seatNumber)) {
+                return prev.filter((n) => n !== seatNumber);
+              }
+              if (prev.length >= 3) {
+                return [...prev.slice(1), seatNumber];
+              }
+              return [...prev, seatNumber];
+            });
+          },
+        };
+      }
       case 'poisoner_poison': {
         const check = canPoisonerUsePoison(seats, seatNumber, poisonerPoisonUsed);
         return {
@@ -1988,9 +2314,26 @@ export function NightConsoleScreen() {
       case 'xu_xian_action':
         updateNightDraft({ xuXianBindPair: pendingDualTargets });
         break;
-      case 'awakened_gargoyle_convert':
-        updateNightDraft({ awakenedGargoyleConvertTarget: pendingTarget });
+      case 'awakened_gargoyle_convert': {
+        if (currentStep.stepId === 'awakened_gargoyle_convert_2') {
+          const prevList = currentNightDraft.awakenedGargoyleConvertTargets ?? [];
+          const firstTarget = prevList[0] ?? currentNightDraft.awakenedGargoyleConvertTarget ?? null;
+          const nextList = [
+            ...(firstTarget != null ? [firstTarget] : []),
+            ...(pendingTarget != null ? [pendingTarget] : []),
+          ];
+          updateNightDraft({
+            awakenedGargoyleConvertTarget: pendingTarget,
+            awakenedGargoyleConvertTargets: nextList,
+          });
+        } else {
+          updateNightDraft({
+            awakenedGargoyleConvertTarget: pendingTarget,
+            awakenedGargoyleConvertTargets: pendingTarget != null ? [pendingTarget] : [],
+          });
+        }
         break;
+      }
       case 'awakened_lonely_girl_choose':
         updateNightDraft({ awakenedLonelyGirlIdolTarget: pendingTarget });
         break;
@@ -1998,7 +2341,11 @@ export function NightConsoleScreen() {
         updateNightDraft({ wildChildIdolTarget: pendingTarget });
         break;
       case 'shadow_choose':
-        updateNightDraft({ shadowMasterTarget: pendingTarget });
+        if (round === 1) {
+          updateNightDraft({ shadowMasterTarget: pendingTarget });
+        } else {
+          updateNightDraft({ shadowAvengerKillTarget: pendingTarget });
+        }
         break;
       case 'puppet_wolf_choose':
         updateNightDraft({ puppetTarget: pendingTarget });
@@ -2612,6 +2959,129 @@ export function NightConsoleScreen() {
           headline: `幸運兒：${targetStr}`,
           detail: '請向玩家展示所獲技能道具',
           tone: 'sheriff',
+        };
+      }
+    }
+
+    // 狼人階段：比照預言家閃卡，提供「放大展示給玩家看」告知當晚共同睜眼的狼隊友座號
+    const wolfCtx = {
+      mechWolfState,
+      hiddenWolfState,
+      gargoyleState,
+      treasureMasterState,
+      combatState,
+      conversionState,
+      thirdPartySpecialState,
+      finalBatchState,
+    };
+    if (currentStep.actionType === 'wolf_kill') {
+      const wakingWolves = getWakingWolfTeammateSeats(seats, wolfCtx);
+      if (wakingWolves.length > 0) {
+        const seatList = wakingWolves
+          .map((s) => `${formatSeatNum(s.seatNumber)} 號${s.isAlive ? '' : '(出局)'}`)
+          .join('、');
+        return {
+          eyebrow: '狼人陣營隊友',
+          headline: seatList,
+          detail: '當晚共同睜眼狼隊友（不含未入隊孤狼）',
+          tone: 'wolf',
+        };
+      }
+    }
+
+    // 孤狼專屬／入隊確認步驟：比照預言家閃卡，全螢幕告知入隊狀態與狼隊友座號
+    const loneWolfRoleInStep = currentStep.actorRoleIds.find((r) => isLoneWolfRole(r));
+    if (
+      loneWolfRoleInStep &&
+      (currentStep.actionType === 'gargoyle_team_status' ||
+        currentStep.actionType === 'confirm_only' ||
+        currentStep.actionType === 'eclipse_maid_devour' ||
+        currentStep.actionType === 'grey_wolf_boss_steal' ||
+        currentStep.actionType === 'masked_wolf_action' ||
+        currentStep.actionType === 'nine_tails_mark' ||
+        currentStep.actionType === 'chameleon_wolf_choose' ||
+        currentStep.actionType === 'scent_phantom_link' ||
+        currentStep.actionType === 'wolf_younger_brother_kill')
+    ) {
+      const roleName = getRoleById(loneWolfRoleInStep)?.name ?? currentStep.actorLabel;
+      const joined = isLoneWolfJoinedTeam(loneWolfRoleInStep, wolfCtx);
+      const teamWolves = getWakingWolfTeammateSeats(seats, wolfCtx);
+      const teamSeatList =
+        teamWolves.length > 0
+          ? teamWolves.map((s) => `${formatSeatNum(s.seatNumber)} 號`).join('、')
+          : '無其他狼隊友';
+      return {
+        eyebrow: `${roleName} · 狼隊狀態`,
+        subject: joined ? '已入狼隊（可帶刀）' : '尚未入隊（單獨行動）',
+        headline: joined ? `狼隊友：${teamSeatList}` : '維持孤狼狀態',
+        detail: joined ? '原狼隊已出局或已滿足入隊條件' : '不與狼隊見面',
+        tone: joined ? 'wolf' : 'sheriff',
+      };
+    }
+
+    // 復仇者首夜陣營告知閃卡
+    if (round === 1 && currentStep.actorRoleIds.includes('avenger')) {
+      const masterSeat = currentNightDraft.shadowMasterTarget ?? conversionState.shadowMasterSeat;
+      const masterObj = masterSeat != null ? seats.find((s) => s.seatNumber === masterSeat) : null;
+      const hybridIdolSeat = currentNightDraft.hybridIdolTarget ?? hybridState?.idolSeat ?? null;
+      const hybridIdolObj =
+        hybridIdolSeat != null ? seats.find((s) => s.seatNumber === hybridIdolSeat) : null;
+      const isThirdParty =
+        conversionState.shadowAvengerThirdParty ||
+        masterObj?.roleId === 'avenger' ||
+        (masterObj?.roleId === 'hybrid' && hybridIdolObj?.roleId === 'avenger');
+      const isGood =
+        !isThirdParty &&
+        (conversionState.avengerAlignedFaction === 'good' ||
+          (masterObj != null &&
+            masterObj.roleId !== 'hybrid' &&
+            isSeatWolfFaction(masterObj)) ||
+          (masterObj?.roleId === 'hybrid' &&
+            hybridIdolObj != null &&
+            hybridIdolObj.roleId !== 'shadow' &&
+            isSeatWolfFaction(hybridIdolObj)));
+      return {
+        eyebrow: '復仇者陣營告知',
+        headline: isThirdParty
+          ? '第三方情侶鏈'
+          : isGood
+            ? '好人陣營（神職）'
+            : '狼人陣營（不見面）',
+        detail: isThirdParty
+          ? '與影子同生共死，第 2 晚起共同睜眼帶刀，勝利條件為屠城'
+          : isGood
+            ? '與影子的主人對立，計入神職陣營'
+            : '與影子的主人對立，不與狼隊見面且查驗為好人',
+        tone: isThirdParty ? 'third' : isGood ? 'good' : 'wolf',
+      };
+    }
+
+    // 影子第 2 晚起繼承／第三方帶刀狀態告知閃卡
+    if (round >= 2 && currentStep.actionType === 'shadow_choose') {
+      if (conversionState.shadowAvengerThirdParty) {
+        const avengerSeatObj = seats.find((s) => s.roleId === 'avenger');
+        return {
+          eyebrow: '影子 × 復仇者（第三方）',
+          subject: avengerSeatObj ? `伴侶：${formatSeatNum(avengerSeatObj.seatNumber)} 號` : undefined,
+          headline: '共同睜眼帶刀',
+          detail: '擊殺目標女巫救不了、守衛守不住',
+          tone: 'third',
+        };
+      }
+      if (conversionState.shadowInheritedRoleId) {
+        const inhName =
+          getRoleById(conversionState.shadowInheritedRoleId)?.name ??
+          conversionState.shadowInheritedRoleId;
+        const hybridIdolInfo =
+          conversionState.shadowInheritedRoleId === 'hybrid' &&
+          conversionState.shadowInheritedHybridIdolSeat != null
+            ? `原混血兒榜樣：${formatSeatNum(conversionState.shadowInheritedHybridIdolSeat)} 號`
+            : undefined;
+        return {
+          eyebrow: '影子繼承身分',
+          headline: inhName,
+          detail: hybridIdolInfo ?? '已繼承主人身分與剩餘技能狀態',
+          tone: getRoleById(conversionState.shadowInheritedRoleId)?.faction === 'wolf' ? 'wolf' : 'sheriff',
         };
       }
     }

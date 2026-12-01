@@ -113,7 +113,9 @@ export function DayBurstSkillsPanel({
     }
     if (
       seats.some((s) => s.roleId === 'avenger' && !s.isAlive) &&
-      !conversionState?.avengerInstantWin
+      !conversionState?.avengerInstantWin &&
+      !conversionState?.avengerAssassinateUsed &&
+      !conversionState?.shadowAvengerThirdParty
     ) {
       count += 1;
     }

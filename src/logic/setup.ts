@@ -1,5 +1,6 @@
 import { getBoardById } from '../data/boards';
 import { getRoleById } from '../data/roles';
+import { isLoneWolfRole } from './factionHelpers';
 import type {
   AmbientAudioSettings,
   BoardDefinition,
@@ -10,6 +11,7 @@ import type {
   LuckyFirstNightSkillsConfig,
   MechWolfRuntimeState,
   NightActionDraft,
+  NightActionType,
   NightStepScript,
   OnlineJudgeSettings,
   PlayerSeat,
@@ -412,12 +414,27 @@ export function createInitialSeats(
   });
 }
 
-export function getBoardExpectedRoleCounts(board: BoardDefinition): Record<string, number> {
+/** 依目前人數取得對應之官方角色配置（若板子有 presetCompositions 則優先取用） */
+export function getBoardCompositionForPlayerCount(
+  board: BoardDefinition,
+  playerCount?: number,
+): BoardDefinition['composition'] {
+  if (playerCount != null && board.presetCompositions?.[playerCount]) {
+    return board.presetCompositions[playerCount];
+  }
+  return board.composition;
+}
+
+export function getBoardExpectedRoleCounts(
+  board: BoardDefinition,
+  playerCount?: number,
+): Record<string, number> {
+  const comp = getBoardCompositionForPlayerCount(board, playerCount);
   const expected: Record<string, number> = {};
   const allSlots: RoleSlot[] = [
-    ...board.composition.wolf,
-    ...board.composition.good,
-    ...(board.composition.thirdParty ?? []),
+    ...comp.wolf,
+    ...comp.good,
+    ...(comp.thirdParty ?? []),
   ];
   for (const slot of allSlots) {
     expected[slot.roleId] = (expected[slot.roleId] ?? 0) + slot.count;
@@ -426,13 +443,17 @@ export function getBoardExpectedRoleCounts(board: BoardDefinition): Record<strin
 }
 
 /** 取得板子所有配置角色 ID 集合（供動態條件式房規判定使用） */
-export function getBoardRoleIdSet(board: BoardDefinition | null | undefined): Set<string> {
+export function getBoardRoleIdSet(
+  board: BoardDefinition | null | undefined,
+  playerCount?: number,
+): Set<string> {
   if (!board) return new Set();
+  const comp = getBoardCompositionForPlayerCount(board, playerCount);
   const ids = new Set<string>();
   for (const slot of [
-    ...board.composition.wolf,
-    ...board.composition.good,
-    ...(board.composition.thirdParty ?? []),
+    ...comp.wolf,
+    ...comp.good,
+    ...(comp.thirdParty ?? []),
   ]) {
     if (slot.count > 0) {
       ids.add(slot.roleId);
@@ -463,7 +484,7 @@ export function validateRoleAssignment(
     errors.push(`座位數量不符：需要 ${board.playerCount} 人，目前為 ${seats.length} 人。`);
   }
 
-  const expectedCounts = getBoardExpectedRoleCounts(board);
+  const expectedCounts = getBoardExpectedRoleCounts(board, seats.length);
   const actualCounts: Record<string, number> = {};
   const unassignedSeats: number[] = [];
 
@@ -480,9 +501,10 @@ export function validateRoleAssignment(
   }
 
   const allRoleIds = new Set([...Object.keys(expectedCounts), ...Object.keys(actualCounts)]);
-  const allowScalingCounts = Boolean(
-    board.presetPlayerCounts?.length || board.playerCountRange,
-  );
+  const hasExactPreset = Boolean(board.presetCompositions?.[seats.length]);
+  const allowScalingCounts =
+    !hasExactPreset &&
+    Boolean(board.presetPlayerCounts?.length || board.playerCountRange);
 
   for (const roleId of allRoleIds) {
     const expected = expectedCounts[roleId] ?? 0;
@@ -542,7 +564,7 @@ export function resolveUnclaimedRoleFallback(
   seats: PlayerSeat[],
 ): string {
   if (!board) return 'villager';
-  const expected = getBoardExpectedRoleCounts(board);
+  const expected = getBoardExpectedRoleCounts(board, seats.length);
   if ((expected.villager ?? 0) > 0) {
     return 'villager';
   }
@@ -565,13 +587,25 @@ export function getNightSteps(
   board: BoardDefinition,
   round: number,
   dealMode?: HostModeConfig['dealMode'],
+  playerCount?: number,
 ): NightStepScript[] {
   const rawSteps =
     round <= 1 ? board.nightSchedule.firstNight : board.nightSchedule.subsequentNights;
+  const activeRoleIds =
+    playerCount != null && board.presetCompositions?.[playerCount]
+      ? getBoardRoleIdSet(board, playerCount)
+      : null;
+  const filteredByComp = activeRoleIds
+    ? rawSteps.filter(
+        (step) =>
+          step.actorRoleIds.length === 0 ||
+          step.actorRoleIds.some((roleId) => activeRoleIds.has(roleId)),
+      )
+    : rawSteps;
   if (dealMode === 'online_deal') {
-    return rawSteps.filter((step) => !isSoloIdentityConfirmStep(step));
+    return filteredByComp.filter((step) => !isSoloIdentityConfirmStep(step));
   }
-  return rawSteps;
+  return filteredByComp;
 }
 
 /**
@@ -591,7 +625,7 @@ export function validatePhysicalDealSetup(
     errors.push(`座位數量不符：需要 ${board.playerCount} 人，目前為 ${seats.length} 人。`);
   }
 
-  const expectedCounts = getBoardExpectedRoleCounts(board);
+  const expectedCounts = getBoardExpectedRoleCounts(board, seats.length);
   const actualCounts: Record<string, number> = {};
   for (const seat of seats) {
     if (seat.roleId) {
@@ -599,9 +633,10 @@ export function validatePhysicalDealSetup(
     }
   }
 
-  const allowScalingCounts = Boolean(
-    board.presetPlayerCounts?.length || board.playerCountRange,
-  );
+  const hasExactPreset = Boolean(board.presetCompositions?.[seats.length]);
+  const allowScalingCounts =
+    !hasExactPreset &&
+    Boolean(board.presetPlayerCounts?.length || board.playerCountRange);
 
   for (const [roleId, actual] of Object.entries(actualCounts)) {
     const expected = expectedCounts[roleId] ?? 0;
@@ -661,12 +696,13 @@ export function claimSeatRole(
     };
   }
 
-  const expectedCounts = getBoardExpectedRoleCounts(board);
+  const expectedCounts = getBoardExpectedRoleCounts(board, seats.length);
   const expected = expectedCounts[roleId] ?? 0;
   const roleName = getRoleById(roleId)?.name ?? roleId;
-  const allowScalingCounts = Boolean(
-    board.presetPlayerCounts?.length || board.playerCountRange,
-  );
+  const hasExactPreset = Boolean(board.presetCompositions?.[seats.length]);
+  const allowScalingCounts =
+    !hasExactPreset &&
+    Boolean(board.presetPlayerCounts?.length || board.playerCountRange);
 
   if (expected === 0) {
     return {
@@ -700,12 +736,17 @@ export function getStepClaimSummary(
   board: BoardDefinition,
   seats: PlayerSeat[],
   actorRoleIds: string[],
+  actionType?: NightActionType,
 ): StepClaimSummary {
-  const expectedCounts = getBoardExpectedRoleCounts(board);
-  const allowScalingCounts = Boolean(
-    board.presetPlayerCounts?.length || board.playerCountRange,
+  const expectedCounts = getBoardExpectedRoleCounts(board, seats.length);
+  const hasExactPreset = Boolean(board.presetCompositions?.[seats.length]);
+  const allowScalingCounts =
+    !hasExactPreset &&
+    Boolean(board.presetPlayerCounts?.length || board.playerCountRange);
+  const uniqueRoleIds = Array.from(new Set(actorRoleIds)).filter((roleId) =>
+    // 孤狼嚴禁與團隊狼在 wolf_kill 步驟一起錄入，必須於各自專屬步驟才進行認領
+    actionType === 'wolf_kill' ? !isLoneWolfRole(roleId) : true,
   );
-  const uniqueRoleIds = Array.from(new Set(actorRoleIds));
 
   const roles: StepClaimRoleStatus[] = [];
   for (const roleId of uniqueRoleIds) {
@@ -729,7 +770,7 @@ export function getStepClaimSummary(
   const requiresClaiming = roles.length > 0;
   const isComplete = !requiresClaiming
     ? true
-    : board.isFlexibleComposition || allowScalingCounts
+    : (!hasExactPreset && (board.isFlexibleComposition || allowScalingCounts))
       ? totalClaimed > 0
       : roles.every((r) => r.remainingCount === 0);
 
@@ -773,15 +814,16 @@ export function dealBoardRolesWithBottomCards(
   thiefBottomCards: string[];
   treasureMasterBottomCards: string[];
 } {
+  const activeComp = getBoardCompositionForPlayerCount(board, seats.length);
   const wolfPool: string[] = [];
-  for (const slot of board.composition.wolf) {
+  for (const slot of activeComp.wolf) {
     for (let i = 0; i < slot.count; i += 1) {
       wolfPool.push(slot.roleId);
     }
   }
 
   const otherPool: string[] = [];
-  for (const slot of [...board.composition.good, ...(board.composition.thirdParty ?? [])]) {
+  for (const slot of [...activeComp.good, ...(activeComp.thirdParty ?? [])]) {
     for (let i = 0; i < slot.count; i += 1) {
       otherPool.push(slot.roleId);
     }

@@ -59,8 +59,8 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
   const board = getBoardById(selectedBoardId);
   const modeDescriptor = useMemo(() => getHostModeDescriptor(hostMode), [hostMode]);
   const boardRoleIds = useMemo(
-    () => (board ? getBoardRoleIdSet(board) : new Set<string>()),
-    [board],
+    () => (board ? getBoardRoleIdSet(board, seats.length) : new Set<string>()),
+    [board, seats.length],
   );
 
   if (!board) {
@@ -198,7 +198,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
             <div className="mt-0.5 line-clamp-2 text-[12px] leading-4 text-secondary">
               <span className="font-semibold tabular-nums text-primary">{seats.length}人</span>
               <span className="mx-1.5 text-muted">·</span>
-              <span>{formatBoardRoleList(board)}</span>
+              <span>{formatBoardRoleList(board, seats.length)}</span>
             </div>
             <div className="mt-0.5 text-[12px] text-secondary">{modeDescriptor.shortTitle}</div>
           </div>

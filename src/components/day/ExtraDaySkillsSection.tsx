@@ -220,7 +220,11 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
   const hasSnakePanel =
     Boolean(aliveAlchemyWitch) && !interferenceState.alchemySnakeUsed && snakeVictimSeats.length > 0;
   const hasPufferPanel = Boolean(alivePufferfish) && !combatState.pufferfishBombUsed;
-  const hasAvengerPanel = Boolean(deadAvenger) && !conversionState.avengerInstantWin;
+  const hasAvengerPanel =
+    Boolean(deadAvenger) &&
+    !conversionState.avengerInstantWin &&
+    !conversionState.avengerAssassinateUsed &&
+    !conversionState.shadowAvengerThirdParty;
   const hasDetectivePanel = Boolean(aliveDetective) && !finalBatchState.detectiveUsed;
   const hasContrarianPanel = Boolean(aliveContrarian) && !finalBatchState.contrarianUsed;
   const hasPrincePanel = Boolean(aliveSequencePrince) && !finalBatchState.sequencePrinceUsed;

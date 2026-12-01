@@ -210,6 +210,8 @@ export interface BoardDefinition {
   firstNightNoWolfKill?: boolean;
   /** 多人數板子可選的預設人數列表 */
   presetPlayerCounts?: number[];
+  /** 多人數板子依人數對應之官方配置（例如《影子 & 復仇者》11～16 人） */
+  presetCompositions?: Record<number, BoardDefinition['composition']>;
   /** 自動結算支援層級（full: 全自動結算；partial_manual: 含進階角色需手動標記輔助） */
   automationLevel?: 'full' | 'partial_manual';
   /** 夜間流程：支援「每晚相同」或「第一晚 / 第二晚之後」 */

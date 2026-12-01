@@ -9122,8 +9122,103 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
+    "presetCompositions": {
+      "11": {
+        "wolf": [{ "roleId": "wolf", "count": 3 }],
+        "good": [
+          { "roleId": "villager", "count": 3 },
+          { "roleId": "seer", "count": 1 },
+          { "roleId": "witch", "count": 1 },
+          { "roleId": "hunter", "count": 1 }
+        ],
+        "thirdParty": [
+          { "roleId": "shadow", "count": 1 },
+          { "roleId": "avenger", "count": 1 }
+        ]
+      },
+      "12": {
+        "wolf": [{ "roleId": "wolf", "count": 3 }],
+        "good": [
+          { "roleId": "villager", "count": 3 },
+          { "roleId": "seer", "count": 1 },
+          { "roleId": "witch", "count": 1 },
+          { "roleId": "hunter", "count": 1 }
+        ],
+        "thirdParty": [
+          { "roleId": "shadow", "count": 1 },
+          { "roleId": "avenger", "count": 1 },
+          { "roleId": "hybrid", "count": 1 }
+        ]
+      },
+      "13": {
+        "wolf": [{ "roleId": "wolf", "count": 4 }],
+        "good": [
+          { "roleId": "villager", "count": 3 },
+          { "roleId": "seer", "count": 1 },
+          { "roleId": "witch", "count": 1 },
+          { "roleId": "hunter", "count": 1 },
+          { "roleId": "idiot", "count": 1 }
+        ],
+        "thirdParty": [
+          { "roleId": "shadow", "count": 1 },
+          { "roleId": "avenger", "count": 1 }
+        ]
+      },
+      "14": {
+        "wolf": [{ "roleId": "wolf", "count": 4 }],
+        "good": [
+          { "roleId": "villager", "count": 4 },
+          { "roleId": "seer", "count": 1 },
+          { "roleId": "witch", "count": 1 },
+          { "roleId": "hunter", "count": 1 },
+          { "roleId": "guard", "count": 1 }
+        ],
+        "thirdParty": [
+          { "roleId": "shadow", "count": 1 },
+          { "roleId": "avenger", "count": 1 }
+        ]
+      },
+      "15": {
+        "wolf": [{ "roleId": "wolf", "count": 4 }],
+        "good": [
+          { "roleId": "villager", "count": 4 },
+          { "roleId": "seer", "count": 1 },
+          { "roleId": "witch", "count": 1 },
+          { "roleId": "hunter", "count": 1 },
+          { "roleId": "guard", "count": 1 }
+        ],
+        "thirdParty": [
+          { "roleId": "shadow", "count": 1 },
+          { "roleId": "avenger", "count": 1 },
+          { "roleId": "hybrid", "count": 1 }
+        ]
+      },
+      "16": {
+        "wolf": [{ "roleId": "wolf", "count": 5 }],
+        "good": [
+          { "roleId": "villager", "count": 4 },
+          { "roleId": "seer", "count": 1 },
+          { "roleId": "witch", "count": 1 },
+          { "roleId": "hunter", "count": 1 },
+          { "roleId": "guard", "count": 1 },
+          { "roleId": "idiot", "count": 1 }
+        ],
+        "thirdParty": [
+          { "roleId": "shadow", "count": 1 },
+          { "roleId": "avenger", "count": 1 }
+        ]
+      }
+    },
     "isFlexibleComposition": true,
-    "compositionNote": "支援 11 ~ 16 人彈性開局（預設以 12 人配置列出，可於座位頁面調整人數與身分）。",
+    "compositionNote": "支援 11～16 人完整官方配置，切換人數自動帶出對應身分。",
+    "specialRules": [
+      "白痴追刀：本板狼人無論屠神或屠民皆須刀白痴（預設開啟白痴追刀）。",
+      "1. 影子若選到復仇者：二人連為情侶鏈，失去原技能，成同生共死帶刀第三方（第 2 晚起於影子回合共同睜眼刀人，女巫救不了、守衛守不住；勝利條件為屠城）。",
+      "2. 混血兒若選到影子或復仇者：勝利條件即為其所選對象之陣營。",
+      "3. 影子若選到混血兒：混血兒死後繼承混血兒身分並得知其榜樣；此時影子不占坑位。",
+      "4. 影子若與混血兒互選：兩人均幫好人玩且不占坑位；此時復仇者勝利條件與狼人陣營相同。",
+      "5. 混血兒選到復仇者且影子選到混血兒：按影子＋復仇者成第三方進行，混血兒幫情侶但不一起睜眼。"
+    ],
     "presetPlayerCounts": [
       11,
       12,
@@ -9132,7 +9227,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
       15,
       16
     ],
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -9240,17 +9335,17 @@ export const ALL_BOARDS: BoardDefinition[] = [
       ],
       "subsequentNights": [
         {
-          "stepId": "step_1",
+          "stepId": "shadow_choose",
           "actorLabel": "影子",
           "actorRoleIds": [
             "shadow"
           ],
-          "actionType": "confirm_only",
+          "actionType": "shadow_choose",
           "openPrompt": "影子請睜眼",
           "actionPrompt": "你繼承的身分為...\n帶刀手勢為...請選擇要擊殺的目標",
           "closePrompt": "影子請閉眼",
           "judgeTips": [
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
+            "若影子與復仇者連為情侶鏈，第 2 晚起兩人共同睜眼帶刀擊殺一人（女巫救不了、守衛守不住）。"
           ]
         },
         {

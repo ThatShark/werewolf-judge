@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { getBoardById } from '../../data/boards';
+import { getRoleById } from '../../data/roles';
 import { formatChineseDay, formatChineseNight } from '../../logic';
 import type {
+  ConversionRuntimeState,
   DayHistoryEntry,
   NightActionDraft,
   NightHistoryEntry,
+  PlayerSeat,
 } from '../../logic/types';
 import { useGameStore } from '../../store/gameStore';
 import {
@@ -18,7 +21,43 @@ import {
   formatNightActionLogs,
   formatSeatNum,
   formatVoteRecordLines,
+  getRoleBadgeClasses,
 } from './displayHelpers';
+
+function getSeatRoleAnnotation(
+  seat: PlayerSeat | undefined,
+  conversionState?: ConversionRuntimeState,
+): { label: string; colorClass: string } | null {
+  if (!seat || !seat.roleId) return null;
+  const role = getRoleById(seat.roleId);
+  const baseName = role?.name ?? seat.roleId;
+  const extras: string[] = [];
+  if (seat.secondRoleId) {
+    const secondName = getRoleById(seat.secondRoleId)?.name ?? seat.secondRoleId;
+    extras.push(`+${secondName}`);
+  }
+  if (seat.statuses.infectedBySeedWolf) extras.push('感染');
+  if (seat.statuses.convertedByAwakenedGargoyle) extras.push('轉化');
+  if (seat.roleId === 'shadow' && conversionState?.shadowInheritedRoleId) {
+    const inhName =
+      getRoleById(conversionState.shadowInheritedRoleId)?.name ??
+      conversionState.shadowInheritedRoleId;
+    extras.push(`→${inhName}`);
+  }
+  const effectiveWolf =
+    role?.faction === 'wolf' ||
+    seat.statuses.infectedBySeedWolf ||
+    seat.statuses.convertedByAwakenedGargoyle;
+  const colorClass = effectiveWolf
+    ? 'text-wolf'
+    : role?.faction === 'third_party'
+      ? 'text-third'
+      : 'text-good';
+  return {
+    label: extras.length > 0 ? `${baseName}·${extras.join('·')}` : baseName,
+    colorClass,
+  };
+}
 
 interface HistoryDrawerProps {
   open: boolean;
@@ -40,6 +79,7 @@ export function HistoryDrawer({
   inProgressNight,
 }: HistoryDrawerProps) {
   const [selectedRound, setSelectedRound] = useState<'all' | number>('all');
+  const [showSeatSummary, setShowSeatSummary] = useState(true);
   const [exportingImage, setExportingImage] = useState(false);
   const [summaryImage, setSummaryImage] = useState<GeneratedSummaryImage | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -101,6 +141,31 @@ export function HistoryDrawer({
     return rounds.filter((r) => r === selectedRound);
   }, [rounds, selectedRound]);
 
+  const seatByNumber = useMemo(
+    () => new Map(seats.map((s) => [s.seatNumber, s])),
+    [seats],
+  );
+
+  const renderAnnotatedText = (text: string): ReactNode => {
+    const parts = text.split(/(\b\d{1,2}\s*號)/g);
+    if (parts.length <= 1) return text;
+    return parts.map((part, idx) => {
+      const m = part.match(/^(\d{1,2})\s*號$/);
+      if (!m) return <Fragment key={idx}>{part}</Fragment>;
+      const seatNum = Number(m[1]);
+      const info = getSeatRoleAnnotation(seatByNumber.get(seatNum), conversionState);
+      if (!info) return <Fragment key={idx}>{part}</Fragment>;
+      return (
+        <Fragment key={idx}>
+          <span className="font-semibold text-primary tabular-nums">{part}</span>
+          <span className={`ml-0.5 text-[12px] font-medium ${info.colorClass}`}>
+            （{info.label}）
+          </span>
+        </Fragment>
+      );
+    });
+  };
+
   const liveLines = inProgressNight
     ? formatNightActionLogs(
         inProgressNight.draft,
@@ -122,6 +187,55 @@ export function HistoryDrawer({
             >
               {exportingImage ? '正在產生復盤圖片…' : '匯出復盤表格圖（PNG）'}
             </button>
+          )}
+
+          {/* 頂部座位身分總覽（直接標註每號具體角色與陣營色標） */}
+          {seats.length > 0 && (
+            <section className="border-b border-subtle pb-3">
+              <button
+                type="button"
+                onClick={() => setShowSeatSummary((prev) => !prev)}
+                className="flex min-h-10 w-full items-center justify-between text-left text-[12px] font-semibold text-secondary hover:text-primary"
+              >
+                <span>座位身分對照（{seats.length} 人）</span>
+                <span className="text-muted">{showSeatSummary ? '收合' : '展開'}</span>
+              </button>
+              {showSeatSummary && (
+                <div className="mt-1.5 grid grid-cols-2 gap-x-3 divide-y divide-subtle border-t border-subtle">
+                  {seats.map((seat) => {
+                    const info = getSeatRoleAnnotation(seat, conversionState);
+                    const badgeClasses = seat.roleId
+                      ? getRoleBadgeClasses(seat.roleId)
+                      : 'border-subtle bg-canvas text-muted';
+                    return (
+                      <div
+                        key={seat.seatNumber}
+                        className={`flex min-h-10 items-center justify-between gap-1.5 py-1.5 ${
+                          seat.isAlive ? '' : 'opacity-60'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="w-6 shrink-0 text-[12px] font-semibold tabular-nums text-primary">
+                            {formatSeatNum(seat.seatNumber)}
+                          </span>
+                          {!seat.isAlive && (
+                            <span className="shrink-0 text-[12px] text-wolf">亡</span>
+                          )}
+                          <span className="truncate text-[12px] text-secondary">
+                            {seat.nickname.trim() || `${seat.seatNumber}號`}
+                          </span>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[12px] font-medium leading-4 ${badgeClasses}`}
+                        >
+                          {info?.label ?? '未認領'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
           )}
 
           {/* 按晚數／回合快速查閱切換列 */}
@@ -166,7 +280,7 @@ export function HistoryDrawer({
               ) : (
                 <ul className="mt-1.5 space-y-1 text-[14px] text-primary tabular-nums">
                   {liveLines.map((line, idx) => (
-                    <li key={idx}>• {line}</li>
+                    <li key={idx}>• {renderAnnotatedText(line)}</li>
                   ))}
                 </ul>
               )}
@@ -193,7 +307,7 @@ export function HistoryDrawer({
                       {nightSkillLines.length > 0 && (
                         <ul className="space-y-1 text-[14px] text-primary tabular-nums">
                           {nightSkillLines.map((line, idx) => (
-                            <li key={idx}>• {line}</li>
+                            <li key={idx}>• {renderAnnotatedText(line)}</li>
                           ))}
                         </ul>
                       )}
@@ -204,11 +318,23 @@ export function HistoryDrawer({
                         <ul className="space-y-1 text-[14px] text-wolf tabular-nums">
                           {[...night.deaths]
                             .sort((a, b) => a.seat - b.seat)
-                            .map((d, i) => (
-                              <li key={i}>
-                                • {formatSeatNum(d.seat)} 號（{DEATH_REASON_LABELS[d.reason]}）
-                              </li>
-                            ))}
+                            .map((d, i) => {
+                              const roleInfo = getSeatRoleAnnotation(
+                                seatByNumber.get(d.seat),
+                                conversionState,
+                              );
+                              return (
+                                <li key={i}>
+                                  • {formatSeatNum(d.seat)} 號
+                                  {roleInfo && (
+                                    <span className={`ml-0.5 text-[12px] font-medium ${roleInfo.colorClass}`}>
+                                      （{roleInfo.label}）
+                                    </span>
+                                  )}
+                                  <span className="text-wolf"> · {DEATH_REASON_LABELS[d.reason]}</span>
+                                </li>
+                              );
+                            })}
                         </ul>
                       )}
                     </div>
@@ -239,7 +365,7 @@ export function HistoryDrawer({
                             return (
                               <li key={i}>
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span>• {evt}</span>
+                                  <span>• {renderAnnotatedText(evt)}</span>
                                   {isPkVote && (
                                     <span className="rounded-md border border-sheriff-border bg-sheriff-tint px-1.5 py-0.5 text-[12px] font-semibold leading-4 text-sheriff">
                                       平票 PK
@@ -251,17 +377,19 @@ export function HistoryDrawer({
                                     {isAllAbstain ? (
                                       <div>
                                         全員棄票（
-                                        {(voteRecord.abstainers.length > 0
-                                          ? voteRecord.abstainers
-                                          : voteRecord.eligibleVoters ?? []
-                                        )
-                                          .map((s) => `${formatSeatNum(s)} 號`)
-                                          .join('、') || '無'}
+                                        {renderAnnotatedText(
+                                          (voteRecord.abstainers.length > 0
+                                            ? voteRecord.abstainers
+                                            : voteRecord.eligibleVoters ?? []
+                                          )
+                                            .map((s) => `${formatSeatNum(s)} 號`)
+                                            .join('、') || '無',
+                                        )}
                                         ）
                                       </div>
                                     ) : (
                                       formatVoteRecordLines(voteRecord).map((line, lineIdx) => (
-                                        <div key={lineIdx}>{line}</div>
+                                        <div key={lineIdx}>{renderAnnotatedText(line)}</div>
                                       ))
                                     )}
                                   </div>

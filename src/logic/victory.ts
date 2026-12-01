@@ -196,6 +196,11 @@ export function checkVictory(
           : undefined;
       if (bride?.isAlive || groom?.isAlive || witness?.isAlive) return true;
     }
+    if (conv?.shadowAvengerThirdParty) {
+      const shadow = seats.find((s) => s.roleId === 'shadow');
+      const avenger = seats.find((s) => s.roleId === 'avenger');
+      if (shadow?.isAlive || avenger?.isAlive) return true;
+    }
     const hasAliveSnakeOrXu = seats.some(
       (s) => s.isAlive && (s.roleId === 'white_snake_seer' || s.roleId === 'xu_xian_phantom'),
     );

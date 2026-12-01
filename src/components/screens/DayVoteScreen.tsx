@@ -202,7 +202,7 @@ export function DayVoteScreen() {
 
       {/* 投票階段特殊技能抽屜（一般狼人與白狼王自爆已禁用，僅保留狼女孩例外與合法日間技） */}
       <SlideDrawer
-        open={skillsDrawerOpen}
+        open={skillsDrawerOpen && !hasBlockingPendingAction}
         onClose={() => setSkillsDrawerOpen(false)}
         title="投票階段特殊技能"
         placement="bottom"

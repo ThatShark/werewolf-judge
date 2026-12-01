@@ -136,6 +136,8 @@ export interface NightActionDraft {
   awakenedLonelyGirlIdolTarget?: number | null;
   wildChildIdolTarget?: number | null;
   shadowMasterTarget?: number | null;
+  /** 影子與復仇者連為情侶鏈後，第二晚起共同睜眼帶刀目標 */
+  shadowAvengerKillTarget?: number | null;
   puppetTarget?: number | null;
   zombieInfectTargets?: number[];
   chameleonWolfTarget?: number | null;

@@ -564,10 +564,10 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                 </div>
               )}
 
-              {/* 條件顯示：僅含白癡時顯示翻牌追刀規則 */}
+              {/* 條件顯示：僅含白痴時顯示翻牌追刀規則 */}
               {hasIdiotRole && (
                 <div>
-                  <div className="mb-1.5 text-sm font-medium text-secondary">白癡翻牌追刀規則</div>
+                  <div className="mb-1.5 text-sm font-medium text-secondary">白痴翻牌追刀規則</div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {[
                       { value: true, label: '翻牌需再追刀一次' },

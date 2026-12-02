@@ -305,7 +305,7 @@ export function evaluateNightStepLockState(
       };
     }
 
-    // 7. 睡美人沉睡（使用 isSeatAsleep，外族王子先天免疫）
+    // 7. 睡美人沉睡（使用 isSeatAsleep，異族王子先天免疫）
     if (
       step.actionType !== 'sleeping_beauty_pick' &&
       aliveActors.every((s) => isSeatAsleep(seats, thirdPartySpecialState, s.seatNumber))

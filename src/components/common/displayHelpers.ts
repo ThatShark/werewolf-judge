@@ -721,7 +721,7 @@ export function formatNightActionLogs(
   }
   if (draft.socialiteTarget != null) lines.push(`名媛寵幸：${fmt(draft.socialiteTarget)}`);
   if (draft.enchanterTarget != null) lines.push(`蠱惑師蠱惑：${fmt(draft.enchanterTarget)}`);
-  if (draft.radiantEarlTarget != null) lines.push(`輝光伯爵守護：${fmt(draft.radiantEarlTarget)}`);
+  if (draft.radiantEarlTarget != null) lines.push(`流光伯爵守護：${fmt(draft.radiantEarlTarget)}`);
   if (draft.blackBatTarget != null) lines.push(`黑蝙蝠庇護：${fmt(draft.blackBatTarget)}`);
   if (draft.darkNightEnvoyTarget != null) {
     lines.push(`黑夜使者庇護：${fmt(draft.darkNightEnvoyTarget)}`);

@@ -182,6 +182,7 @@ export function getSeatEffectiveFaction(
     ) {
       return getRoleById(conversionState.awakenedLonelyGirlInheritedRoleId)?.faction ?? null;
     }
+    return 'good';
   }
   if (!seat.roleId) return null;
   const role = getRoleById(seat.roleId);

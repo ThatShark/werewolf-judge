@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import rawBoardsMarkdown from '../../docs/boards-raw.md?raw';
 
 // 在 Node 測試環境預先注入記憶體版 localStorage，供 Zustand persist 中介層使用
 vi.hoisted(() => {
@@ -554,5 +555,114 @@ describe('全板子 100% 自動化驗證與無頭模擬測試套件', () => {
 
     expect(rule1Violations).toEqual([]);
     expect(rule2Violations).toEqual([]);
+  });
+
+  it('全 143 板資料與 docs/boards-raw.md、規則開關與夜間步驟一致性驗證', () => {
+    const rawBoardHeadings = rawBoardsMarkdown
+      .split(/\r?\n/)
+      .filter((line: string) => /^# /.test(line))
+      .map((line: string) => line.slice(2).trim());
+
+    expect(rawBoardHeadings.length).toBe(ALL_BOARDS.length);
+
+    // 1. 驗證重點修正板子
+    const lg12 = BOARDS_BY_ID['12p-awakened-lonely-girl'];
+    expect(lg12).toBeDefined();
+    expect(lg12.playerCount).toBe(12);
+    expect(lg12.isFlexibleComposition).toBeFalsy();
+    const lg12Total = [
+      ...lg12.composition.wolf,
+      ...lg12.composition.good,
+      ...(lg12.composition.thirdParty ?? []),
+    ].reduce((sum, s) => sum + s.count, 0);
+    expect(lg12Total).toBe(12);
+    expect(lg12.composition.good.find((s) => s.roleId === 'villager')?.count).toBe(3);
+
+    // 10/12 人局 - 暗夜星辰：配置為守衛 × 1 且排程為正式 guard_protect
+    for (const id of ['10p-board-zm108y', '12p-board-1b7f950']) {
+      const board = BOARDS_BY_ID[id];
+      expect(board).toBeDefined();
+      expect(board.composition.good.some((s) => s.roleId === 'guard' && s.count === 1)).toBe(true);
+      expect(board.composition.good.some((s) => s.roleId === 'idiot')).toBe(false);
+      expect(
+        board.nightSchedule.firstNight.some(
+          (s) => s.actionType === 'guard_protect' && s.actorRoleIds.includes('guard'),
+        ),
+      ).toBe(true);
+      expect(
+        board.nightSchedule.subsequentNights.some(
+          (s) => s.actionType === 'guard_protect' && s.actorRoleIds.includes('guard'),
+        ),
+      ).toBe(true);
+    }
+
+    // 12 人局 - 風聲諜影：首夜與次夜狼人步驟皆須為 wolf_kill
+    const wind12 = BOARDS_BY_ID['12p-wind-espionage'];
+    expect(wind12.nightSchedule.firstNight.some((s) => s.actionType === 'wolf_kill')).toBe(true);
+    expect(wind12.nightSchedule.subsequentNights.some((s) => s.actionType === 'wolf_kill')).toBe(
+      true,
+    );
+
+    // 2. 全量結構稽核：規則開關、首夜無狼刀旗標、無幽靈/錯誤步驟
+    const toggleIssues: string[] = [];
+    const scheduleIssues: string[] = [];
+
+    for (const board of ALL_BOARDS) {
+      const roleIds = new Set([
+        ...board.composition.wolf.map((s) => s.roleId),
+        ...board.composition.good.map((s) => s.roleId),
+        ...(board.composition.thirdParty ?? []).map((s) => s.roleId),
+      ]);
+      const toggles = new Set(board.supportedRuleToggles);
+
+      if ((roleIds.has('witch') || roleIds.has('awakened_witch')) && !toggles.has('witchSelfSave')) {
+        toggleIssues.push(`${board.id}: missing witchSelfSave`);
+      }
+      if (roleIds.has('bear') && !toggles.has('bearRoarTiming')) {
+        toggleIssues.push(`${board.id}: missing bearRoarTiming`);
+      }
+      if (
+        (roleIds.has('miracle_merchant') ||
+          roleIds.has('black_market_merchant') ||
+          roleIds.has('super_black_market_merchant')) &&
+        !toggles.has('luckyFirstNightSkills')
+      ) {
+        toggleIssues.push(`${board.id}: missing luckyFirstNightSkills`);
+      }
+
+      const firstHasWolfKill = board.nightSchedule.firstNight.some(
+        (s) => s.actionType === 'wolf_kill',
+      );
+      if (!firstHasWolfKill && board.id !== 'multi-lianliankan' && !board.firstNightNoWolfKill) {
+        scheduleIssues.push(`${board.id}: missing firstNightNoWolfKill`);
+      }
+
+      for (const [phaseName, steps] of [
+        ['firstNight', board.nightSchedule.firstNight],
+        ['subsequentNights', board.nightSchedule.subsequentNights],
+      ] as const) {
+        for (const step of steps) {
+          if (
+            step.actorLabel.includes('狼人') &&
+            step.actionType === 'confirm_only' &&
+            step.actionPrompt.includes('擊殺')
+          ) {
+            scheduleIssues.push(`${board.id} ${phaseName}: wolf kill misclassified as confirm_only`);
+          }
+          if (
+            step.actorRoleIds.length === 0 &&
+            step.actionType === 'confirm_only' &&
+            (step.actorLabel === '守衛' ||
+              step.actorLabel === '預言家' ||
+              step.actorLabel.includes('法官走若干圈'))
+          ) {
+            scheduleIssues.push(`${board.id} ${phaseName}: ghost step ${step.actorLabel}`);
+          }
+        }
+      }
+    }
+
+    expect(toggleIssues).toEqual([]);
+    expect(scheduleIssues).toEqual([]);
   });
 });

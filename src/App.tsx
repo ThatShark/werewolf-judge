@@ -35,6 +35,7 @@ function App() {
   const dayHistory = useGameStore((s) => s.dayHistory);
   const ambientAudio = useGameStore((s) => s.ambientAudio);
   const ruleOverrides = useGameStore((s) => s.ruleOverrides);
+  const seatCount = useGameStore((s) => s.seats.length);
   const canUndoDayAction = useGameStore((s) => s.lastDayActionSnapshot !== null);
   const undoLastDayAction = useGameStore((s) => s.undoLastDayAction);
   const restartGame = useGameStore((s) => s.restartGame);
@@ -175,6 +176,7 @@ function App() {
         board={board}
         ruleOverrides={ruleOverrides}
         highlightRoleIds={highlightRoleIds}
+        activePlayerCount={seatCount > 0 ? seatCount : undefined}
         onClose={() => setQaOpen(false)}
       />
 

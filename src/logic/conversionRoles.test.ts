@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_RULE_OVERRIDES,
   canThiefChooseCard,
+  checkVictory,
+  countAliveFactions,
   createEmptyNightDraft,
+  createInitialConversionState,
   createInitialMechWolfState,
   getSeerCheckResult,
   resolveAvengerAssassinate,
@@ -271,5 +274,115 @@ describe('第 4 批：死亡連帶、首夜認主、換牌與陣營轉換類角�
     });
     expect(jN2.seats[3].isAlive).toBe(false);
     expect(jN2.seats[3].deathReason).toBe('jack_ripper_kill');
+  });
+
+  it('覺醒孤獨少女（awakened_lonely_girl）屠邊判定：未變身前算平民邊，夜間繼承神職後轉算神職邊，偶像放逐變狼後算狼人邊', () => {
+    // 12 人局標準配置：4 狼、4 神、3 平民、1 覺醒孤獨少女（初始 4 狼 / 4 神 / 4 民）
+    const baseSeats = makeSeats([
+      'wolf',
+      'wolf',
+      'wolf',
+      'wolf',
+      'seer',
+      'witch',
+      'hunter',
+      'dream_catcher',
+      'villager',
+      'villager',
+      'villager',
+      'awakened_lonely_girl',
+    ]);
+    const initialConv = createInitialConversionState();
+
+    // 1. 尚未變身：場上應計為 4 狼、4 神、4 民
+    expect(countAliveFactions(baseSeats, DEFAULT_RULE_OVERRIDES, undefined, initialConv)).toEqual({
+      wolves: 4,
+      gods: 4,
+      villagers: 4,
+    });
+
+    // 2. 尚未變身時淘汰全部 3 名普通平民，覺醒孤獨少女仍存活 → 平民邊尚餘 1 人，不可提前判狼勝
+    const threeVillagersDead = baseSeats.map((s) =>
+      s.roleId === 'villager' ? { ...s, isAlive: false, deathReason: 'wolf_kill' as const } : s,
+    );
+    expect(
+      countAliveFactions(threeVillagersDead, DEFAULT_RULE_OVERRIDES, undefined, initialConv),
+    ).toEqual({
+      wolves: 4,
+      gods: 4,
+      villagers: 1,
+    });
+    expect(
+      checkVictory(threeVillagersDead, DEFAULT_RULE_OVERRIDES, undefined, {
+        conversionState: initialConv,
+      }).winner,
+    ).toBeNull();
+
+    // 3. 再淘汰未變身的覺醒孤獨少女 → 平民邊歸零，判狼人屠民勝利
+    const allVillagersDead = threeVillagersDead.map((s) =>
+      s.roleId === 'awakened_lonely_girl'
+        ? { ...s, isAlive: false, deathReason: 'wolf_kill' as const }
+        : s,
+    );
+    const villagerSlaughterWin = checkVictory(allVillagersDead, DEFAULT_RULE_OVERRIDES, undefined, {
+      conversionState: initialConv,
+    });
+    expect(villagerSlaughterWin.winner).toBe('wolf');
+    expect(villagerSlaughterWin.winReason).toContain('屠民');
+
+    // 4. 夜間偶像（5 號預言家）死亡 → 覺醒孤獨少女變身繼承預言家（轉計入神職邊，不再計入平民邊）
+    const inheritedConv = {
+      ...initialConv,
+      awakenedLonelyGirlIdolSeat: 5,
+      awakenedLonelyGirlStatus: 'inherited' as const,
+      awakenedLonelyGirlInheritedRoleId: 'seer',
+    };
+    const seerDeadSeats = baseSeats.map((s) =>
+      s.seatNumber === 5 ? { ...s, isAlive: false, deathReason: 'wolf_kill' as const } : s,
+    );
+    expect(
+      countAliveFactions(seerDeadSeats, DEFAULT_RULE_OVERRIDES, undefined, inheritedConv),
+    ).toEqual({
+      wolves: 4,
+      gods: 4, // 原本 3 存活神 + 繼承神職的覺醒孤獨少女
+      villagers: 3, // 僅剩 3 名普通平民
+    });
+
+    // 4a. 殺光其餘 3 位原生神職，繼承神職的覺醒孤獨少女仍存活 → 神職邊尚餘 1 人，不判屠神勝
+    const origGodsDead = seerDeadSeats.map((s) =>
+      ['witch', 'hunter', 'dream_catcher'].includes(s.roleId ?? '')
+        ? { ...s, isAlive: false, deathReason: 'wolf_kill' as const }
+        : s,
+    );
+    expect(
+      checkVictory(origGodsDead, DEFAULT_RULE_OVERRIDES, undefined, {
+        conversionState: inheritedConv,
+      }).winner,
+    ).toBeNull();
+
+    // 4b. 反之若 3 名普通平民全死，已轉神的覺醒孤獨少女不再算民 → 判狼人屠民勝
+    const threeVillagersDeadAfterInherit = seerDeadSeats.map((s) =>
+      s.roleId === 'villager' ? { ...s, isAlive: false, deathReason: 'wolf_kill' as const } : s,
+    );
+    const winAfterInherit = checkVictory(
+      threeVillagersDeadAfterInherit,
+      DEFAULT_RULE_OVERRIDES,
+      undefined,
+      { conversionState: inheritedConv },
+    );
+    expect(winAfterInherit.winner).toBe('wolf');
+    expect(winAfterInherit.winReason).toContain('屠民');
+
+    // 5. 偶像白天被放逐 → 覺醒孤獨少女變身狼人，計入狼人邊
+    const wolfConv = {
+      ...initialConv,
+      awakenedLonelyGirlIdolSeat: 5,
+      awakenedLonelyGirlStatus: 'wolf' as const,
+    };
+    expect(countAliveFactions(seerDeadSeats, DEFAULT_RULE_OVERRIDES, undefined, wolfConv)).toEqual({
+      wolves: 5,
+      gods: 3,
+      villagers: 3,
+    });
   });
 });

@@ -345,7 +345,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     },
     "qaList": [],
     "supportedRuleToggles": [
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "luckyFirstNightSkills"
     ]
   },
   {
@@ -1346,7 +1347,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     ],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "bearRoarTiming"
     ]
   },
   {
@@ -1712,7 +1714,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "qaList": [],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "bearRoarTiming"
     ]
   },
   {
@@ -1852,7 +1855,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     },
     "qaList": [],
     "supportedRuleToggles": [
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "bearRoarTiming"
     ]
   },
   {
@@ -4498,7 +4502,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     ],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "luckyFirstNightSkills"
     ]
   },
   {
@@ -4743,7 +4748,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     ],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "luckyFirstNightSkills"
     ]
   },
   {
@@ -4934,8 +4940,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
       "預言家",
       "女巫",
       "覺醒獵人",
-      "白痴",
-      "愚者"
+      "守衛"
     ],
     "composition": {
       "wolf": [
@@ -4966,7 +4971,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "count": 1
         },
         {
-          "roleId": "idiot",
+          "roleId": "guard",
           "count": 1
         }
       ]
@@ -4975,10 +4980,12 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "nightSchedule": {
       "firstNight": [
         {
-          "stepId": "step_1",
+          "stepId": "guard_protect",
           "actorLabel": "守衛",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
+          "actorRoleIds": [
+            "guard"
+          ],
+          "actionType": "guard_protect",
           "openPrompt": "守衛請睜眼",
           "actionPrompt": "請選擇要守護的玩家",
           "closePrompt": "守衛請閉眼",
@@ -5045,10 +5052,12 @@ export const ALL_BOARDS: BoardDefinition[] = [
       ],
       "subsequentNights": [
         {
-          "stepId": "step_1",
+          "stepId": "guard_protect",
           "actorLabel": "守衛",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
+          "actorRoleIds": [
+            "guard"
+          ],
+          "actionType": "guard_protect",
           "openPrompt": "守衛請睜眼",
           "actionPrompt": "請選擇要守護的玩家",
           "closePrompt": "守衛請閉眼",
@@ -5603,7 +5612,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
       }
     ],
     "supportedRuleToggles": [
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "witchSelfSave"
     ]
   },
   {
@@ -7049,8 +7059,10 @@ export const ALL_BOARDS: BoardDefinition[] = [
     },
     "qaList": [],
     "supportedRuleToggles": [
-      "wolfKillPriority"
-    ]
+      "wolfKillPriority",
+      "bearRoarTiming"
+    ],
+    "firstNightNoWolfKill": true
   },
   {
     "id": "10p-cupid",
@@ -7869,7 +7881,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     ],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "bearRoarTiming"
     ]
   },
   {
@@ -9124,88 +9137,247 @@ export const ALL_BOARDS: BoardDefinition[] = [
     },
     "presetCompositions": {
       "11": {
-        "wolf": [{ "roleId": "wolf", "count": 3 }],
+        "wolf": [
+          {
+            "roleId": "wolf",
+            "count": 3
+          }
+        ],
         "good": [
-          { "roleId": "villager", "count": 3 },
-          { "roleId": "seer", "count": 1 },
-          { "roleId": "witch", "count": 1 },
-          { "roleId": "hunter", "count": 1 }
+          {
+            "roleId": "villager",
+            "count": 3
+          },
+          {
+            "roleId": "seer",
+            "count": 1
+          },
+          {
+            "roleId": "witch",
+            "count": 1
+          },
+          {
+            "roleId": "hunter",
+            "count": 1
+          }
         ],
         "thirdParty": [
-          { "roleId": "shadow", "count": 1 },
-          { "roleId": "avenger", "count": 1 }
+          {
+            "roleId": "shadow",
+            "count": 1
+          },
+          {
+            "roleId": "avenger",
+            "count": 1
+          }
         ]
       },
       "12": {
-        "wolf": [{ "roleId": "wolf", "count": 3 }],
+        "wolf": [
+          {
+            "roleId": "wolf",
+            "count": 3
+          }
+        ],
         "good": [
-          { "roleId": "villager", "count": 3 },
-          { "roleId": "seer", "count": 1 },
-          { "roleId": "witch", "count": 1 },
-          { "roleId": "hunter", "count": 1 }
+          {
+            "roleId": "villager",
+            "count": 3
+          },
+          {
+            "roleId": "seer",
+            "count": 1
+          },
+          {
+            "roleId": "witch",
+            "count": 1
+          },
+          {
+            "roleId": "hunter",
+            "count": 1
+          }
         ],
         "thirdParty": [
-          { "roleId": "shadow", "count": 1 },
-          { "roleId": "avenger", "count": 1 },
-          { "roleId": "hybrid", "count": 1 }
+          {
+            "roleId": "shadow",
+            "count": 1
+          },
+          {
+            "roleId": "avenger",
+            "count": 1
+          },
+          {
+            "roleId": "hybrid",
+            "count": 1
+          }
         ]
       },
       "13": {
-        "wolf": [{ "roleId": "wolf", "count": 4 }],
+        "wolf": [
+          {
+            "roleId": "wolf",
+            "count": 4
+          }
+        ],
         "good": [
-          { "roleId": "villager", "count": 3 },
-          { "roleId": "seer", "count": 1 },
-          { "roleId": "witch", "count": 1 },
-          { "roleId": "hunter", "count": 1 },
-          { "roleId": "idiot", "count": 1 }
+          {
+            "roleId": "villager",
+            "count": 3
+          },
+          {
+            "roleId": "seer",
+            "count": 1
+          },
+          {
+            "roleId": "witch",
+            "count": 1
+          },
+          {
+            "roleId": "hunter",
+            "count": 1
+          },
+          {
+            "roleId": "idiot",
+            "count": 1
+          }
         ],
         "thirdParty": [
-          { "roleId": "shadow", "count": 1 },
-          { "roleId": "avenger", "count": 1 }
+          {
+            "roleId": "shadow",
+            "count": 1
+          },
+          {
+            "roleId": "avenger",
+            "count": 1
+          }
         ]
       },
       "14": {
-        "wolf": [{ "roleId": "wolf", "count": 4 }],
+        "wolf": [
+          {
+            "roleId": "wolf",
+            "count": 4
+          }
+        ],
         "good": [
-          { "roleId": "villager", "count": 4 },
-          { "roleId": "seer", "count": 1 },
-          { "roleId": "witch", "count": 1 },
-          { "roleId": "hunter", "count": 1 },
-          { "roleId": "guard", "count": 1 }
+          {
+            "roleId": "villager",
+            "count": 4
+          },
+          {
+            "roleId": "seer",
+            "count": 1
+          },
+          {
+            "roleId": "witch",
+            "count": 1
+          },
+          {
+            "roleId": "hunter",
+            "count": 1
+          },
+          {
+            "roleId": "guard",
+            "count": 1
+          }
         ],
         "thirdParty": [
-          { "roleId": "shadow", "count": 1 },
-          { "roleId": "avenger", "count": 1 }
+          {
+            "roleId": "shadow",
+            "count": 1
+          },
+          {
+            "roleId": "avenger",
+            "count": 1
+          }
         ]
       },
       "15": {
-        "wolf": [{ "roleId": "wolf", "count": 4 }],
+        "wolf": [
+          {
+            "roleId": "wolf",
+            "count": 4
+          }
+        ],
         "good": [
-          { "roleId": "villager", "count": 4 },
-          { "roleId": "seer", "count": 1 },
-          { "roleId": "witch", "count": 1 },
-          { "roleId": "hunter", "count": 1 },
-          { "roleId": "guard", "count": 1 }
+          {
+            "roleId": "villager",
+            "count": 4
+          },
+          {
+            "roleId": "seer",
+            "count": 1
+          },
+          {
+            "roleId": "witch",
+            "count": 1
+          },
+          {
+            "roleId": "hunter",
+            "count": 1
+          },
+          {
+            "roleId": "guard",
+            "count": 1
+          }
         ],
         "thirdParty": [
-          { "roleId": "shadow", "count": 1 },
-          { "roleId": "avenger", "count": 1 },
-          { "roleId": "hybrid", "count": 1 }
+          {
+            "roleId": "shadow",
+            "count": 1
+          },
+          {
+            "roleId": "avenger",
+            "count": 1
+          },
+          {
+            "roleId": "hybrid",
+            "count": 1
+          }
         ]
       },
       "16": {
-        "wolf": [{ "roleId": "wolf", "count": 5 }],
+        "wolf": [
+          {
+            "roleId": "wolf",
+            "count": 5
+          }
+        ],
         "good": [
-          { "roleId": "villager", "count": 4 },
-          { "roleId": "seer", "count": 1 },
-          { "roleId": "witch", "count": 1 },
-          { "roleId": "hunter", "count": 1 },
-          { "roleId": "guard", "count": 1 },
-          { "roleId": "idiot", "count": 1 }
+          {
+            "roleId": "villager",
+            "count": 4
+          },
+          {
+            "roleId": "seer",
+            "count": 1
+          },
+          {
+            "roleId": "witch",
+            "count": 1
+          },
+          {
+            "roleId": "hunter",
+            "count": 1
+          },
+          {
+            "roleId": "guard",
+            "count": 1
+          },
+          {
+            "roleId": "idiot",
+            "count": 1
+          }
         ],
         "thirdParty": [
-          { "roleId": "shadow", "count": 1 },
-          { "roleId": "avenger", "count": 1 }
+          {
+            "roleId": "shadow",
+            "count": 1
+          },
+          {
+            "roleId": "avenger",
+            "count": 1
+          }
         ]
       }
     },
@@ -14247,7 +14419,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     ],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "luckyFirstNightSkills"
     ]
   },
   {
@@ -14553,7 +14726,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     ],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "luckyFirstNightSkills"
     ]
   },
   {
@@ -14942,7 +15116,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "supportedRuleToggles": [
       "witchSelfSave",
       "idiotNeedsExtraKill",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "bearRoarTiming"
     ]
   },
   {
@@ -15160,8 +15335,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
       "預言家",
       "女巫",
       "覺醒獵人",
-      "白痴",
-      "愚者"
+      "守衛"
     ],
     "composition": {
       "wolf": [
@@ -15192,7 +15366,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "count": 1
         },
         {
-          "roleId": "idiot",
+          "roleId": "guard",
           "count": 1
         }
       ]
@@ -15201,10 +15375,12 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "nightSchedule": {
       "firstNight": [
         {
-          "stepId": "step_1",
+          "stepId": "guard_protect",
           "actorLabel": "守衛",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
+          "actorRoleIds": [
+            "guard"
+          ],
+          "actionType": "guard_protect",
           "openPrompt": "守衛請睜眼",
           "actionPrompt": "請選擇要守護的玩家",
           "closePrompt": "守衛請閉眼",
@@ -15271,10 +15447,12 @@ export const ALL_BOARDS: BoardDefinition[] = [
       ],
       "subsequentNights": [
         {
-          "stepId": "step_1",
+          "stepId": "guard_protect",
           "actorLabel": "守衛",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
+          "actorRoleIds": [
+            "guard"
+          ],
+          "actionType": "guard_protect",
           "openPrompt": "守衛請睜眼",
           "actionPrompt": "請選擇要守護的玩家",
           "closePrompt": "守衛請閉眼",
@@ -15591,7 +15769,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     ],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "bearRoarTiming"
     ]
   },
   {
@@ -16539,7 +16718,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
       }
     ],
     "supportedRuleToggles": [
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "witchSelfSave"
     ]
   },
   {
@@ -18159,7 +18339,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     },
     "qaList": [],
     "supportedRuleToggles": [
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "bearRoarTiming"
     ]
   },
   {
@@ -18317,8 +18498,10 @@ export const ALL_BOARDS: BoardDefinition[] = [
     },
     "qaList": [],
     "supportedRuleToggles": [
-      "wolfKillPriority"
-    ]
+      "wolfKillPriority",
+      "bearRoarTiming"
+    ],
+    "firstNightNoWolfKill": true
   },
   {
     "id": "12p-noisy-party",
@@ -20621,7 +20804,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     ],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "bearRoarTiming"
     ]
   },
   {
@@ -21548,18 +21732,6 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "closePrompt": "女巫請閉眼"
         },
         {
-          "stepId": "step_5",
-          "actorLabel": "預言家",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
-          "openPrompt": "預言家請睜眼",
-          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
-          "closePrompt": "預言家請閉眼",
-          "judgeTips": [
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
-          ]
-        },
-        {
           "stepId": "step_6",
           "actorLabel": "熊",
           "actorRoleIds": [
@@ -21642,18 +21814,6 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "openPrompt": "女巫請睜眼",
           "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
           "closePrompt": "女巫請閉眼"
-        },
-        {
-          "stepId": "step_5",
-          "actorLabel": "預言家",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
-          "openPrompt": "預言家請睜眼",
-          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
-          "closePrompt": "預言家請閉眼",
-          "judgeTips": [
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
-          ]
         }
       ]
     },
@@ -21685,7 +21845,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     ],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "bearRoarTiming"
     ]
   },
   {
@@ -22854,7 +23015,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "qaList": [],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "bearRoarTiming"
     ]
   },
   {
@@ -23378,18 +23540,9 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "actionType": "warden_wolf_trade",
           "openPrompt": "典獄長請睜眼",
           "actionPrompt": "請選擇兩名進行交易的目標",
-          "closePrompt": "典獄長請閉眼"
-        },
-        {
-          "stepId": "step_2",
-          "actorLabel": "(法官走若干圈告知兩位交易玩家是誰)",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
-          "openPrompt": "(法官走若干圈告知兩位交易玩家是誰)",
-          "actionPrompt": "(依規則執行夜間行動)",
-          "closePrompt": "(法官走若干圈告知兩位交易玩家是誰)請閉眼",
+          "closePrompt": "典獄長請閉眼",
           "judgeTips": [
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
+            "法官走若干圈告知兩位交易玩家是誰"
           ]
         },
         {
@@ -24548,7 +24701,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "qaList": [],
     "supportedRuleToggles": [
       "wolfKillPriority"
-    ]
+    ],
+    "firstNightNoWolfKill": true
   },
   {
     "id": "12p-board-1hb0a89",
@@ -25373,6 +25527,15 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "judgeTips": [
             "(法官走若干圈告知三位幸運兒分別是誰)"
           ]
+        },
+        {
+          "stepId": "lucky_item_action",
+          "actorLabel": "拿到獵槍的幸運兒",
+          "actorRoleIds": [],
+          "actionType": "lucky_item_action",
+          "openPrompt": "拿到獵槍的幸運兒請睜眼",
+          "actionPrompt": "今晚的開槍手勢為...",
+          "closePrompt": "拿到獵槍的幸運兒請閉眼"
         }
       ],
       "subsequentNights": [
@@ -25502,7 +25665,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "qaList": [],
     "supportedRuleToggles": [
       "witchSelfSave",
-      "wolfKillPriority"
+      "wolfKillPriority",
+      "luckyFirstNightSkills"
     ]
   },
   {
@@ -26813,7 +26977,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "supportedRuleToggles": [
       "witchSelfSave",
       "wolfKillPriority",
-      "victoryMode"
+      "victoryMode",
+      "bearRoarTiming"
     ]
   },
   {
@@ -27973,13 +28138,13 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "closePrompt": "攝夢人請閉眼"
         },
         {
-          "stepId": "step_4",
+          "stepId": "wolf_kill",
           "actorLabel": "狼人",
           "actorRoleIds": [
-            "mech_wolf",
-            "awakened_gargoyle"
+            "awakened_gargoyle",
+            "mech_wolf"
           ],
-          "actionType": "confirm_only",
+          "actionType": "wolf_kill",
           "openPrompt": "狼人請睜眼",
           "actionPrompt": "請選擇要擊殺的目標",
           "closePrompt": "狼人請閉眼",
@@ -28152,13 +28317,13 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ]
         },
         {
-          "stepId": "step_5",
+          "stepId": "wolf_kill",
           "actorLabel": "狼人",
           "actorRoleIds": [
-            "mech_wolf",
-            "awakened_gargoyle"
+            "awakened_gargoyle",
+            "mech_wolf"
           ],
-          "actionType": "confirm_only",
+          "actionType": "wolf_kill",
           "openPrompt": "狼人請睜眼",
           "actionPrompt": "請選擇擊殺的目標",
           "closePrompt": "狼人請閉眼",
@@ -28265,7 +28430,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
       "witchSelfSave",
       "mechWolfForceLearnNight1",
       "wolfKillPriority",
-      "victoryMode"
+      "victoryMode",
+      "bearRoarTiming"
     ]
   },
   {
@@ -28475,28 +28641,6 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "openPrompt": "守墓人請睜眼",
           "actionPrompt": "(確認守墓人是誰)",
           "closePrompt": "守墓人請閉眼"
-        },
-        {
-          "stepId": "step_12",
-          "actorLabel": "通靈師",
-          "actorRoleIds": [
-            "psychic"
-          ],
-          "actionType": "confirm_only",
-          "openPrompt": "通靈師請睜眼",
-          "actionPrompt": "(確認通靈師是誰)",
-          "closePrompt": "通靈師請閉眼"
-        },
-        {
-          "stepId": "step_13",
-          "actorLabel": "純白之女",
-          "actorRoleIds": [
-            "pure_white_maiden"
-          ],
-          "actionType": "confirm_only",
-          "openPrompt": "純白之女請睜眼",
-          "actionPrompt": "(確認純白之女是誰)",
-          "closePrompt": "純白之女請閉眼"
         },
         {
           "stepId": "psychic_check",
@@ -29082,7 +29226,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "supportedRuleToggles": [
       "witchSelfSave",
       "wolfKillPriority",
-      "victoryMode"
+      "victoryMode",
+      "luckyFirstNightSkills"
     ]
   },
   {
@@ -29113,7 +29258,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
       "good": [
         {
           "roleId": "villager",
-          "count": 4
+          "count": 3
         },
         {
           "roleId": "seer",
@@ -29139,8 +29284,6 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "isFlexibleComposition": true,
-    "compositionNote": "牌池共 13 張牌（含盜賊／額外底牌），從中發出 12 張上場。",
     "automationLevel": "partial_manual",
     "nightSchedule": {
       "firstNight": [
@@ -30516,7 +30659,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "supportedRuleToggles": [
       "wolfKillPriority",
       "victoryMode"
-    ]
+    ],
+    "firstNightNoWolfKill": true
   },
   {
     "id": "multi-hunter",
@@ -30591,7 +30735,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "qaList": [],
     "supportedRuleToggles": [
       "wolfKillPriority"
-    ]
+    ],
+    "firstNightNoWolfKill": true
   },
   {
     "id": "multi-lianliankan",

@@ -76,7 +76,8 @@ function getEffectiveSide(
       if (inh?.category === 'god') return 'god';
       return 'villager';
     }
-    return null;
+    // 覺醒孤獨少女尚未變身前，於屠邊計算中視作平民牌（平民邊）
+    return 'villager';
   }
   if (seat.roleId === 'treasure_master' && treasureMasterState?.affiliation) {
     return treasureMasterState.affiliation;
@@ -182,8 +183,13 @@ export function checkVictory(
       seat.roleId
     ) {
       const origRole = getRoleById(seat.roleId);
-      if (origRole?.category === 'villager') hasAnyVillager = true;
-      else if (origRole?.category === 'god') hasAnyGod = true;
+      if (
+        origRole?.category === 'villager' ||
+        seat.roleId === 'awakened_lonely_girl' ||
+        seat.roleId === 'wild_child'
+      ) {
+        hasAnyVillager = true;
+      } else if (origRole?.category === 'god') hasAnyGod = true;
     }
   }
 

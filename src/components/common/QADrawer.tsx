@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { getRoleById } from '../../data/roles';
 import { DEFAULT_RULE_OVERRIDES, getBoardRoleIdSet } from '../../logic';
-import type { BoardDefinition, RuleOverrides } from '../../logic/types';
+import type { BoardDefinition, RoleCategory, RoleDefinition, RuleOverrides } from '../../logic/types';
 import { SlideDrawer } from './SlideDrawer';
 import { getRoleBadgeClasses } from './displayHelpers';
 
@@ -10,7 +10,53 @@ interface QADrawerProps {
   board?: BoardDefinition;
   ruleOverrides?: RuleOverrides;
   highlightRoleIds?: string[];
+  /** 多人數板子（如影子 & 復仇者）在對局中可傳入當前人數以顯示對應配置 */
+  activePlayerCount?: number;
   onClose: () => void;
+}
+
+interface CampRoleEntry {
+  role: RoleDefinition;
+  count: number;
+  timingLabel: string;
+}
+
+interface CampGroup {
+  category: RoleCategory;
+  label: string;
+  accentClass: string;
+  totalCount: number;
+  entries: CampRoleEntry[];
+}
+
+const CAMP_META: Array<{ category: RoleCategory; label: string; accentClass: string }> = [
+  { category: 'wolf', label: '狼人陣營', accentClass: 'text-wolf' },
+  { category: 'god', label: '神職陣營', accentClass: 'text-good' },
+  { category: 'villager', label: '平民陣營', accentClass: 'text-primary' },
+  { category: 'third_party', label: '第三方陣營', accentClass: 'text-third' },
+];
+
+function getRoleActionTimingLabel(board: BoardDefinition, role: RoleDefinition): string {
+  const inFirstNight = board.nightSchedule.firstNight.some((step) =>
+    step.actorRoleIds.includes(role.id),
+  );
+  const inSubsequentNights = board.nightSchedule.subsequentNights.some((step) =>
+    step.actorRoleIds.includes(role.id),
+  );
+
+  if (inFirstNight && inSubsequentNights) {
+    return '每晚睜眼行動';
+  }
+  if (inFirstNight && !inSubsequentNights) {
+    return '僅首夜睜眼';
+  }
+  if (!inFirstNight && inSubsequentNights) {
+    return '次夜起睜眼行動';
+  }
+  if (role.category === 'villager') {
+    return '夜間閉眼 · 白天發言與投票';
+  }
+  return '被動觸發／白天主動技能';
 }
 
 function getWitchSelfSaveLabel(rule: RuleOverrides['witchSelfSave']): string {
@@ -29,14 +75,16 @@ export function QADrawer({
   board,
   ruleOverrides = DEFAULT_RULE_OVERRIDES,
   highlightRoleIds = [],
+  activePlayerCount,
   onClose,
 }: QADrawerProps) {
-  const { prioritizedQAs, otherQAs, boardRoles, specialRuleLines } = useMemo(() => {
+  const { prioritizedQAs, otherQAs, campGroups, totalRoleCount, specialRuleLines } = useMemo(() => {
     if (!board) {
       return {
         prioritizedQAs: [],
         otherQAs: [],
-        boardRoles: [],
+        campGroups: [] as CampGroup[],
+        totalRoleCount: 0,
         specialRuleLines: [],
       };
     }
@@ -48,16 +96,53 @@ export function QADrawer({
       (qa) => !qa.relatedRoleIds?.some((id) => highlightSet.has(id)),
     );
 
-    const roleIds = Array.from(
-      new Set([
-        ...board.composition.wolf.map((s) => s.roleId),
-        ...board.composition.good.map((s) => s.roleId),
-        ...(board.composition.thirdParty ?? []).map((s) => s.roleId),
-      ]),
-    );
-    const roles = roleIds
-      .map((id) => getRoleById(id))
-      .filter((r): r is NonNullable<typeof r> => Boolean(r));
+    const activeComposition =
+      activePlayerCount && board.presetCompositions?.[activePlayerCount]
+        ? board.presetCompositions[activePlayerCount]
+        : board.composition;
+
+    const allSlots = [
+      ...activeComposition.wolf,
+      ...activeComposition.good,
+      ...(activeComposition.thirdParty ?? []),
+    ];
+
+    const countByRoleId = new Map<string, number>();
+    const orderedRoleIds: string[] = [];
+    for (const slot of allSlots) {
+      if (!countByRoleId.has(slot.roleId)) {
+        orderedRoleIds.push(slot.roleId);
+      }
+      countByRoleId.set(slot.roleId, (countByRoleId.get(slot.roleId) ?? 0) + slot.count);
+    }
+
+    const groupedMap: Record<RoleCategory, CampRoleEntry[]> = {
+      wolf: [],
+      god: [],
+      villager: [],
+      third_party: [],
+    };
+    let total = 0;
+    for (const roleId of orderedRoleIds) {
+      const role = getRoleById(roleId);
+      if (!role) continue;
+      const count = countByRoleId.get(roleId) ?? 0;
+      total += count;
+      groupedMap[role.category].push({
+        role,
+        count,
+        timingLabel: getRoleActionTimingLabel(board, role),
+      });
+    }
+
+    const groups: CampGroup[] = CAMP_META.map((meta) => {
+      const entries = groupedMap[meta.category];
+      return {
+        ...meta,
+        totalCount: entries.reduce((sum, e) => sum + e.count, 0),
+        entries,
+      };
+    }).filter((g) => g.entries.length > 0);
 
     const rules: string[] = [];
     if (board.specialRules && board.specialRules.length > 0) {
@@ -72,10 +157,11 @@ export function QADrawer({
     return {
       prioritizedQAs: prioritized,
       otherQAs: others,
-      boardRoles: roles,
+      campGroups: groups,
+      totalRoleCount: total,
       specialRuleLines: rules,
     };
-  }, [board, highlightRoleIds]);
+  }, [board, highlightRoleIds, activePlayerCount]);
 
   const isDoubleExplode = ruleOverrides.badgeSwallowRule === 'double_explode';
   const witchSelfSaveLabel = getWitchSelfSaveLabel(ruleOverrides.witchSelfSave);
@@ -191,38 +277,80 @@ export function QADrawer({
           <p className="text-[14px] text-secondary">尚未選擇板子。</p>
         ) : (
           <>
-            {/* 3. 板子角色規則（移至常見 Q&A 上方，徹底移除睜眼順序） */}
-            <section className="space-y-2 border-t border-subtle pt-3">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wider text-secondary">
-                板子角色規則
-              </h3>
-              <div className="divide-y divide-subtle">
-                {boardRoles.map((role) => (
-                  <div key={role.id} className="py-2.5">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-md border px-2 py-0.5 text-[12px] font-semibold ${getRoleBadgeClasses(role.id)}`}
-                      >
-                        {role.name}
-                      </span>
-                      {role.aliases.length > 0 && (
-                        <span className="text-[12px] text-muted">
-                          {role.aliases.join(' / ')}
+            {/* 3. 本局身分配置與技能說明（依陣營分組，直讀 src/data/roles.ts 與 130 角色圖鑑一致） */}
+            <section className="space-y-3 border-t border-subtle pt-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[12px] font-semibold uppercase tracking-wider text-secondary">
+                  本局身分配置與技能說明
+                </h3>
+                <span className="text-[12px] font-medium tabular-nums text-muted">
+                  共 {totalRoleCount} 張牌
+                </span>
+              </div>
+
+              {/* 陣營人數與角色配置總覽 */}
+              <div className="divide-y divide-subtle border-y border-subtle">
+                {campGroups.map((group) => (
+                  <div key={group.category} className="flex flex-wrap items-center gap-1.5 py-2">
+                    <span className={`w-20 shrink-0 text-[12px] font-semibold tabular-nums ${group.accentClass}`}>
+                      {group.label} ({group.totalCount})
+                    </span>
+                    <div className="flex flex-1 flex-wrap gap-1.5">
+                      {group.entries.map(({ role, count }) => (
+                        <span
+                          key={role.id}
+                          className={`rounded-md border px-2 py-0.5 text-[12px] font-semibold tabular-nums ${getRoleBadgeClasses(role.id)}`}
+                        >
+                          {role.name} ×{count}
                         </span>
-                      )}
+                      ))}
                     </div>
-                    <p className="mt-1.5 whitespace-pre-line text-[12px] leading-5 text-secondary">
-                      {role.description}
-                    </p>
-                    {role.warnings && role.warnings.length > 0 && (
-                      <ul className="mt-1.5 space-y-0.5">
-                        {role.warnings.map((w, idx) => (
-                          <li key={idx} className="text-[12px] leading-4 text-sheriff">
-                            • {w}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* 各身分完整技能說明、行動時機與關鍵判定 */}
+              <div className="space-y-3">
+                {campGroups.map((group) => (
+                  <div key={group.category} className="space-y-1">
+                    <h4 className={`text-[12px] font-semibold tabular-nums ${group.accentClass}`}>
+                      {group.label} · {group.totalCount} 人
+                    </h4>
+                    <div className="divide-y divide-subtle">
+                      {group.entries.map(({ role, count, timingLabel }) => (
+                        <div key={role.id} className="py-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`rounded-md border px-2 py-0.5 text-[12px] font-semibold tabular-nums ${getRoleBadgeClasses(role.id)}`}
+                              >
+                                {role.name} ×{count}
+                              </span>
+                              {role.aliases.length > 0 && (
+                                <span className="text-[12px] text-muted">
+                                  {role.aliases.join(' / ')}
+                                </span>
+                              )}
+                            </div>
+                            <span className="rounded-md border border-subtle bg-canvas px-2 py-0.5 text-[12px] font-medium text-secondary">
+                              {timingLabel}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 whitespace-pre-line text-[12px] leading-5 text-primary">
+                            {role.description}
+                          </p>
+                          {role.warnings && role.warnings.length > 0 && (
+                            <ul className="mt-1.5 space-y-0.5 border-l-2 border-sheriff pl-2.5">
+                              {role.warnings.map((w, idx) => (
+                                <li key={idx} className="text-[12px] leading-4 text-sheriff">
+                                  {w}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>

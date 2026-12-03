@@ -111,6 +111,7 @@ export function getDefaultRuleOverridesForBoard(boardId?: string | null): RuleOv
   if (!boardId) return base;
   if (
     boardId === '12p-hybrid' ||
+    boardId === '12p-socialite' ||
     boardId === '12p-wind-espionage' ||
     boardId === '10p-board-15uqrqo' ||
     boardId === '12p-board-1hfx9f2'

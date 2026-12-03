@@ -94,6 +94,7 @@ import {
   getGravekeeperFactionForRecord,
   getLanternSeerCheckResult,
   getNightSteps,
+  getPhysicalJudgeStepGuidance,
   getPsychicCheckResult,
   getPumpkinGhostCheckResult,
   getPureWhiteCheckResult,
@@ -113,6 +114,7 @@ import {
   isSeatWolfFaction,
   resolveActiveLuckyActorForNight,
   resolveUnclaimedRoleFallback,
+  shouldShowActorDeadBadge,
   type TouchConfirmEvent,
 } from '../../logic';
 import type { ActionCheckResult, MerchantGiftItem } from '../../logic/types';
@@ -224,8 +226,11 @@ export function NightConsoleScreen() {
 
   const board = getBoardById(selectedBoardId);
   const steps = useMemo(
-    () => (board ? getNightSteps(board, round, hostMode.dealMode, seats.length) : []),
-    [board, round, hostMode.dealMode, seats.length],
+    () =>
+      board
+        ? getNightSteps(board, round, hostMode.dealMode, seats.length, hostMode.judgeMode)
+        : [],
+    [board, round, hostMode.dealMode, seats.length, hostMode.judgeMode],
   );
   const currentStep = steps[currentStepIndex];
 
@@ -562,6 +567,27 @@ export function NightConsoleScreen() {
     if (!currentStep || currentStep.actorRoleIds.length === 0) return true;
     return matchingActorSeats.some((seat) => seat.isAlive);
   }, [currentStep, matchingActorSeats]);
+
+  const showActorDeadBadge = useMemo(
+    () =>
+      shouldShowActorDeadBadge({
+        isClaimStage,
+        isPhysicalDealFirstNight,
+        actorRoleIds: currentStep?.actorRoleIds ?? [],
+        matchingActorSeats,
+      }),
+    [isClaimStage, isPhysicalDealFirstNight, currentStep, matchingActorSeats],
+  );
+
+  const physicalJudgeGuidance = useMemo(() => {
+    if (isOnlineJudge || isClaimStage || !currentStep) return null;
+    return getPhysicalJudgeStepGuidance(currentStep, {
+      round,
+      seats,
+      draft: currentNightDraft,
+      conversionState,
+    });
+  }, [isOnlineJudge, isClaimStage, currentStep, round, seats, currentNightDraft, conversionState]);
 
   // 雙向防呆：評估「強制無法使用技能」狀態（含已出局、血月封印、夢魘恐懼、石化、冰凍、沉睡、導師/學者削弱歸零等）
   const stepLockEval = useMemo(() => {
@@ -3029,6 +3055,68 @@ export function NightConsoleScreen() {
       };
     }
 
+    // 覺醒石像鬼「轉化者」睜眼確認入隊狀態閃卡（支援單轉化者與雙轉化者 A / B）
+    if (
+      currentStep.stepId === 'awakened_gargoyle_team_confirm' ||
+      (currentStep.actionType === 'confirm_only' &&
+        !currentStep.stepId.startsWith('walk_around_') &&
+        currentStep.actorLabel.includes('轉化者'))
+    ) {
+      const allConverted = Array.from(
+        new Set(
+          [
+            ...(conversionState.awakenedGargoyleConvertedSeats ?? []),
+            conversionState.awakenedGargoyleConvertedSeat,
+            ...(currentNightDraft.awakenedGargoyleConvertTargets ?? []),
+            currentNightDraft.awakenedGargoyleConvertTarget,
+            ...seats
+              .filter((s) => s.statuses.convertedByAwakenedGargoyle)
+              .map((s) => s.seatNumber),
+          ].filter((n): n is number => typeof n === 'number'),
+        ),
+      ).sort((a, b) => a - b);
+
+      const targetConverted = currentStep.actorLabel.includes('A')
+        ? allConverted[0] != null
+          ? [allConverted[0]]
+          : []
+        : currentStep.actorLabel.includes('B')
+          ? allConverted[1] != null
+            ? [allConverted[1]]
+            : []
+          : allConverted;
+
+      const hasAliveNativeWolf = seats.some(
+        (s) =>
+          s.isAlive &&
+          s.roleId !== null &&
+          !isLoneWolfRole(s.roleId) &&
+          getRoleById(s.roleId)?.faction === 'wolf',
+      );
+      const joinedWolfKill = !hasAliveNativeWolf;
+
+      return {
+        eyebrow: `${currentStep.actorLabel} · 入隊狀態`,
+        subject:
+          targetConverted.length > 0
+            ? `${targetConverted.map((n) => `${formatSeatNum(n)} 號`).join('、')}（已被轉化入隊）`
+            : '本局尚未指定轉化者',
+        headline:
+          targetConverted.length === 0
+            ? '無轉化目標'
+            : joinedWolfKill
+              ? '已入狼隊（今晚可參與狼刀）'
+              : '歸屬狼人陣營（原狼隊存活，暫不刀人）',
+        detail:
+          targetConverted.length === 0
+            ? '尚未紀錄覺醒石像鬼轉化座號'
+            : joinedWolfKill
+              ? '原狼隊已全滅，轉化者今晚可接手狼刀並隨狼隊同勝'
+              : '第一晚結束即歸屬狼人陣營，遊戲結束隨狼隊同勝',
+        tone: 'wolf',
+      };
+    }
+
     // 復仇者首夜陣營告知閃卡
     if (round === 1 && currentStep.actorRoleIds.includes('avenger')) {
       const masterSeat = currentNightDraft.shadowMasterTarget ?? conversionState.shadowMasterSeat;
@@ -3281,7 +3369,20 @@ export function NightConsoleScreen() {
               認領
             </span>
           )}
-          {!isOnlineJudge && !actorSeatsAlive && (
+          {physicalJudgeGuidance && (
+            <span
+              className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[12px] font-semibold ${
+                physicalJudgeGuidance.stageKind === 'walk_around'
+                  ? 'border-sheriff-border bg-sheriff-tint text-sheriff'
+                  : 'border-third-border bg-third-tint text-third'
+              }`}
+            >
+              {physicalJudgeGuidance.stageKind === 'walk_around'
+                ? '🚶 法官走一圈'
+                : physicalJudgeGuidance.badgeLabel.replace('階段', '')}
+            </span>
+          )}
+          {!isOnlineJudge && showActorDeadBadge && (
             <span className="shrink-0 text-[12px] font-semibold text-wolf">已出局</span>
           )}
         </div>
@@ -3415,6 +3516,31 @@ export function NightConsoleScreen() {
 
       {!isOnlineJudge && !isClaimStage && (
         <section className="shrink-0 space-y-1.5">
+          {physicalJudgeGuidance && (
+            <div
+              className={`border-l-2 px-3 py-2 ${
+                physicalJudgeGuidance.stageKind === 'walk_around'
+                  ? 'border-sheriff bg-sheriff-tint'
+                  : 'border-third bg-third-tint'
+              }`}
+            >
+              <div
+                className={`text-[12px] font-semibold leading-4 ${
+                  physicalJudgeGuidance.stageKind === 'walk_around'
+                    ? 'text-sheriff'
+                    : 'text-third'
+                }`}
+              >
+                {physicalJudgeGuidance.badgeLabel}
+              </div>
+              {physicalJudgeGuidance.targetSummary && (
+                <div className="mt-0.5 text-[14px] font-semibold leading-5 tabular-nums text-primary">
+                  {physicalJudgeGuidance.targetSummary}
+                </div>
+              )}
+            </div>
+          )}
+
           <div
             className={`flex items-start justify-between gap-2 border-l-2 bg-surface px-3 py-2 ${
               isSkillLocked ? 'border-wolf' : 'border-sheriff'
@@ -4863,7 +4989,7 @@ export function NightConsoleScreen() {
         placement="bottom"
       >
         <div className="divide-y divide-subtle">
-          {!actorSeatsAlive && (
+          {showActorDeadBadge && (
             <div className="border-l-2 border-wolf bg-wolf-tint px-3 py-2 text-[12px] font-semibold text-wolf">
               此角色已出局：請照常唸詞並默數 5 秒避免暴露資訊。
             </div>

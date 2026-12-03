@@ -25,7 +25,6 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
   const speakingMeta = useGameStore((s) => s.speakingMeta);
   const voteInputMode = useGameStore((s) => s.voteInputMode);
 
-  const setVoteInputMode = useGameStore((s) => s.setVoteInputMode);
   const startSheriffElection = useGameStore((s) => s.startSheriffElection);
   const advanceSheriffToVoting = useGameStore((s) => s.advanceSheriffToVoting);
   const advanceSheriffPkToVoting = useGameStore((s) => s.advanceSheriffPkToVoting);
@@ -288,7 +287,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
 
         <InlineCountdownTimer
           title="警上競選發言倒數"
-          initialSeconds={120}
+          initialSeconds={90}
           presets={[60, 90, 120, 150]}
           currentSpeakerLabel={
             currentSeat !== null
@@ -382,8 +381,8 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
 
         <InlineCountdownTimer
           title="警長平票 PK 發言倒數"
-          initialSeconds={60}
-          presets={[30, 60, 90, 150]}
+          initialSeconds={90}
+          presets={[60, 90, 120, 150]}
           currentSpeakerLabel={
             currentPkSeat !== null
               ? `${formatSeatNum(currentPkSeat)} 號（第 ${clampedPkIdx + 1} / ${pkOrder.length} 位）`
@@ -438,32 +437,6 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
             {isPk ? '警長 PK 投票' : '警下投票'}
           </span>
         </div>
-      </div>
-
-      {/* 計票模式切換直接外移至主畫面 */}
-      <div className="grid grid-cols-2 gap-1 rounded-md border border-subtle bg-canvas p-1">
-        <button
-          type="button"
-          onClick={() => setVoteInputMode('by_candidate')}
-          className={`tap min-h-11 rounded-md text-[12px] font-semibold ${
-            voteInputMode === 'by_candidate'
-              ? 'bg-elevated text-sheriff'
-              : 'text-secondary hover:text-primary'
-          }`}
-        >
-          依候選人點票
-        </button>
-        <button
-          type="button"
-          onClick={() => setVoteInputMode('by_voter')}
-          className={`tap min-h-11 rounded-md text-[12px] font-semibold ${
-            voteInputMode === 'by_voter'
-              ? 'bg-elevated text-sheriff'
-              : 'text-secondary hover:text-primary'
-          }`}
-        >
-          逐號點選
-        </button>
       </div>
 
       {isDeferredContinuation && (

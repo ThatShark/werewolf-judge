@@ -281,8 +281,8 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
 
         <InlineCountdownTimer
           title="放逐 PK 發言倒數"
-          initialSeconds={60}
-          presets={[30, 60, 90]}
+          initialSeconds={90}
+          presets={[30, 60, 90, 120]}
           currentSpeakerLabel={
             currentPkSeat !== null
               ? `${formatSeatNum(currentPkSeat)} 號（第 ${clampedIdx + 1} / ${pkOrder.length} 位）`
@@ -380,32 +380,6 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
           className="tap min-h-11 shrink-0 rounded-md border border-subtle bg-surface px-2.5 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
         >
           更多
-        </button>
-      </div>
-
-      {/* 計票模式切換直接外移至主畫面 */}
-      <div className="grid grid-cols-2 gap-1 rounded-md border border-subtle bg-canvas p-1">
-        <button
-          type="button"
-          onClick={() => setVoteInputMode('by_candidate')}
-          className={`tap min-h-11 rounded-md text-[12px] font-semibold ${
-            voteInputMode === 'by_candidate'
-              ? 'bg-elevated text-sheriff'
-              : 'text-secondary hover:text-primary'
-          }`}
-        >
-          依候選人點票
-        </button>
-        <button
-          type="button"
-          onClick={() => setVoteInputMode('by_voter')}
-          className={`tap min-h-11 rounded-md text-[12px] font-semibold ${
-            voteInputMode === 'by_voter'
-              ? 'bg-elevated text-sheriff'
-              : 'text-secondary hover:text-primary'
-          }`}
-        >
-          逐號點選
         </button>
       </div>
 

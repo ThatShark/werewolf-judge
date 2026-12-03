@@ -1,6 +1,7 @@
 import { getBoardById } from '../data/boards';
 import { getRoleById } from '../data/roles';
 import { isLoneWolfRole } from './factionHelpers';
+import { expandPhysicalJudgeWalkSteps } from './physicalJudgeFlow';
 import type {
   AmbientAudioSettings,
   BoardDefinition,
@@ -69,6 +70,7 @@ export const DEFAULT_RULE_OVERRIDES: RuleOverrides = {
   victoryMode: 'slaughter_side',
   mechWolfForceLearnNight1: true,
   luckyFirstNightSkills: cloneLuckyFirstNightSkills(),
+  bearRoarTiming: 'with_death_announcement',
   idiotNeedsExtraKill: false,
   wolfKillPriority: true,
   sheriffUseDeadSideOnDeath: false,
@@ -588,6 +590,7 @@ export function getNightSteps(
   round: number,
   dealMode?: HostModeConfig['dealMode'],
   playerCount?: number,
+  judgeMode?: HostModeConfig['judgeMode'],
 ): NightStepScript[] {
   const rawSteps =
     round <= 1 ? board.nightSchedule.firstNight : board.nightSchedule.subsequentNights;
@@ -602,10 +605,14 @@ export function getNightSteps(
           step.actorRoleIds.some((roleId) => activeRoleIds.has(roleId)),
       )
     : rawSteps;
-  if (dealMode === 'online_deal') {
-    return filteredByComp.filter((step) => !isSoloIdentityConfirmStep(step));
+  const dealFiltered =
+    dealMode === 'online_deal'
+      ? filteredByComp.filter((step) => !isSoloIdentityConfirmStep(step))
+      : filteredByComp;
+  if (judgeMode === 'physical_judge') {
+    return expandPhysicalJudgeWalkSteps(dealFiltered, round);
   }
-  return filteredByComp;
+  return dealFiltered;
 }
 
 /**

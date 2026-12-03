@@ -197,9 +197,25 @@ export function DayAnnouncementScreen() {
           </div>
         )}
 
-        {/* 階段一：警長競選（在報死訊之前） */}
+        {/* 階段一：警長競選（在報死訊之前；若房規設為警前公布熊咆哮則優先顯示） */}
         {dayStage === 'sheriff_election' && (
-          <SheriffElectionPanel disabled={hasPendingShooters || hasPendingBadgeTransfer} />
+          <>
+            {bearRoar &&
+              (ruleOverrides.bearRoarTiming ?? 'with_death_announcement') ===
+                'before_sheriff_election' && (
+                <div
+                  className={`border-l-2 bg-surface px-3 py-2.5 text-[14px] font-semibold ${
+                    bearRoar.roared ? 'border-sheriff text-sheriff' : 'border-good text-good'
+                  }`}
+                >
+                  <span className="mr-2 rounded-md border border-subtle bg-canvas px-1.5 py-0.5 text-[12px] font-medium text-secondary">
+                    警前公布
+                  </span>
+                  {bearRoar.roared ? '昨晚熊咆哮了' : '昨晚熊沒有咆哮'}
+                </div>
+              )}
+            <SheriffElectionPanel disabled={hasPendingShooters || hasPendingBadgeTransfer} />
+          </>
         )}
 
         {/* 階段二：公布昨晚死訊 ＋ 出局技能／警徽移交 ＋ 首夜遺言 */}
@@ -307,6 +323,13 @@ export function DayAnnouncementScreen() {
                   }`}
                 >
                   {bearRoar.roared ? '昨晚熊咆哮了' : '昨晚熊沒有咆哮'}
+                  {showSheriffStage &&
+                    (ruleOverrides.bearRoarTiming ?? 'with_death_announcement') ===
+                      'before_sheriff_election' && (
+                      <span className="ml-2 text-[12px] font-medium text-secondary">
+                        （已於警前公布）
+                      </span>
+                    )}
                 </div>
               )}
 
@@ -444,14 +467,14 @@ export function DayAnnouncementScreen() {
         {dayStage === 'speaking' && <SpeakingTimerPanel />}
       </div>
 
-      {/* 5. 底部操作列：勝負／裁決線框 ＋ 自爆/技能線框（投票前開放） ＋ 單一實心主按鈕 */}
-      <footer className="flex shrink-0 items-center gap-2 border-t border-subtle pt-2">
+      {/* 5. 底部操作列：手動線框 ＋ 自爆/技能線框（投票前開放） ＋ 單一實心主按鈕 */}
+      <footer className="flex shrink-0 items-center gap-2 border-t border-subtle pt-2 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
         <button
           type="button"
           onClick={() => setSeatDrawerOpen(true)}
           className="tap min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
         >
-          勝負
+          手動
         </button>
         <button
           type="button"

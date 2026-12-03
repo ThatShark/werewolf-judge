@@ -36,6 +36,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
   const hostMode = useGameStore((s) => s.hostMode);
   const onlineJudgeSettings = useGameStore((s) => s.onlineJudgeSettings);
   const ruleOverrides = useGameStore((s) => s.ruleOverrides);
+  const voteInputMode = useGameStore((s) => s.voteInputMode);
 
   const goToHostSetup = useGameStore((s) => s.goToHostSetup);
   const goToBoardSelect = useGameStore((s) => s.goToBoardSelect);
@@ -43,6 +44,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
   const updateHostMode = useGameStore((s) => s.updateHostMode);
   const updateOnlineJudgeSettings = useGameStore((s) => s.updateOnlineJudgeSettings);
   const updateRuleOverrides = useGameStore((s) => s.updateRuleOverrides);
+  const setVoteInputMode = useGameStore((s) => s.setVoteInputMode);
   const setSeatNickname = useGameStore((s) => s.setSeatNickname);
   const setSeatGender = useGameStore((s) => s.setSeatGender);
   const setSeatSecondRole = useGameStore((s) => s.setSeatSecondRole);
@@ -86,6 +88,7 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
   const { left: leftSeats, right: rightSeats } = splitSeatsIntoSymmetricColumns(seats);
 
   const hasWitchRole = boardRoleIds.has('witch') || boardRoleIds.has('awakened_witch');
+  const hasBearRole = boardRoleIds.has('bear');
   const hasMechWolfRole = boardRoleIds.has('mech_wolf');
   const hasIdiotRole = boardRoleIds.has('idiot');
   const hasHybridRole = boardRoleIds.has('hybrid');
@@ -528,6 +531,67 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
                   </div>
                 </div>
               )}
+
+              {/* 條件顯示：僅含熊時顯示咆哮公布時機 */}
+              {hasBearRole && (
+                <div className="space-y-1.5 py-2.5">
+                  <div className="text-[14px] font-medium text-primary">熊咆哮公布時機</div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { value: 'with_death_announcement', label: '跟著夜晚死訊公布' },
+                        { value: 'before_sheriff_election', label: '警前公布' },
+                      ] as const
+                    ).map((opt) => {
+                      const active =
+                        (ruleOverrides.bearRoarTiming ?? 'with_death_announcement') === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => updateRuleOverrides({ bearRoarTiming: opt.value })}
+                          className={`min-h-11 tap rounded-md px-2.5 text-[12px] font-semibold ${
+                            active
+                              ? 'border-selected-sheriff bg-sheriff-tint text-primary'
+                              : 'border border-subtle bg-canvas text-secondary hover:border-strong'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* 永遠顯示：計票方式預設 */}
+              <div className="space-y-1.5 py-2.5">
+                <div className="text-[14px] font-medium text-primary">計票方式</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { value: 'by_candidate', label: '依候選人點票' },
+                      { value: 'by_voter', label: '依投票人逐一登記' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = voteInputMode === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setVoteInputMode(opt.value)}
+                        className={`min-h-11 tap rounded-md px-2.5 text-[12px] font-semibold ${
+                          active
+                            ? 'border-selected-sheriff bg-sheriff-tint text-primary'
+                            : 'border border-subtle bg-canvas text-secondary hover:border-strong'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               {/* 條件顯示：僅含機械狼時顯示 */}
               {hasMechWolfRole && (

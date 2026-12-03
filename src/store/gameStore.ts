@@ -526,7 +526,7 @@ function createInitialGameState(): GameState & {
     exilePkSpeakingOrder: [],
     pendingNightAnnouncement: null,
     exileResolvedToday: null,
-    voteInputMode: 'by_voter',
+    voteInputMode: 'by_candidate',
     nightHistory: [],
     dayHistory: [],
     winner: null,
@@ -1117,7 +1117,13 @@ export const useGameStore = create<GameStore>()(
         const { selectedBoardId, round, currentStepIndex, hostMode } = state;
         const board = getBoardById(selectedBoardId);
         if (!board) return;
-        const steps = getNightSteps(board, round, hostMode.dealMode, state.seats.length);
+        const steps = getNightSteps(
+          board,
+          round,
+          hostMode.dealMode,
+          state.seats.length,
+          hostMode.judgeMode,
+        );
         if (currentStepIndex < steps.length - 1) {
           set({
             currentStepIndex: currentStepIndex + 1,
@@ -1134,7 +1140,13 @@ export const useGameStore = create<GameStore>()(
           const board = getBoardById(state.selectedBoardId);
           let nextDraft = state.currentNightDraft;
           if (board) {
-            const steps = getNightSteps(board, state.round, state.hostMode.dealMode, state.seats.length);
+            const steps = getNightSteps(
+              board,
+              state.round,
+              state.hostMode.dealMode,
+              state.seats.length,
+              state.hostMode.judgeMode,
+            );
             nextDraft = clearNightStepDraftFields(nextDraft, steps[state.currentStepIndex]);
             nextDraft = clearNightStepDraftFields(nextDraft, steps[prevIdx]);
           }
@@ -1152,7 +1164,13 @@ export const useGameStore = create<GameStore>()(
         if (state.round === 1 && state.hostMode.dealMode === 'physical_deal') return false;
         const board = getBoardById(state.selectedBoardId);
         if (!board) return false;
-        const steps = getNightSteps(board, state.round, state.hostMode.dealMode, state.seats.length);
+        const steps = getNightSteps(
+          board,
+          state.round,
+          state.hostMode.dealMode,
+          state.seats.length,
+          state.hostMode.judgeMode,
+        );
         const remainingSteps = steps.slice(state.currentStepIndex + 1);
         const seerIdx = steps.findIndex((s) => s.actionType === 'seer_check');
         const witchIdx = steps.findIndex((s) => s.actionType === 'witch_action');
@@ -1213,7 +1231,13 @@ export const useGameStore = create<GameStore>()(
 
         const board = getBoardById(state.selectedBoardId);
         const nightSteps = board
-          ? getNightSteps(board, state.round, state.hostMode.dealMode, state.seats.length)
+          ? getNightSteps(
+              board,
+              state.round,
+              state.hostMode.dealMode,
+              state.seats.length,
+              state.hostMode.judgeMode,
+            )
           : [];
         const seerIdx = nightSteps.findIndex((s) => s.actionType === 'seer_check');
         const witchIdx = nightSteps.findIndex((s) => s.actionType === 'witch_action');
@@ -4174,7 +4198,7 @@ export const useGameStore = create<GameStore>()(
             ...createInitialSheriffState(),
             ...(persisted.sheriffState ?? {}),
           },
-          voteInputMode: persisted.voteInputMode ?? 'by_voter',
+          voteInputMode: persisted.voteInputMode ?? 'by_candidate',
           pendingNightAnnouncement: persisted.pendingNightAnnouncement
             ? {
                 ...persisted.pendingNightAnnouncement,

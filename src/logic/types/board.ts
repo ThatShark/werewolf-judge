@@ -144,6 +144,8 @@ export type WitchSelfSaveRule = 'first_night_only' | 'never' | 'always';
 export type BadgeSwallowRule = 'single_explode' | 'double_explode';
 /** 警長投票加權：多0.5票（總計 1.5 票） / 多1票（總計 2 票） */
 export type SheriffVoteWeight = 1.5 | 2;
+/** 熊咆哮公布時機：跟著夜晚死訊公布（預設） / 警前公布 */
+export type BearRoarTiming = 'with_death_announcement' | 'before_sheriff_election';
 
 /** 幸運兒首夜可用技能細部設定 */
 export interface LuckyFirstNightSkillsConfig {
@@ -179,6 +181,8 @@ export interface RuleOverrides {
   mechWolfForceLearnNight1: boolean;
   /** 6. 幸運兒第一晚是否就能使用技能（黑市／奇蹟／超級黑市多選） */
   luckyFirstNightSkills: LuckyFirstNightSkillsConfig;
+  /** 7. 熊咆哮公布時機：跟著夜晚死訊公布（預設） / 警前公布 */
+  bearRoarTiming?: BearRoarTiming;
   /** 內部／板子固定規則（不於房間設定 UI 開放修改） */
   idiotNeedsExtraKill?: boolean;
   wolfKillPriority?: boolean;

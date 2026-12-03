@@ -23,4 +23,5 @@ export * from './nightStepReset';
 export * from './nightValidation';
 export * from './manualControl';
 export * from './onlineJudgeFlow';
+export * from './physicalJudgeFlow';
 export * from './gameSummaryMatrix';

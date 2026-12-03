@@ -150,6 +150,10 @@ export const RULE_TOGGLE_META: Record<
     label: '幸運兒第一晚是否就能使用技能',
     description: '分別設定黑市商人、奇蹟商人、超級黑市商人的幸運兒在第一晚可使用的技能。',
   },
+  bearRoarTiming: {
+    label: '熊咆哮公布時機',
+    description: '設定熊咆哮於「跟著夜晚死訊公布」或「警前公布」。',
+  },
   idiotNeedsExtraKill: {
     label: '白痴翻牌後需追刀',
     description: '開啟後，白痴白天翻牌免死仍計入存活神職，狼隊須追刀才會屠神。',

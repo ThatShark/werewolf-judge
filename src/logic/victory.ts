@@ -33,8 +33,12 @@ function getEffectiveSide(
   ) {
     return 'wolf';
   }
-  // 被種狼感染或覺醒石像鬼轉化為狼人者，即時改計入狼人陣營
-  if (seat.statuses.infectedBySeedWolf || seat.statuses.convertedByAwakenedGargoyle) {
+  // 被種狼感染、覺醒石像鬼轉化或成為傀儡者，第一晚結束後即歸屬狼人陣營
+  if (
+    seat.statuses.infectedBySeedWolf ||
+    seat.statuses.convertedByAwakenedGargoyle ||
+    seat.statuses.isPuppetized
+  ) {
     return 'wolf';
   }
   if (
@@ -170,8 +174,13 @@ export function checkVictory(
       if (seat.statuses.baiZeDualFaction) hasAnyGod = true;
     } else if (side === 'god') hasAnyGod = true;
 
-    // 若原好人（神職／平民）被種狼感染或覺醒石像鬼轉化為狼人，本局仍視為原本存在該陣營邊，避免最後一神／最後一民被轉化時漏判屠邊
-    if ((seat.statuses.infectedBySeedWolf || seat.statuses.convertedByAwakenedGargoyle) && seat.roleId) {
+    // 若原好人（神職／平民）被種狼感染、覺醒石像鬼轉化或成為傀儡，本局仍視為原本存在該陣營邊，避免最後一神／最後一民被轉化時漏判屠邊
+    if (
+      (seat.statuses.infectedBySeedWolf ||
+        seat.statuses.convertedByAwakenedGargoyle ||
+        seat.statuses.isPuppetized) &&
+      seat.roleId
+    ) {
       const origRole = getRoleById(seat.roleId);
       if (origRole?.category === 'villager') hasAnyVillager = true;
       else if (origRole?.category === 'god') hasAnyGod = true;

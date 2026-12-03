@@ -259,6 +259,16 @@ export function GameOverScreen() {
                   </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
+                  {seat.statuses.convertedByAwakenedGargoyle && (
+                    <span className="rounded-md border border-wolf-border bg-wolf-tint px-1.5 py-0.5 text-[12px] font-semibold text-wolf">
+                      轉化
+                    </span>
+                  )}
+                  {seat.statuses.isPuppetized && (
+                    <span className="rounded-md border border-wolf-border bg-wolf-tint px-1.5 py-0.5 text-[12px] font-semibold text-wolf">
+                      傀儡
+                    </span>
+                  )}
                   {seat.roleId === 'mech_wolf' && learnedRoleName && (
                     <span className="text-[12px] text-third">學:{learnedRoleName}</span>
                   )}

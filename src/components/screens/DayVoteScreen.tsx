@@ -155,13 +155,13 @@ export function DayVoteScreen() {
       </div>
 
       {/* 4. 底部固定操作列 */}
-      <footer className="flex shrink-0 items-center gap-2 border-t border-subtle pt-2">
+      <footer className="flex shrink-0 items-center gap-2 border-t border-subtle pt-2 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
         <button
           type="button"
           onClick={() => setSeatDrawerOpen(true)}
           className="tap min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
         >
-          勝負
+          手動
         </button>
         {hasAliveWolfGirl && !exileResolvedToday && (
           <button

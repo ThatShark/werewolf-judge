@@ -539,3 +539,23 @@ export function checkMandatoryNightTarget(
       return { allowed: true };
   }
 }
+
+/**
+ * 判斷實體法官夜間步驟是否應顯示「已出局」紅色徽章：
+ * - 在實體發牌首夜認領階段，或場上尚未有任何玩家認領該角色時，一律視為「待認領（未出局）」並隱藏「已出局」徽章。
+ * - 僅當場上確實存在對應角色座位且全數皆已出局時，才回傳 true。
+ */
+export function shouldShowActorDeadBadge(input: {
+  isClaimStage: boolean;
+  isPhysicalDealFirstNight: boolean;
+  actorRoleIds: string[];
+  matchingActorSeats: Array<Pick<PlayerSeat, 'isAlive'>>;
+}): boolean {
+  const { isClaimStage, isPhysicalDealFirstNight, actorRoleIds, matchingActorSeats } = input;
+  if (isClaimStage) return false;
+  if (actorRoleIds.length === 0) return false;
+  if (matchingActorSeats.length === 0) {
+    return !isPhysicalDealFirstNight;
+  }
+  return !matchingActorSeats.some((seat) => seat.isAlive);
+}

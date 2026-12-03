@@ -77,9 +77,9 @@ function App() {
 
   const highlightRoleIds = useMemo(() => {
     if (!board || phase !== 'night') return [];
-    const steps = getNightSteps(board, round, hostMode.dealMode);
+    const steps = getNightSteps(board, round, hostMode.dealMode, undefined, hostMode.judgeMode);
     return steps[currentStepIndex]?.actorRoleIds ?? [];
-  }, [board, phase, round, hostMode.dealMode, currentStepIndex]);
+  }, [board, phase, round, hostMode.dealMode, hostMode.judgeMode, currentStepIndex]);
 
   const renderPhaseScreen = () => {
     switch (phase) {

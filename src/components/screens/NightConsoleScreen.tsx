@@ -104,6 +104,7 @@ import {
   getTouchConfirmSeatOrder,
   getUnclaimedSeatNumbers,
   getWakingWolfTeammateSeats,
+  pickScentPhantomKnownWolfTeammate,
   getWolfWitchCheckResult,
   isFirstNightNoWolfKillBoard,
   isJackSecondIdentityBoard,
@@ -126,6 +127,7 @@ import {
   formatSeatShort,
   getRoleBadgeClasses,
   splitSeatsIntoSymmetricColumns,
+  formatShortSeatReason,
 } from '../common/displayHelpers';
 import { NightStepMetroBar } from '../night/NightStepMetroBar';
 import {
@@ -2591,15 +2593,6 @@ export function NightConsoleScreen() {
       return;
     }
 
-    // 女巫用藥（解藥或毒藥）屬於整局僅一次的不可逆動作，強制二次確認
-    if (
-      currentStep.actionType === 'witch_action' &&
-      (pendingUseAntidote || pendingTarget !== null)
-    ) {
-      setConfirmWitchPotionOpen(true);
-      return;
-    }
-
     commitCurrentStepDraft();
     advanceAfterCommit();
   };
@@ -2974,7 +2967,12 @@ export function NightConsoleScreen() {
       thirdPartySpecialState,
       finalBatchState,
     };
-    if (currentStep.actionType === 'wolf_kill') {
+    // 狼隊睜眼：僅「線上發牌＋線上語音法官」模式顯示狼隊友放大展示區塊；實體局隱藏
+    if (
+      currentStep.actionType === 'wolf_kill' &&
+      hostMode.dealMode === 'online_deal' &&
+      hostMode.judgeMode === 'online_judge'
+    ) {
       const wakingWolves = getWakingWolfTeammateSeats(seats, wolfCtx);
       if (wakingWolves.length > 0) {
         const seatList = wakingWolves
@@ -2989,9 +2987,26 @@ export function NightConsoleScreen() {
       }
     }
 
-    // 孤狼專屬／入隊確認步驟：比照預言家閃卡，全螢幕告知入隊狀態與狼隊友座號
+    // 尋香魅影首夜：隨機得知一名同為狼人陣營隊友的座號（排除尋香魅影自身）
+    if (round === 1 && currentStep.actionType === 'scent_phantom_link') {
+      const knownWolfSeat =
+        conversionState.scentPhantomKnownWolfSeat ??
+        pickScentPhantomKnownWolfTeammate(seats);
+      return {
+        eyebrow: '尋香魅影 · 首夜隊友告知',
+        headline:
+          knownWolfSeat !== null
+            ? `隨機得知狼隊友：${formatSeatNum(knownWolfSeat)} 號`
+            : '場上無其他狼隊友',
+        detail: '首夜隨機得知一名同為狼人陣營隊友的座號',
+        tone: 'wolf',
+      };
+    }
+
+    // 孤狼入隊狀態：第一晚必然尚未入隊，不顯示；第二晚起入隊時不告知原狼隊友名單
     const loneWolfRoleInStep = currentStep.actorRoleIds.find((r) => isLoneWolfRole(r));
     if (
+      round >= 2 &&
       loneWolfRoleInStep &&
       (currentStep.actionType === 'gargoyle_team_status' ||
         currentStep.actionType === 'confirm_only' ||
@@ -3005,15 +3020,10 @@ export function NightConsoleScreen() {
     ) {
       const roleName = getRoleById(loneWolfRoleInStep)?.name ?? currentStep.actorLabel;
       const joined = isLoneWolfJoinedTeam(loneWolfRoleInStep, wolfCtx);
-      const teamWolves = getWakingWolfTeammateSeats(seats, wolfCtx);
-      const teamSeatList =
-        teamWolves.length > 0
-          ? teamWolves.map((s) => `${formatSeatNum(s.seatNumber)} 號`).join('、')
-          : '無其他狼隊友';
       return {
-        eyebrow: `${roleName} · 狼隊狀態`,
+        eyebrow: `${roleName} · 入隊狀態`,
         subject: joined ? '已入狼隊（可帶刀）' : '尚未入隊（單獨行動）',
-        headline: joined ? `狼隊友：${teamSeatList}` : '維持孤狼狀態',
+        headline: joined ? '已入狼隊，今晚可參與狼刀' : '維持孤狼狀態',
         detail: joined ? '原狼隊已出局或已滿足入隊條件' : '不與狼隊見面',
         tone: joined ? 'wolf' : 'sheriff',
       };
@@ -3106,7 +3116,7 @@ export function NightConsoleScreen() {
     }
 
     if (isSkillLocked) {
-      return isLastStep ? '唸詞完畢 ➜ 天亮結算' : '唸詞完畢 ➜ 下一步';
+      return isLastStep ? '下一步' : '唸詞完畢 ➜ 下一步';
     }
 
     if (isInfoRevealStep && pendingTarget !== null && !revealConfirmed) {
@@ -3116,13 +3126,13 @@ export function NightConsoleScreen() {
       return isOnlineJudge
         ? '已查看結果 ➜ 確認閉眼'
         : isLastStep
-          ? '確認紀錄 ➜ 天亮結算'
+          ? '下一步'
           : '已查看結果 ➜ 下一步';
     }
     if (isOnlineJudge) {
-      return isLastStep ? '確認紀錄並閉眼（天亮）' : '確認紀錄並閉眼';
+      return '確認紀錄並閉眼';
     }
-    return isLastStep ? '確認紀錄 ➜ 天亮結算' : '確認紀錄 ➜ 下一步';
+    return isLastStep ? '下一步' : '確認紀錄 ➜ 下一步';
   })();
 
   const primaryButtonDisabled = isClaimStage
@@ -3233,7 +3243,9 @@ export function NightConsoleScreen() {
             <span className="shrink-0 font-medium text-muted">已出局</span>
           )}
           {seat.isAlive && control.disabled && control.reason && control.reason !== '技能鎖定' && (
-            <span className="max-w-[68px] shrink-0 truncate text-wolf">{control.reason}</span>
+            <span className="max-w-[72px] shrink-0 truncate text-wolf">
+              {formatShortSeatReason(control.reason)}
+            </span>
           )}
           {seat.isAlive && seat.statuses.idiotRevealed && !showRoleBadge && (
             <span className="text-sheriff">翻</span>

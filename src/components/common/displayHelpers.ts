@@ -287,6 +287,42 @@ export function getRoleShortSummary(roleId: string | null): string {
   return `${raw.slice(0, 14)}…`;
 }
 
+/**
+ * 將座位按鈕上的禁用提示詞統一精簡為最長 5 個字，避免撐爆座位卡片。
+ */
+export function formatShortSeatReason(reason: string): string {
+  const text = reason.trim();
+  if (!text) return '';
+  if (text.length <= 5) return text;
+  if (/連.*守|連續.*守/.test(text)) return '不可連守';
+  if (/連.*夢|連續.*夢/.test(text)) return '不可連夢';
+  if (/連.*護|連續.*護/.test(text)) return '不可連護';
+  if (/連.*毒|連續.*毒/.test(text)) return '不可連毒';
+  if (/連.*綁|連續.*綁/.test(text)) return '不可連綁';
+  if (/連.*防盜|連續.*防盜/.test(text)) return '不可連防盜';
+  if (/連.*魅惑|連續.*魅惑/.test(text)) return '不可連魅惑';
+  if (/連.*恐懼|連續.*恐懼/.test(text)) return '不可連恐懼';
+  if (/連.*冰凍|連續.*冰凍/.test(text)) return '不可連冰凍';
+  if (/連.*禁言|連續.*禁言/.test(text)) return '不可連禁言';
+  if (/連.*石化|連續.*石化/.test(text)) return '不可連石化';
+  if (/重複/.test(text)) return '不可重複選';
+  if (/狼隊|狼人/.test(text) && /不可|禁|無法/.test(text)) return '不可選狼隊';
+  if (/自己|本人/.test(text) && /不可|禁|無法/.test(text)) return '不可選自己';
+  if (/解藥.*毒藥|同晚/.test(text)) return '不可雙開';
+  if (/白痴/.test(text) && /翻牌/.test(text)) return '已翻牌白痴';
+  if (/已出局/.test(text)) return '已出局';
+  if (/已使用|已用過|用完/.test(text)) return '已使用過';
+  if (/首夜/.test(text) && /不可|禁|無法/.test(text)) return '首夜不可用';
+  if (/僅限首夜/.test(text)) return '僅限首夜';
+  if (/第\s*2\s*夜|第二夜/.test(text)) return '次夜起可用';
+  if (/無敵/.test(text)) return '不可無敵';
+  if (/繼承/.test(text)) return '未繼承技能';
+  if (/先選/.test(text)) return '請先選模式';
+  if (/綁定鏈/.test(text)) return '鏈已觸發';
+  if (/許仙/.test(text)) return '許仙未出局';
+  return text.slice(0, 5);
+}
+
 export function getRoleBadgeClasses(roleId: string | null): string {
   const role = getRoleById(roleId);
   if (!role) {

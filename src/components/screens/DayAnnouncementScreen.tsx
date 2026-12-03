@@ -20,10 +20,8 @@ import {
   formatSeatNum,
   getRoleBadgeClasses,
 } from '../common/displayHelpers';
-import { CompactSeatStatusGrid } from '../day/CompactSeatStatusGrid';
 import { DayBurstSkillsPanel } from '../day/DayBurstSkillsPanel';
 import { DayStageStepper } from '../day/DayStageStepper';
-import { ManualVictoryModal } from '../day/ManualVictoryModal';
 import { NightStatusBanners } from '../day/NightStatusBanners';
 import { SheriffElectionPanel } from '../day/SheriffElectionPanel';
 import { SpeakingTimerPanel } from '../day/SpeakingTimerPanel';
@@ -50,8 +48,6 @@ export function DayAnnouncementScreen() {
   const finalBatchState = useGameStore((s) => s.finalBatchState);
   const combatState = useGameStore((s) => s.combatState);
   const sheriffState = useGameStore((s) => s.sheriffState);
-  const speakingQueue = useGameStore((s) => s.speakingQueue);
-  const currentSpeakerIndex = useGameStore((s) => s.currentSpeakerIndex);
   const pendingShooters = useGameStore((s) => s.pendingShooters);
   const forceContinueAfterVictory = useGameStore((s) => s.forceContinueAfterVictory);
 
@@ -67,10 +63,8 @@ export function DayAnnouncementScreen() {
   const proceedToDeathAnnouncement = useGameStore((s) => s.proceedToDeathAnnouncement);
   const proceedToDaySpeaking = useGameStore((s) => s.proceedToDaySpeaking);
   const proceedToDayVote = useGameStore((s) => s.proceedToDayVote);
-  const overrideVictory = useGameStore((s) => s.overrideVictory);
 
   const [seatDrawerOpen, setSeatDrawerOpen] = useState(false);
-  const [victoryModalOpen, setVictoryModalOpen] = useState(false);
   const [burstDrawerOpen, setBurstDrawerOpen] = useState(false);
   const [delayedSkillsDrawerOpen, setDelayedSkillsDrawerOpen] = useState(false);
   const [lastWordsIdx, setLastWordsIdx] = useState(0);
@@ -89,21 +83,12 @@ export function DayAnnouncementScreen() {
     () => [...(latestNight?.deaths ?? [])].sort((a, b) => a.seat - b.seat),
     [latestNight],
   );
-  const nightDeadSeats = useMemo(
-    () => Array.from(new Set(deaths.map((d) => d.seat))).sort((a, b) => a - b),
-    [deaths],
-  );
   const bearRoar = latestNight?.bearRoar ?? lastBearRoar;
 
   const showSheriffStage =
     (round === 1 && ruleOverrides.enableSheriff) ||
     dayStage === 'sheriff_election' ||
     (sheriffState.status === 'voting' && sheriffState.explodeCountDuringElection === 1);
-
-  const currentSpeakerSeat = useMemo(
-    () => (currentSpeakerIndex < speakingQueue.length ? speakingQueue[currentSpeakerIndex] : null),
-    [currentSpeakerIndex, speakingQueue],
-  );
 
   const disabledShootInfos = useMemo(() => {
     if (isOnlineJudge) return [];
@@ -188,15 +173,6 @@ export function DayAnnouncementScreen() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-      {/* 1. 頂部緊湊雙欄座位網格 */}
-      <CompactSeatStatusGrid
-        seats={seats}
-        sheriffState={sheriffState}
-        nightDeadSeats={dayStage === 'sheriff_election' ? [] : nightDeadSeats}
-        currentSpeakerSeat={dayStage === 'speaking' ? currentSpeakerSeat : null}
-        onOpenSeatDrawer={() => setSeatDrawerOpen(true)}
-      />
-
       {/* 線上法官常駐顯示狼隊名單 */}
       {isOnlineJudge && <OnlineWolfRosterBar seats={seats} />}
 
@@ -247,7 +223,18 @@ export function DayAnnouncementScreen() {
                 ) : (
                   <div className="space-y-2.5">
                     <div className="border-l-2 border-wolf pl-3">
-                      <div className="text-[12px] font-semibold text-wolf">昨晚死訊</div>
+                      <div className="flex items-center gap-2 text-[12px] font-semibold text-wolf">
+                        <span>昨晚死訊</span>
+                        <span
+                          className={`rounded-md border px-1.5 py-0.5 text-[12px] font-semibold ${
+                            shouldNightDeathHaveLastWords(round)
+                              ? 'border-sheriff-border bg-sheriff-tint text-sheriff'
+                              : 'border-subtle bg-elevated text-secondary'
+                          }`}
+                        >
+                          {shouldNightDeathHaveLastWords(round) ? '有遺言' : '無遺言'}
+                        </span>
+                      </div>
                       <h1 className="mt-0.5 text-[18px] font-semibold leading-6 tabular-nums text-primary">
                         昨晚死亡：
                         <span className="text-wolf">
@@ -457,11 +444,11 @@ export function DayAnnouncementScreen() {
         {dayStage === 'speaking' && <SpeakingTimerPanel />}
       </div>
 
-      {/* 5. 底部操作列：勝負線框 ＋ 自爆/技能線框（投票前開放） ＋ 單一實心主按鈕 */}
+      {/* 5. 底部操作列：勝負／裁決線框 ＋ 自爆/技能線框（投票前開放） ＋ 單一實心主按鈕 */}
       <footer className="flex shrink-0 items-center gap-2 border-t border-subtle pt-2">
         <button
           type="button"
-          onClick={() => setVictoryModalOpen(true)}
+          onClick={() => setSeatDrawerOpen(true)}
           className="tap min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
         >
           勝負
@@ -611,12 +598,6 @@ export function DayAnnouncementScreen() {
         open={seatDrawerOpen}
         board={board}
         onClose={() => setSeatDrawerOpen(false)}
-      />
-
-      <ManualVictoryModal
-        open={victoryModalOpen}
-        onSelectOverride={(kind) => overrideVictory(kind)}
-        onClose={() => setVictoryModalOpen(false)}
       />
     </div>
   );

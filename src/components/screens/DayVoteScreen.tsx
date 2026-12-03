@@ -10,11 +10,9 @@ import { SeatStatusDrawer } from '../common/SeatStatusDrawer';
 import { SheriffBadgeTransferCard } from '../common/SheriffBadgeTransferCard';
 import { SlideDrawer } from '../common/SlideDrawer';
 import { formatSeatNum } from '../common/displayHelpers';
-import { CompactSeatStatusGrid } from '../day/CompactSeatStatusGrid';
 import { DayBurstSkillsPanel } from '../day/DayBurstSkillsPanel';
 import { DayStageStepper } from '../day/DayStageStepper';
 import { ExileVotePanel } from '../day/ExileVotePanel';
-import { ManualVictoryModal } from '../day/ManualVictoryModal';
 
 /**
  * 白天階段四：放逐投票階段（嚴格獨立畫面）
@@ -41,12 +39,10 @@ export function DayVoteScreen() {
   const destroySheriffBadge = useGameStore((s) => s.destroySheriffBadge);
   const triggerSequencePrinceRevote = useGameStore((s) => s.triggerSequencePrinceRevote);
   const advanceToNextNight = useGameStore((s) => s.advanceToNextNight);
-  const overrideVictory = useGameStore((s) => s.overrideVictory);
 
   const board = getBoardById(selectedBoardId);
 
   const [seatDrawerOpen, setSeatDrawerOpen] = useState(false);
-  const [victoryModalOpen, setVictoryModalOpen] = useState(false);
   const [confirmNextNightOpen, setConfirmNextNightOpen] = useState(false);
   const [skillsDrawerOpen, setSkillsDrawerOpen] = useState(false);
 
@@ -79,13 +75,6 @@ export function DayVoteScreen() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-      {/* 1. 左右對稱雙欄緊湊座位條 */}
-      <CompactSeatStatusGrid
-        seats={seats}
-        sheriffState={sheriffState}
-        onOpenSeatDrawer={() => setSeatDrawerOpen(true)}
-      />
-
       {/* 線上法官常駐顯示狼隊名單 */}
       {hostMode.judgeMode === 'online_judge' && <OnlineWolfRosterBar seats={seats} />}
 
@@ -118,8 +107,13 @@ export function DayVoteScreen() {
                         : 'border-sheriff'
                   }`}
                 >
-                  <div className="text-[12px] font-semibold text-secondary">
-                    {formatChineseDay(round)} 放逐結果已結算
+                  <div className="flex items-center gap-2 text-[12px] font-semibold text-secondary">
+                    <span>{formatChineseDay(round)} 放逐結果已結算</span>
+                    {exileResolvedToday.outcome === 'exile' && (
+                      <span className="rounded-md border border-sheriff-border bg-sheriff-tint px-1.5 py-0.5 text-[12px] font-semibold text-sheriff">
+                        有遺言（含連帶出局）
+                      </span>
+                    )}
                   </div>
                   <h2 className="mt-0.5 text-[18px] font-semibold leading-6 text-primary tabular-nums">
                     {exileResolvedToday.summary}
@@ -164,7 +158,7 @@ export function DayVoteScreen() {
       <footer className="flex shrink-0 items-center gap-2 border-t border-subtle pt-2">
         <button
           type="button"
-          onClick={() => setVictoryModalOpen(true)}
+          onClick={() => setSeatDrawerOpen(true)}
           className="tap min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
         >
           勝負
@@ -257,12 +251,6 @@ export function DayVoteScreen() {
         open={seatDrawerOpen}
         board={board}
         onClose={() => setSeatDrawerOpen(false)}
-      />
-
-      <ManualVictoryModal
-        open={victoryModalOpen}
-        onSelectOverride={(kind) => overrideVictory(kind)}
-        onClose={() => setVictoryModalOpen(false)}
       />
     </div>
   );

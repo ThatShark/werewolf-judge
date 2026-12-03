@@ -215,24 +215,26 @@ describe('buildGameSummaryMatrix', () => {
     expect(matrix.dayVoteRows[2].label).toBe('第二天 放逐投票');
     expect(matrix.dayVoteRows[2].cells).toEqual(['-', '-', '-', '-', '自爆', '-', '-', '-']);
 
-    // 區塊 E：5 列每日結果與出局總覽（天亮死訊 / 出局連鎖技能 / 白天主動技能 / 白天放逐 / 本日出局總覽）
+    // 區塊 E：6 列每日結果與出局總覽（天亮死訊 / 夜死連鎖技能 / 白天主動技能 / 白天放逐 / 放逐連鎖技能 / 本日出局總覽）
     expect(matrix.daySummaryColumns).toHaveLength(2);
     expect(matrix.daySummaryColumns[0]).toEqual({
       round: 1,
       label: '第一天',
       dawnDeathsText: '2',
-      chainSkillsText: 'X',
+      nightChainSkillsText: 'X',
       dayActiveSkillsText: 'X',
       exileText: '6',
+      exileChainSkillsText: 'X',
       eliminatedText: '2、6',
     });
     expect(matrix.daySummaryColumns[1]).toEqual({
       round: 2,
       label: '第二天',
       dawnDeathsText: '平安夜',
-      chainSkillsText: '3帶8',
+      nightChainSkillsText: '3帶8',
       dayActiveSkillsText: '5爆帶3',
       exileText: 'X',
+      exileChainSkillsText: 'X',
       eliminatedText: '3、5、8',
     });
   });
@@ -307,18 +309,20 @@ describe('buildGameSummaryMatrix', () => {
       round: 1,
       label: '第一天',
       dawnDeathsText: '5',
-      chainSkillsText: '5帶1 / 1帶7',
+      nightChainSkillsText: '5帶1 / 1帶7',
       dayActiveSkillsText: 'X',
       exileText: '4',
+      exileChainSkillsText: 'X',
       eliminatedText: '1、4、5、7',
     });
     expect(matrix.daySummaryColumns[1]).toEqual({
       round: 2,
       label: '第二天',
       dawnDeathsText: '平安夜',
-      chainSkillsText: 'X',
+      nightChainSkillsText: 'X',
       dayActiveSkillsText: 'X',
       exileText: 'X',
+      exileChainSkillsText: 'X',
       eliminatedText: 'X',
     });
   });

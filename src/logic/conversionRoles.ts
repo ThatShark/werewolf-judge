@@ -208,6 +208,24 @@ export function syncScentPhantomTeamStatus(
   return !hasOtherWolf;
 }
 
+/**
+ * 尋香魅影首夜規則：從場上其他狼人陣營玩家（排除尋香魅影本身）中隨機抽選 1 名告知座號。
+ */
+export function pickScentPhantomKnownWolfTeammate(
+  seats: PlayerSeat[],
+  randomValue: number = Math.random(),
+): number | null {
+  const candidates = seats
+    .filter((s) => s.roleId !== 'scent_phantom' && isSeatWolfFaction(s))
+    .sort((a, b) => a.seatNumber - b.seatNumber);
+  if (candidates.length === 0) return null;
+  const clamped = Number.isFinite(randomValue)
+    ? Math.min(0.999999999, Math.max(0, randomValue))
+    : 0;
+  const idx = Math.floor(clamped * candidates.length);
+  return candidates[idx]?.seatNumber ?? null;
+}
+
 export function canTwinsGuard(
   seats: PlayerSeat[],
   state: ConversionRuntimeState,

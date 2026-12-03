@@ -213,7 +213,7 @@ export function renderGameSummaryCanvas(matrix: GameSummaryMatrix): HTMLCanvasEl
   if (matrix.nightMatrix.rounds.length > 0) {
     totalH += SECTION_GAP + sectionBarH + rowH + matrix.nightMatrix.rows.length * rowH;
   }
-  // 區塊 E：每日結果與出局總覽（5 列：天亮死訊 / 出局連鎖技能 / 白天主動技能 / 白天放逐 / 本日出局總覽）
+  // 區塊 E：每日結果與出局總覽（6 列：天亮死訊 / 夜死連鎖技能 / 白天主動技能 / 白天放逐 / 放逐連鎖技能 / 本日出局總覽）
   if (matrix.daySummaryColumns.length > 0) {
     totalH +=
       SECTION_GAP +
@@ -223,6 +223,7 @@ export function renderGameSummaryCanvas(matrix: GameSummaryMatrix): HTMLCanvasEl
       dayChainRowH +
       dayActiveRowH +
       dayExileRowH +
+      dayChainRowH +
       dayElimRowH;
   }
   totalH += 10 + footerH + PADDING;
@@ -634,6 +635,7 @@ export function renderGameSummaryCanvas(matrix: GameSummaryMatrix): HTMLCanvasEl
       dayChainRowH +
       dayActiveRowH +
       dayExileRowH +
+      dayChainRowH +
       dayElimRowH;
 
     drawRoundedRect(ctx, x0, dayStartY, tableW, dayH, 10);
@@ -733,12 +735,12 @@ export function renderGameSummaryCanvas(matrix: GameSummaryMatrix): HTMLCanvasEl
     });
     y += dayDawnRowH;
 
-    // 2. 出局連鎖技能
+    // 2. 夜死連鎖技能
     drawWrappedDaySkillRow(
-      '出局連鎖技能',
+      '夜死連鎖技能',
       dayChainRowH,
       COLORS.third,
-      matrix.daySummaryColumns.map((c) => c.chainSkillsText),
+      matrix.daySummaryColumns.map((c) => c.nightChainSkillsText),
       COLORS.altRowBg,
     );
 
@@ -767,8 +769,16 @@ export function renderGameSummaryCanvas(matrix: GameSummaryMatrix): HTMLCanvasEl
     });
     y += dayExileRowH;
 
-    // 5. 本日出局總覽
-    drawDayGrid(y, dayElimRowH);
+    // 5. 放逐連鎖技能
+    drawWrappedDaySkillRow(
+      '放逐連鎖技能',
+      dayChainRowH,
+      COLORS.third,
+      matrix.daySummaryColumns.map((c) => c.exileChainSkillsText),
+    );
+
+    // 6. 本日出局總覽
+    drawDayGrid(y, dayElimRowH, COLORS.altRowBg);
     drawCellText(ctx, '本日出局總覽', x0, y, LABEL_COL_W, dayElimRowH, {
       font: `700 12px ${FONT_SANS}`,
       color: COLORS.wolf,

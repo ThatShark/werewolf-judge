@@ -339,7 +339,7 @@ export function HistoryDrawer({
                       )}
                     </div>
                   )}
-                  {day && day.events.length > 0 && (
+                  {day && day.events.filter((evt) => !evt.startsWith('發言順序')).length > 0 && (
                     <div className="space-y-1 border-t border-subtle pt-2">
                       <div className="text-[12px] font-semibold text-secondary">
                         {formatChineseDay(round)} · 白天事件
@@ -349,7 +349,9 @@ export function HistoryDrawer({
                           const remainingVoteEvents = [...(day.structuredEvents ?? [])].filter(
                             (s) => s.voteRecord,
                           );
-                          return day.events.map((evt, i) => {
+                          return day.events
+                            .filter((evt) => !evt.startsWith('發言順序'))
+                            .map((evt, i) => {
                             const matchIdx = remainingVoteEvents.findIndex(
                               (s) => s.summary === evt,
                             );

@@ -23,7 +23,7 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
 
   const [maskRoles, setMaskRoles] = useState(false);
   const [confirmSeat, setConfirmSeat] = useState<number | null>(null);
-  const [showVictoryPanel, setShowVictoryPanel] = useState(false);
+  const [showVictoryPanel, setShowVictoryPanel] = useState(true);
 
   const aliveCount = useMemo(() => seats.filter((s) => s.isAlive).length, [seats]);
   const victoryPreview = useMemo(
@@ -54,7 +54,7 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
       >
         <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-subtle px-4">
           <h2 className="truncate text-[18px] font-semibold leading-6 text-primary tabular-nums">
-            座位總覽 {aliveCount}/{seats.length}
+            勝負與座位裁決 {aliveCount}/{seats.length}
           </h2>
           <div className="flex shrink-0 items-center gap-1">
             <button

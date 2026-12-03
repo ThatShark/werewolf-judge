@@ -251,6 +251,8 @@ export interface ConversionRuntimeState {
   scentPhantomChain: [number, number] | null;
   scentPhantomTriggered: boolean;
   scentPhantomJoinedTeam: boolean;
+  /** 尋香魅影首夜隨機得知的其中一名狼人陣營隊友座號 */
+  scentPhantomKnownWolfSeat?: number | null;
   twinsDeadRound: number | null;
   twinsGuardUsed: boolean;
   whiteSnakeUnlockedAttack: boolean;

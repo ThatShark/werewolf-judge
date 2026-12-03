@@ -1670,6 +1670,32 @@ export function resolveOldRascalDelayedDeath(
 
 export type ExitResolutionStage = 'skills_and_badge' | 'last_words' | 'done';
 
+const NO_LAST_WORDS_DAY_REASONS: ReadonlySet<DeathReason> = new Set([
+  'self_explode',
+  'white_wolf_king_explode',
+  'good_self_explode',
+]);
+
+/**
+ * 統一遺言判定規則：
+ * 1. 第一夜（round === 1）出局（含狼刀、毒藥、尋香魅影綁定連帶等）→ 有遺言。
+ * 2. 白天投票放逐及連帶出局（含尋香魅影、情侶殉情等）→ 有遺言（白狼王自爆／被帶走等明定無遺言者除外）。
+ * 3. 第二夜及之後（round >= 2）的夜晚出局 → 一律沒有遺言。
+ */
+export function shouldDeathHaveLastWords(input: {
+  phase: 'night' | 'day_exile';
+  round: number;
+  deathReason?: DeathReason | null;
+}): boolean {
+  if (input.phase === 'night') {
+    return input.round === 1;
+  }
+  if (input.deathReason && NO_LAST_WORDS_DAY_REASONS.has(input.deathReason)) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * 出局結算鐵律：「先結算技能／移交警徽，再發表遺言」：
  * - 若仍有待開槍／連鎖開槍技能或警徽移交／撕毀尚未完成，必須鎖定在 'skills_and_badge' 階段。

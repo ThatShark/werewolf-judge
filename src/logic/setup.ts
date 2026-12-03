@@ -276,8 +276,8 @@ export function getHostModeDescriptor(hostMode: HostModeConfig): HostModeDescrip
   };
 }
 
-export const DEFAULT_SPEAK_DURATION_SEC = 120;
-export const SHERIFF_SPEAK_DURATION_SEC = 150;
+export const DEFAULT_SPEAK_DURATION_SEC = 90;
+export const SHERIFF_SPEAK_DURATION_SEC = 120;
 
 export function createInitialMechWolfState(): MechWolfRuntimeState {
   return {

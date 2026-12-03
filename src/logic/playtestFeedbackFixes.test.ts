@@ -7,12 +7,15 @@ import {
   clearVotesForCandidate,
   createEmptyNightDraft,
   createInitialMechWolfState,
+  createInitialSeats,
   formatChineseDay,
   formatChineseNight,
   getEligibleExileVoters,
   getExilePkSpeakingOrder,
   getExitResolutionStage,
+  pickScentPhantomKnownWolfTeammate,
   resolveNight,
+  shouldDeathHaveLastWords,
   shouldNightDeathHaveLastWords,
   tallyExileVotes,
   toChineseNumeral,
@@ -243,9 +246,9 @@ describe('實測回饋全面修正規則與流程驗證', () => {
       expect(useGameStore.getState().exileResolvedToday?.outcome).toBe('no_exile');
     });
 
-    it('白天發言預設一般玩家 120s、警長 150s，且支援 prevSpeaker / nextSpeaker 自動帶入', () => {
-      expect(DEFAULT_SPEAK_DURATION_SEC).toBe(120);
-      expect(SHERIFF_SPEAK_DURATION_SEC).toBe(150);
+    it('白天發言預設一般玩家 90s、警長 120s，且支援 prevSpeaker / nextSpeaker 自動帶入', () => {
+      expect(DEFAULT_SPEAK_DURATION_SEC).toBe(90);
+      expect(SHERIFF_SPEAK_DURATION_SEC).toBe(120);
 
       const store = useGameStore.getState();
       store.selectBoard('12p-classic');
@@ -267,7 +270,7 @@ describe('實測回饋全面修正規則與流程驗證', () => {
       // 警左：2..12, 最後一位為警長 1 號
       const state0 = useGameStore.getState();
       expect(state0.speakingQueue[0]).toBe(2);
-      expect(state0.remainingSeconds).toBe(120);
+      expect(state0.remainingSeconds).toBe(90);
 
       // 一路切換到最後一位警長
       for (let i = 0; i < state0.speakingQueue.length - 1; i += 1) {
@@ -275,13 +278,39 @@ describe('實測回饋全面修正規則與流程驗證', () => {
       }
       const atSheriff = useGameStore.getState();
       expect(atSheriff.speakingQueue[atSheriff.currentSpeakerIndex]).toBe(1);
-      expect(atSheriff.remainingSeconds).toBe(150);
+      expect(atSheriff.remainingSeconds).toBe(120);
 
-      // 切回上一位一般玩家，自動恢復 120s
+      // 切回上一位一般玩家，自動恢復 90s
       useGameStore.getState().prevSpeaker();
       const backToNormal = useGameStore.getState();
       expect(backToNormal.speakingQueue[backToNormal.currentSpeakerIndex]).toBe(12);
-      expect(backToNormal.remainingSeconds).toBe(120);
+      expect(backToNormal.remainingSeconds).toBe(90);
+    });
+  });
+
+  describe('6. 尋香魅影首夜隨機得知狼隊友 & 統一遺言判定規則', () => {
+    it('尋香魅影首夜隨機得知一名同為狼人陣營隊友的座號（排除自身與非狼陣營）', () => {
+      const seats = createInitialSeats(6);
+      seats[0].roleId = 'scent_phantom';
+      seats[1].roleId = 'wolf';
+      seats[2].roleId = 'seer';
+      seats[3].roleId = 'wolf_king';
+      seats[4].roleId = 'villager';
+      seats[5].roleId = 'witch';
+
+      expect(pickScentPhantomKnownWolfTeammate(seats, 0.0)).toBe(2);
+      expect(pickScentPhantomKnownWolfTeammate(seats, 0.99)).toBe(4);
+    });
+
+    it('首夜出局（含毒殺／連帶）與白天放逐及連帶皆有遺言；第二夜起夜死與白狼王自爆無遺言', () => {
+      expect(shouldDeathHaveLastWords({ phase: 'night', round: 1, deathReason: 'wolf_kill' })).toBe(true);
+      expect(shouldDeathHaveLastWords({ phase: 'night', round: 1, deathReason: 'witch_poison' })).toBe(true);
+      expect(shouldDeathHaveLastWords({ phase: 'night', round: 1, deathReason: 'scent_phantom_link' })).toBe(true);
+      expect(shouldDeathHaveLastWords({ phase: 'night', round: 2, deathReason: 'wolf_kill' })).toBe(false);
+      expect(shouldDeathHaveLastWords({ phase: 'night', round: 3, deathReason: 'witch_poison' })).toBe(false);
+      expect(shouldDeathHaveLastWords({ phase: 'day_exile', round: 2, deathReason: 'exiled' })).toBe(true);
+      expect(shouldDeathHaveLastWords({ phase: 'day_exile', round: 2, deathReason: 'scent_phantom_link' })).toBe(true);
+      expect(shouldDeathHaveLastWords({ phase: 'day_exile', round: 2, deathReason: 'white_wolf_king_explode' })).toBe(false);
     });
   });
 });

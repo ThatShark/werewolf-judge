@@ -69,13 +69,15 @@ export interface SummaryDayColumn {
   label: string;
   /** 1. 天亮死訊：昨晚夜死並於天亮公布的出局座號（平安夜填 '平安夜'，無紀錄填 'X'） */
   dawnDeathsText: string;
-  /** 2. 出局連鎖技能：因出局觸發的被動／連帶技能（如獵人／狼王開槍、狼美人／情侶殉情等，無填 'X'） */
-  chainSkillsText: string;
+  /** 2. 夜死連鎖技能：緊接天亮死訊下方，記錄由夜死觸發的連鎖出局（如夜死獵人開槍、夜死殉情等，無填 'X'） */
+  nightChainSkillsText: string;
   /** 3. 白天主動技能：白天主動發動的技能（如騎士決鬥、狼人自爆、白狼王自爆帶人等，無填 'X'） */
   dayActiveSkillsText: string;
   /** 4. 白天放逐：白天公投放逐出局的座號（平安日或自爆中斷填 'X'） */
   exileText: string;
-  /** 5. 本日出局總覽：彙整該輪日夜所有出局玩家座號（無出局填 'X'） */
+  /** 5. 放逐連鎖技能：緊接白天放逐下方，記錄由白天放逐觸發的連鎖出局（如放逐獵人／狼王開槍、放逐殉情等，無填 'X'） */
+  exileChainSkillsText: string;
+  /** 6. 本日出局總覽：彙整該輪日夜所有出局玩家座號（無出局填 'X'） */
   eliminatedText: string;
 }
 
@@ -860,38 +862,61 @@ const LINKED_DEATH_REASONS = new Set([
 
 function formatDaySkillGroups(
   round: number,
+  nightEntry: NightHistoryEntry | undefined,
   dayEntry: DayHistoryEntry | undefined,
   seats: PlayerSeat[],
-): { chainTags: string[]; activeTags: string[] } {
-  const chainTags: string[] = [];
+): { nightChainTags: string[]; activeTags: string[]; exileChainTags: string[] } {
+  const nightChainTags: string[] = [];
   const activeTags: string[] = [];
+  const exileChainTags: string[] = [];
   const recordedCharmSeats = new Set<number>();
+  const nightDeadSet = new Set((nightEntry?.deaths ?? []).map((d) => d.seat));
+  let hasSeenExile = false;
+
+  if (nightEntry) {
+    for (const d of nightEntry.deaths) {
+      if (LINKED_DEATH_REASONS.has(d.reason)) {
+        recordedCharmSeats.add(d.seat);
+        nightChainTags.push(`${d.seat}殉情`);
+      }
+    }
+  }
 
   if (dayEntry?.structuredEvents) {
     for (const evt of dayEntry.structuredEvents) {
       switch (evt.type) {
         case 'exile_result':
+          hasSeenExile = true;
           if (evt.targetSeat != null && evt.outcomeTag === 'exile_survived') {
-            chainTags.push(`${evt.targetSeat}免死`);
+            exileChainTags.push(`${evt.targetSeat}免死`);
           }
           break;
         case 'idiot_reveal':
-          if (evt.targetSeat != null) chainTags.push(`${evt.targetSeat}翻牌`);
+          if (evt.targetSeat != null) exileChainTags.push(`${evt.targetSeat}翻牌`);
           break;
         case 'hunter_shoot':
         case 'wolf_king_shoot':
           if (evt.actorSeat != null && evt.targetSeat != null) {
-            chainTags.push(
+            const tag =
               evt.outcomeTag === 'shoot_survived'
                 ? `${evt.actorSeat}射${evt.targetSeat}(免)`
-                : `${evt.actorSeat}帶${evt.targetSeat}`,
-            );
+                : `${evt.actorSeat}帶${evt.targetSeat}`;
+            if (!hasSeenExile) {
+              nightChainTags.push(tag);
+            } else {
+              exileChainTags.push(tag);
+            }
           }
           break;
         case 'wolf_beauty_charm_death':
           if (evt.targetSeat != null) {
             recordedCharmSeats.add(evt.targetSeat);
-            chainTags.push(`${evt.targetSeat}殉情`);
+            const tag = `${evt.targetSeat}殉情`;
+            if (!hasSeenExile) {
+              nightChainTags.push(tag);
+            } else {
+              exileChainTags.push(tag);
+            }
           }
           break;
         case 'self_explode':
@@ -925,7 +950,12 @@ function formatDaySkillGroups(
           break;
         case 'manual_judge':
           if (evt.outcomeTag === 'pufferfish_explode' && evt.eliminatedSeats?.length) {
-            chainTags.push(`河豚炸${evt.eliminatedSeats.join(',')}`);
+            const tag = `河豚炸${evt.eliminatedSeats.join(',')}`;
+            if (!hasSeenExile) {
+              nightChainTags.push(tag);
+            } else {
+              exileChainTags.push(tag);
+            }
           } else if (evt.outcomeTag === 'detective_execute' && evt.targetSeat != null) {
             activeTags.push(`處決${evt.targetSeat}`);
           } else if (evt.outcomeTag === 'nine_tails_hunt' && evt.eliminatedSeats?.length) {
@@ -943,14 +973,18 @@ function formatDaySkillGroups(
   for (const seat of seats) {
     if (!seat.isAlive && seat.deathRound === round && seat.deathReason) {
       if (LINKED_DEATH_REASONS.has(seat.deathReason) && !recordedCharmSeats.has(seat.seatNumber)) {
-        chainTags.push(`${seat.seatNumber}殉情`);
+        if (nightDeadSet.has(seat.seatNumber)) {
+          nightChainTags.push(`${seat.seatNumber}殉情`);
+        } else {
+          exileChainTags.push(`${seat.seatNumber}殉情`);
+        }
       } else if (seat.deathReason === 'rusty_sword_counter') {
-        chainTags.push(`${seat.seatNumber}反殺`);
+        nightChainTags.push(`${seat.seatNumber}反殺`);
       }
     }
   }
 
-  return { chainTags, activeTags };
+  return { nightChainTags, activeTags, exileChainTags };
 }
 
 function collectRoundEliminatedSeats(
@@ -1020,7 +1054,12 @@ function buildDaySummaryColumns(state: GameSummaryInput): SummaryDayColumn[] {
     const nightEntry = state.nightHistory.find((n) => n.round === r);
     const dayEntry = state.dayHistory.find((d) => d.round === r);
     const dawnDeathsText = formatDawnDeathsText(nightEntry);
-    const { chainTags, activeTags } = formatDaySkillGroups(r, dayEntry, state.seats);
+    const { nightChainTags, activeTags, exileChainTags } = formatDaySkillGroups(
+      r,
+      nightEntry,
+      dayEntry,
+      state.seats,
+    );
     const exileText = formatDayExileText(dayEntry);
     const eliminated = collectRoundEliminatedSeats(r, nightEntry, dayEntry, state.seats);
 
@@ -1028,9 +1067,10 @@ function buildDaySummaryColumns(state: GameSummaryInput): SummaryDayColumn[] {
       round: r,
       label: formatChineseDay(r),
       dawnDeathsText,
-      chainSkillsText: chainTags.length > 0 ? chainTags.join(' / ') : 'X',
+      nightChainSkillsText: nightChainTags.length > 0 ? nightChainTags.join(' / ') : 'X',
       dayActiveSkillsText: activeTags.length > 0 ? activeTags.join(' / ') : 'X',
       exileText,
+      exileChainSkillsText: exileChainTags.length > 0 ? exileChainTags.join(' / ') : 'X',
       eliminatedText: eliminated.length > 0 ? eliminated.join('、') : 'X',
     });
   }

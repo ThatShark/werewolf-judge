@@ -259,9 +259,9 @@ describe('Zustand GameStore 與 Persist 持久化', () => {
     expect(useGameStore.getState().currentSpeakerIndex).toBe(1);
     expect(useGameStore.getState().remainingSeconds).toBe(120);
 
-    // 確認發言佇列已寫入當日復盤紀錄與 localStorage
+    // 確認發言順序不再寫入當日復盤紀錄，但佇列狀態仍持久化至 localStorage
     const day1 = useGameStore.getState().dayHistory.find((d) => d.round === 1);
-    expect(day1?.events.some((evt) => evt.includes('發言順序') && evt.includes('死左'))).toBe(true);
+    expect(day1?.events.some((evt) => evt.includes('發言順序')) ?? false).toBe(false);
 
     const raw = localStorage.getItem(GAME_STORAGE_KEY);
     const parsed = JSON.parse(raw!);

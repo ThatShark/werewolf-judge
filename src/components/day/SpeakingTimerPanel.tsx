@@ -140,7 +140,7 @@ export function SpeakingTimerPanel() {
   const isCurrentSpeakerSheriff =
     activeSheriffSeat !== null && currentSpeakerSeat === activeSheriffSeat;
 
-  // 切換發言者時重設手動秒數覆蓋，讓警長發言自動高亮 150 秒、一般玩家高亮預設秒數
+  // 切換發言者時重設手動秒數覆蓋，讓警長發言自動高亮 120 秒、一般玩家高亮預設秒數
   useEffect(() => {
     setManualPresetSec(null);
   }, [currentSpeakerSeat]);

@@ -695,7 +695,7 @@ export const useGameStore = create<GameStore>()(
     (set, get) => ({
       ...createInitialGameState(),
 
-      setActiveView: (view) => set({ activeView: view }),
+      setActiveView: (view) => set({ activeView: view === 'join_room' ? 'home' : view }),
 
       undoLastDayAction: () => {
         const state = get();
@@ -4174,6 +4174,10 @@ export const useGameStore = create<GameStore>()(
         return {
           ...currentState,
           ...persisted,
+          activeView:
+            persisted.activeView === 'join_room'
+              ? 'home'
+              : (persisted.activeView ?? currentState.activeView),
           seats: normalizePlayerSeats(persisted.seats ?? currentState.seats),
           hostMode: {
             ...DEFAULT_HOST_MODE,

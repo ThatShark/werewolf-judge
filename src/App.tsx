@@ -15,7 +15,6 @@ import { DayVoteScreen } from './components/screens/DayVoteScreen';
 import { GameOverScreen } from './components/screens/GameOverScreen';
 import { HomeScreen } from './components/screens/HomeScreen';
 import { HostPreSetupScreen } from './components/screens/HostPreSetupScreen';
-import { JoinRoomScreen } from './components/screens/JoinRoomScreen';
 import { NightConsoleScreen } from './components/screens/NightConsoleScreen';
 import { PassAndRevealScreen } from './components/screens/PassAndRevealScreen';
 import { RulesAtlasScreen } from './components/screens/RulesAtlasScreen';
@@ -44,6 +43,12 @@ function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [restartOpen, setRestartOpen] = useState(false);
   const wasNightAutoPlayingRef = useRef(false);
+
+  useEffect(() => {
+    if (activeView === 'join_room') {
+      setActiveView('home');
+    }
+  }, [activeView, setActiveView]);
 
   const shouldKeepAwake =
     activeView === 'game' &&
@@ -115,13 +120,6 @@ function App() {
 
   const renderMainContent = () => {
     switch (activeView) {
-      case 'join_room':
-        return (
-          <JoinRoomScreen
-            onBackHome={() => setActiveView('home')}
-            onGoHost={() => setActiveView('game')}
-          />
-        );
       case 'rules_atlas':
         return <RulesAtlasScreen />;
       case 'about':
@@ -138,13 +136,13 @@ function App() {
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-canvas text-primary">
-      {activeView === 'home' ? (
+      {activeView === 'home' || activeView === 'join_room' ? (
         <HomeScreen
           hasActiveGame={hasActiveGame}
           currentPhase={phase}
           selectedBoardName={board?.name}
           onHost={() => setActiveView('game')}
-          onJoin={() => setActiveView('join_room')}
+          onJoin={() => setActiveView('home')}
           onRules={() => setActiveView('rules_atlas')}
           onAbout={() => setActiveView('about')}
         />

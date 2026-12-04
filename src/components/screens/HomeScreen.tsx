@@ -23,9 +23,9 @@ export function HomeScreen({
   onAbout,
 }: HomeScreenProps) {
   const secondaryItems = [
-    { label: '加入房間', onClick: onJoin },
-    { label: '規則圖鑑', onClick: onRules },
-    { label: '關於', onClick: onAbout },
+    { label: '加入房間', onClick: onJoin, disabled: true, badge: '即將推出' },
+    { label: '規則圖鑑', onClick: onRules, disabled: false, badge: undefined },
+    { label: '關於', onClick: onAbout, disabled: false, badge: undefined },
   ];
 
   return (
@@ -62,13 +62,28 @@ export function HomeScreen({
             <button
               key={item.label}
               type="button"
-              onClick={item.onClick}
-              className="tap group flex min-h-12 w-full items-center justify-between px-4 text-left text-[14px] font-medium text-primary hover:bg-elevated active:bg-elevated"
+              disabled={item.disabled}
+              onClick={() => {
+                if (!item.disabled) {
+                  item.onClick();
+                }
+              }}
+              className={`group flex min-h-12 w-full items-center justify-between px-4 text-left text-[14px] font-medium ${
+                item.disabled
+                  ? 'cursor-not-allowed bg-canvas/40 text-muted opacity-55'
+                  : 'tap text-primary hover:bg-elevated active:bg-elevated'
+              }`}
             >
               <span>{item.label}</span>
-              <span className="text-[12px] text-muted transition-colors group-hover:text-secondary group-active:text-secondary">
-                →
-              </span>
+              {item.disabled && item.badge ? (
+                <span className="shrink-0 rounded border border-subtle bg-canvas px-1.5 py-0.5 text-[10px] font-semibold text-muted">
+                  {item.badge}
+                </span>
+              ) : (
+                <span className="text-[12px] text-muted transition-colors group-hover:text-secondary group-active:text-secondary">
+                  →
+                </span>
+              )}
             </button>
           ))}
         </div>

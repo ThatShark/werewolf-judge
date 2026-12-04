@@ -4186,6 +4186,28 @@ export const useGameStore = create<GameStore>()(
           if (!Array.isArray(record.seats)) return snap;
           return { ...record, seats: normalizePlayerSeats(record.seats) };
         };
+        const mergedSeats = normalizePlayerSeats(persisted.seats ?? currentState.seats);
+        const mergedHostMode: HostModeConfig = {
+          ...DEFAULT_HOST_MODE,
+          ...(persisted.hostMode ?? {}),
+          controlMode: 'central_control',
+        };
+        const mergedRound = persisted.round ?? currentState.round;
+        const mergedBoard = getBoardById(persisted.selectedBoardId ?? currentState.selectedBoardId);
+        const rawStepIndex = persisted.currentStepIndex ?? currentState.currentStepIndex;
+        let clampedStepIndex = Math.max(0, rawStepIndex);
+        if (mergedBoard && (persisted.phase ?? currentState.phase) === 'night') {
+          const steps = getNightSteps(
+            mergedBoard,
+            mergedRound,
+            mergedHostMode.dealMode,
+            mergedSeats.length,
+            mergedHostMode.judgeMode,
+          );
+          if (steps.length > 0) {
+            clampedStepIndex = Math.min(clampedStepIndex, steps.length - 1);
+          }
+        }
         return {
           ...currentState,
           ...persisted,
@@ -4193,12 +4215,13 @@ export const useGameStore = create<GameStore>()(
             persisted.activeView === 'join_room'
               ? 'home'
               : (persisted.activeView ?? currentState.activeView),
-          seats: normalizePlayerSeats(persisted.seats ?? currentState.seats),
-          hostMode: {
-            ...DEFAULT_HOST_MODE,
-            ...(persisted.hostMode ?? {}),
-            controlMode: 'central_control',
+          seats: mergedSeats,
+          currentStepIndex: clampedStepIndex,
+          currentNightDraft: {
+            ...createEmptyNightDraft(mergedRound),
+            ...(persisted.currentNightDraft ?? {}),
           },
+          hostMode: mergedHostMode,
           onlineJudgeSettings: clampOnlineJudgeSettings(
             DEFAULT_ONLINE_JUDGE_SETTINGS,
             persisted.onlineJudgeSettings ?? {},

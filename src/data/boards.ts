@@ -293,7 +293,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "miracle_merchant_gift",
           "openPrompt": "奇蹟商人請睜眼",
-          "actionPrompt": "你選擇幸運兒和要給的禮物",
+          "actionPrompt": "請選擇幸運兒和要給的禮物",
           "closePrompt": "奇蹟商人請閉眼"
         },
         {
@@ -1989,7 +1989,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "actorRoleIds": [],
           "actionType": "confirm_only",
           "openPrompt": "獲贈者請睜眼",
-          "actionPrompt": "請得到的技能為...，請問你要使用嗎？",
+          "actionPrompt": "你得到的技能為...，請問你要使用嗎？",
           "closePrompt": "獲贈者請閉眼",
           "judgeTips": [
             "(法官走若干圈告知獲贈者是誰)",
@@ -2071,7 +2071,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "actorRoleIds": [],
           "actionType": "confirm_only",
           "openPrompt": "今晚的獲贈者請睜眼",
-          "actionPrompt": "請得到的技能為...，請問你要使用嗎？",
+          "actionPrompt": "你得到的技能為...，請問你要使用嗎？",
           "closePrompt": "今晚的獲贈者請閉眼",
           "judgeTips": [
             "(法官走若干圈告知獲贈者是誰)",
@@ -4429,7 +4429,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "miracle_merchant_gift",
           "openPrompt": "奇蹟商人請睜眼",
-          "actionPrompt": "你選擇幸運兒和要給的禮物",
+          "actionPrompt": "請選擇幸運兒和要給的禮物",
           "closePrompt": "奇蹟商人請閉眼"
         },
         {
@@ -4624,7 +4624,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "miracle_merchant_gift",
           "openPrompt": "奇蹟商人請睜眼",
-          "actionPrompt": "你選擇幸運兒和要給的禮物",
+          "actionPrompt": "請選擇幸運兒和要給的禮物",
           "closePrompt": "奇蹟商人請閉眼"
         },
         {
@@ -6457,7 +6457,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "wolf_kill",
           "openPrompt": "狼人請睜眼",
-          "actionPrompt": "今晚的技能數量為\n請選擇要擊殺的目標",
+          "actionPrompt": "今晚的技能數量為...\n請選擇要擊殺的目標",
           "closePrompt": "狼人請閉眼"
         },
         {
@@ -6468,7 +6468,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "witch_action",
           "openPrompt": "女巫請睜眼",
-          "actionPrompt": "今晚的技能數量為\n昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "actionPrompt": "今晚的技能數量為...\n昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
           "closePrompt": "女巫請閉眼"
         },
         {
@@ -6479,7 +6479,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "seer_check",
           "openPrompt": "預言家請睜眼",
-          "actionPrompt": "今晚的技能數量為\n請選擇要查驗的玩家，他的身分是...",
+          "actionPrompt": "今晚的技能數量為...\n請選擇要查驗的玩家，他的身分是...",
           "closePrompt": "預言家請閉眼"
         }
       ]
@@ -14299,7 +14299,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "black_market_gift",
           "openPrompt": "黑市商人請睜眼",
-          "actionPrompt": "你選擇幸運兒和要給的禮物",
+          "actionPrompt": "請選擇幸運兒和要給的禮物",
           "closePrompt": "黑市商人請閉眼"
         },
         {
@@ -14557,7 +14557,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "miracle_merchant_gift",
           "openPrompt": "奇蹟商人請睜眼",
-          "actionPrompt": "你選擇幸運兒和要給的禮物",
+          "actionPrompt": "請選擇幸運兒和要給的禮物",
           "closePrompt": "奇蹟商人請閉眼"
         },
         {
@@ -16249,7 +16249,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "wolf_kill",
           "openPrompt": "狼人請睜眼",
-          "actionPrompt": "請選擇要要擊殺的目標",
+          "actionPrompt": "請選擇要擊殺的目標",
           "closePrompt": "狼人請閉眼"
         },
         {
@@ -17906,7 +17906,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "guard_protect",
           "openPrompt": "守衛請睜眼",
-          "actionPrompt": "今晚的技能數量為\n請選擇要守護的玩家",
+          "actionPrompt": "今晚的技能數量為...\n請選擇要守護的玩家",
           "closePrompt": "守衛請閉眼"
         },
         {
@@ -17918,7 +17918,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "wolf_kill",
           "openPrompt": "狼人請睜眼",
-          "actionPrompt": "今晚的技能數量為\n請選擇要擊殺的目標",
+          "actionPrompt": "今晚的技能數量為...\n請選擇要擊殺的目標",
           "closePrompt": "狼人請閉眼"
         },
         {
@@ -17929,7 +17929,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "witch_action",
           "openPrompt": "女巫請睜眼",
-          "actionPrompt": "今晚的技能數量為\n昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "actionPrompt": "今晚的技能數量為...\n昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
           "closePrompt": "女巫請閉眼"
         },
         {
@@ -17940,7 +17940,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "seer_check",
           "openPrompt": "預言家請睜眼",
-          "actionPrompt": "今晚的技能數量為\n請選擇要查驗的玩家，他的身分是...",
+          "actionPrompt": "今晚的技能數量為...\n請選擇要查驗的玩家，他的身分是...",
           "closePrompt": "預言家請閉眼"
         }
       ]
@@ -26326,7 +26326,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "witch_action",
           "openPrompt": "女巫請睜眼",
-          "actionPrompt": "你們是否被上茶，請問你們要接受嗎？\n昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "actionPrompt": "你是否被上茶，請問你要接受嗎？\n昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
           "closePrompt": "女巫請閉眼"
         },
         {
@@ -26337,7 +26337,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "seer_check",
           "openPrompt": "預言家請睜眼",
-          "actionPrompt": "你們是否被上茶，請問你們要接受嗎？\n請選擇要查驗的玩家，他的身分是...",
+          "actionPrompt": "你是否被上茶，請問你要接受嗎？\n請選擇要查驗的玩家，他的身分是...",
           "closePrompt": "預言家請閉眼"
         }
       ]
@@ -29051,7 +29051,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "miracle_merchant_gift",
           "openPrompt": "奇蹟商人請睜眼",
-          "actionPrompt": "你選擇幸運兒和要給的禮物",
+          "actionPrompt": "請選擇幸運兒和要給的禮物",
           "closePrompt": "奇蹟商人請閉眼"
         },
         {

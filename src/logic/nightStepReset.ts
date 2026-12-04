@@ -6,7 +6,7 @@ import type { NightActionDraft, NightStepScript } from './types';
  */
 export function clearNightStepDraftFields(
   draft: NightActionDraft,
-  step: Pick<NightStepScript, 'actionType'> | undefined,
+  step: (Pick<NightStepScript, 'actionType'> & { stepId?: string }) | undefined,
 ): NightActionDraft {
   if (!step) return draft;
 
@@ -152,6 +152,12 @@ export function clearNightStepDraftFields(
     case 'cupid_link':
       return { ...draft, cupidLoversPair: [null, null] };
     case 'ghost_bride_link':
+      if (step.stepId === 'ghost_bride_link_2') {
+        return {
+          ...draft,
+          ghostBrideWitnessTarget: null,
+        };
+      }
       return {
         ...draft,
         ghostBrideGroomTarget: null,
@@ -166,8 +172,17 @@ export function clearNightStepDraftFields(
       return { ...draft, whiteSnakeTarget: null };
     case 'xu_xian_action':
       return { ...draft, xuXianBindPair: [null, null], xuXianKillTarget: null };
-    case 'awakened_gargoyle_convert':
+    case 'awakened_gargoyle_convert': {
+      if (step.stepId === 'awakened_gargoyle_convert_2') {
+        const preservedFirst = (draft.awakenedGargoyleConvertTargets ?? []).slice(0, 1);
+        return {
+          ...draft,
+          awakenedGargoyleConvertTarget: preservedFirst[0] ?? null,
+          awakenedGargoyleConvertTargets: preservedFirst,
+        };
+      }
       return { ...draft, awakenedGargoyleConvertTarget: null, awakenedGargoyleConvertTargets: [] };
+    }
     case 'awakened_lonely_girl_choose':
       return { ...draft, awakenedLonelyGirlIdolTarget: null };
     case 'wild_child_choose':
@@ -248,6 +263,12 @@ export function clearNightStepDraftFields(
         eclipseMaidDevourDualTargets: null,
       };
     case 'grey_wolf_boss_steal':
+      if (step.stepId === 'grey_wolf_boss_steal_2') {
+        return {
+          ...draft,
+          greyWolfBossUseSkillTarget: null,
+        };
+      }
       return {
         ...draft,
         greyWolfBossStealTarget: null,

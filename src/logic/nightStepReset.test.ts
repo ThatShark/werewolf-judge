@@ -46,6 +46,46 @@ describe('clearNightStepDraftFields', () => {
     expect(afterWolfClear.guardTarget).toBe(2);
     expect(afterWolfClear.seerCheckTarget).toBe(6);
   });
+
+  it('同夜雙步驟（awakened_gargoyle_convert_2 / ghost_bride_link_2 / grey_wolf_boss_steal_2）回退時僅清第二步，保留第一步紀錄', () => {
+    const draft = {
+      ...createEmptyNightDraft(1),
+      awakenedGargoyleConvertTarget: 6,
+      awakenedGargoyleConvertTargets: [5, 6],
+      ghostBrideGroomTarget: 3,
+      ghostBrideWitnessTarget: 4,
+      greyWolfBossStealTarget: 7,
+      greyWolfBossUseSkillTarget: 8,
+    };
+
+    const afterGargoyle2 = clearNightStepDraftFields(draft, {
+      actionType: 'awakened_gargoyle_convert',
+      stepId: 'awakened_gargoyle_convert_2',
+    });
+    expect(afterGargoyle2.awakenedGargoyleConvertTargets).toEqual([5]);
+    expect(afterGargoyle2.awakenedGargoyleConvertTarget).toBe(5);
+
+    const afterGargoyle1 = clearNightStepDraftFields(afterGargoyle2, {
+      actionType: 'awakened_gargoyle_convert',
+      stepId: 'awakened_gargoyle_convert',
+    });
+    expect(afterGargoyle1.awakenedGargoyleConvertTargets).toEqual([]);
+    expect(afterGargoyle1.awakenedGargoyleConvertTarget).toBeNull();
+
+    const afterBride2 = clearNightStepDraftFields(draft, {
+      actionType: 'ghost_bride_link',
+      stepId: 'ghost_bride_link_2',
+    });
+    expect(afterBride2.ghostBrideGroomTarget).toBe(3);
+    expect(afterBride2.ghostBrideWitnessTarget).toBeNull();
+
+    const afterGrey2 = clearNightStepDraftFields(draft, {
+      actionType: 'grey_wolf_boss_steal',
+      stepId: 'grey_wolf_boss_steal_2',
+    });
+    expect(afterGrey2.greyWolfBossStealTarget).toBe(7);
+    expect(afterGrey2.greyWolfBossUseSkillTarget).toBeNull();
+  });
 });
 
 describe('狀態機邏輯修補：狼刀早退防護與覺醒狼美人放逐消耗', () => {

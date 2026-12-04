@@ -750,6 +750,33 @@ function appendDayEvent(
   );
 }
 
+function appendScarletLinkDayEvent(
+  prevSeats: GameState['seats'],
+  nextSeats: GameState['seats'],
+  dayHistory: GameState['dayHistory'],
+  round: number,
+  scarletWolfSeat: number | null,
+): GameState['dayHistory'] {
+  if (scarletWolfSeat === null) return dayHistory;
+  const linkedSeats = nextSeats
+    .filter((s) => {
+      if (s.isAlive || s.deathReason !== 'scarlet_wolf_link') return false;
+      const prev = prevSeats.find((p) => p.seatNumber === s.seatNumber);
+      return Boolean(prev?.isAlive);
+    })
+    .map((s) => s.seatNumber)
+    .sort((a, b) => a - b);
+  if (linkedSeats.length === 0) return dayHistory;
+  const summary = `${scarletWolfSeat} 號（猩紅狼王）出局，附著目標 ${linkedSeats.map((n) => `${n} 號`).join('、')} 被猩紅狼王連帶出局`;
+  return appendDayEvent(dayHistory, round, summary, {
+    type: 'manual_judge',
+    summary,
+    actorSeat: scarletWolfSeat,
+    eliminatedSeats: linkedSeats,
+    outcomeTag: 'scarlet_wolf_link',
+  });
+}
+
 export const useGameStore = create<GameStore>()(
   persist(
     (set, get) => ({
@@ -1983,6 +2010,13 @@ export const useGameStore = create<GameStore>()(
             eliminatedSeats: [result.charmedDeathSeat],
           });
         }
+        nextDayHistory = appendScarletLinkDayEvent(
+          state.seats,
+          result.seats,
+          nextDayHistory,
+          state.round,
+          targetSeat,
+        );
 
         const seatsWithDeferred = mergePendingNightDeaths(
           result.seats,
@@ -2328,6 +2362,13 @@ export const useGameStore = create<GameStore>()(
             eliminatedSeats: [exileResult.charmedDeathSeat],
           });
         }
+        nextDayHistory = appendScarletLinkDayEvent(
+          state.seats,
+          exileResult.seats,
+          nextDayHistory,
+          state.round,
+          targetSeat,
+        );
 
         const exiledSeatObj = state.seats.find((s) => s.seatNumber === targetSeat);
         const nextExiledHistory =
@@ -2474,6 +2515,13 @@ export const useGameStore = create<GameStore>()(
             eliminatedSeats: [result.charmedDeathSeat],
           });
         }
+        nextDayHistory = appendScarletLinkDayEvent(
+          state.seats,
+          result.seats,
+          nextDayHistory,
+          state.round,
+          targetSeat,
+        );
 
         const exiledSeatObj = state.seats.find((s) => s.seatNumber === targetSeat);
         const nextExiledHistory =
@@ -3593,7 +3641,7 @@ export const useGameStore = create<GameStore>()(
           ? `${knightSeat} 號（騎士）翻牌決鬥 ${targetSeat} 號成功（撞狼），${targetSeat} 號出局並直接入夜`
           : `${knightSeat} 號（騎士）翻牌決鬥 ${targetSeat} 號失敗（撞好人），${knightSeat} 號以死謝罪`;
 
-        const nextDayHistory = appendDayEvent(state.dayHistory, state.round, summary, {
+        let nextDayHistory = appendDayEvent(state.dayHistory, state.round, summary, {
           type: 'knight_duel',
           summary,
           actorSeat: knightSeat,
@@ -3601,6 +3649,13 @@ export const useGameStore = create<GameStore>()(
           eliminatedSeats: result.eliminatedSeat !== null ? [result.eliminatedSeat] : [],
           outcomeTag: result.targetWasWolf ? 'knight_hit' : 'knight_miss',
         });
+        nextDayHistory = appendScarletLinkDayEvent(
+          state.seats,
+          result.seats,
+          nextDayHistory,
+          state.round,
+          result.eliminatedSeat,
+        );
 
         const synced = finalizeDayDeathSync(state, result.seats);
         const nextSheriffState = syncSheriffBadgeOnDeaths(state.sheriffState, synced.seats);

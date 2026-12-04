@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_RULE_OVERRIDES,
+  canScarletAttach,
   createEmptyNightDraft,
   createInitialCombatState,
   createInitialMechWolfState,
@@ -396,5 +397,32 @@ describe('第 3 批：免疫、反傷、額外傷害與特殊擊殺類角色（2
     );
     expect(ahShoot.killedSeat).toBe(5);
     expect(ahShoot.seats[4].isAlive).toBe(false);
+  });
+
+  it('猩紅狼王附著禁用提示嚴格維持 5 字以內', () => {
+    const seats = makeSeats(['scarlet_wolf_king', 'wolf', 'villager', 'villager', 'villager', 'villager']);
+    const state = { ...createInitialCombatState(), scarletAttachedSeats: [3] };
+
+    const alreadyAttached = canScarletAttach(seats, state, 3);
+    expect(alreadyAttached.allowed).toBe(false);
+    expect(alreadyAttached.reason).toBe('已附猩紅');
+    expect((alreadyAttached.reason ?? '').length).toBeLessThanOrEqual(5);
+
+    const maxed = canScarletAttach(seats, { ...state, scarletAttachedSeats: [3, 4, 5] }, 6);
+    expect(maxed.allowed).toBe(false);
+    expect(maxed.reason).toBe('已達上限');
+    expect((maxed.reason ?? '').length).toBeLessThanOrEqual(5);
+
+    const deadTargetSeats = seats.map((s) => (s.seatNumber === 4 ? { ...s, isAlive: false } : s));
+    const deadTarget = canScarletAttach(deadTargetSeats, state, 4);
+    expect(deadTarget.allowed).toBe(false);
+    expect(deadTarget.reason).toBe('已出局');
+    expect((deadTarget.reason ?? '').length).toBeLessThanOrEqual(5);
+
+    const deadSwkSeats = seats.map((s) => (s.seatNumber === 1 ? { ...s, isAlive: false } : s));
+    const deadSwk = canScarletAttach(deadSwkSeats, state, 4);
+    expect(deadSwk.allowed).toBe(false);
+    expect(deadSwk.reason).toBe('狼王已出局');
+    expect((deadSwk.reason ?? '').length).toBeLessThanOrEqual(5);
   });
 });

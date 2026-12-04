@@ -71,7 +71,7 @@ export const DEATH_REASON_LABELS: Record<DeathReason, string> = {
   awakened_wolf_beauty_substitute: '覺醒狼美人替死出局',
   awakened_hunter_shoot: '覺醒獵人方向開槍擊殺',
   scarlet_child_trigger: '猩紅之子受神職技能觸發死亡',
-  scarlet_wolf_link: '猩紅狼王出局附著連帶死亡',
+  scarlet_wolf_link: '被猩紅狼王連帶出局',
   night_noble_servant_death: '夜之貴族夜僕隔日出局',
   old_rascal_delayed_death: '老流氓中毒／負傷延遲出局',
   rusty_sword_counter: '鏽劍騎士左狼反殺出局',

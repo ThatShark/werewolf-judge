@@ -856,7 +856,6 @@ const LINKED_DEATH_REASONS = new Set([
   'twins_link',
   'socialite_link',
   'medusa_petrify_link',
-  'scarlet_wolf_link',
   'wolf_girl_breakup',
   'xu_xian_link',
 ]);
@@ -871,12 +870,16 @@ function formatDaySkillGroups(
   const activeTags: string[] = [];
   const exileChainTags: string[] = [];
   const recordedCharmSeats = new Set<number>();
+  const recordedScarletLinkSeats = new Set<number>();
   const nightDeadSet = new Set((nightEntry?.deaths ?? []).map((d) => d.seat));
   let hasSeenExile = false;
 
   if (nightEntry) {
     for (const d of nightEntry.deaths) {
-      if (LINKED_DEATH_REASONS.has(d.reason)) {
+      if (d.reason === 'scarlet_wolf_link') {
+        recordedScarletLinkSeats.add(d.seat);
+        nightChainTags.push(`${d.seat}猩紅連帶`);
+      } else if (LINKED_DEATH_REASONS.has(d.reason)) {
         recordedCharmSeats.add(d.seat);
         nightChainTags.push(`${d.seat}殉情`);
       }
@@ -993,7 +996,19 @@ function formatDaySkillGroups(
 
   for (const seat of seats) {
     if (!seat.isAlive && seat.deathRound === round && seat.deathReason) {
-      if (LINKED_DEATH_REASONS.has(seat.deathReason) && !recordedCharmSeats.has(seat.seatNumber)) {
+      if (
+        seat.deathReason === 'scarlet_wolf_link' &&
+        !recordedScarletLinkSeats.has(seat.seatNumber)
+      ) {
+        if (nightDeadSet.has(seat.seatNumber) || !hasSeenExile) {
+          nightChainTags.push(`${seat.seatNumber}猩紅連帶`);
+        } else {
+          exileChainTags.push(`${seat.seatNumber}猩紅連帶`);
+        }
+      } else if (
+        LINKED_DEATH_REASONS.has(seat.deathReason) &&
+        !recordedCharmSeats.has(seat.seatNumber)
+      ) {
         if (nightDeadSet.has(seat.seatNumber) || !hasSeenExile) {
           nightChainTags.push(`${seat.seatNumber}殉情`);
         } else {

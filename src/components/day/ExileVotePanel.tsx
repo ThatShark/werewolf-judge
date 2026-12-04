@@ -612,37 +612,9 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
         </button>
       </div>
 
-      {/* 右上角計票選單抽屜（清空草稿、計票模式、附加票調整、直接放逐、撤銷） */}
+      {/* 右上角計票選單抽屜（附加票調整、清空草稿） */}
       <SlideDrawer open={menuOpen} onClose={() => setMenuOpen(false)} title="計票選單">
         <div className="divide-y divide-subtle">
-          <div className="space-y-2 py-3">
-            <div className="text-[12px] font-semibold text-secondary">計票方式</div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => setVoteInputMode('by_candidate')}
-                className={`tap min-h-11 rounded-md text-[14px] font-semibold ${
-                  voteInputMode === 'by_candidate'
-                    ? 'border-selected-sheriff bg-sheriff-tint text-primary'
-                    : 'border border-subtle bg-canvas text-secondary'
-                }`}
-              >
-                依候選人點票
-              </button>
-              <button
-                type="button"
-                onClick={() => setVoteInputMode('by_voter')}
-                className={`tap min-h-11 rounded-md text-[14px] font-semibold ${
-                  voteInputMode === 'by_voter'
-                    ? 'border-selected-sheriff bg-sheriff-tint text-primary'
-                    : 'border border-subtle bg-canvas text-secondary'
-                }`}
-              >
-                逐號填寫
-              </button>
-            </div>
-          </div>
-
           <div className="space-y-2 py-3">
             <div className="text-[12px] font-semibold text-secondary">特殊附加票（+1）</div>
             <div className="grid grid-cols-3 gap-1.5">

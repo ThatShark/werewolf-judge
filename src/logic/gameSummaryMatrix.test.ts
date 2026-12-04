@@ -454,4 +454,64 @@ describe('buildGameSummaryMatrix', () => {
     const filename = buildSummaryImageFilename(board?.name ?? '夢魘攝夢', new Date(2026, 10, 27));
     expect(filename).toMatch(/^狼人殺復盤_20261127_.+\.png$/);
   });
+
+  it('猩紅狼王出局連帶附著目標（scarlet_wolf_link）於復盤矩陣標記為「猩紅連帶」而非「殉情」', () => {
+    const seats: PlayerSeat[] = [
+      makeSeat(1, 'scarlet_wolf_king', { isAlive: false, deathRound: 1, deathReason: 'witch_poison' }),
+      makeSeat(2, 'villager', { isAlive: false, deathRound: 1, deathReason: 'scarlet_wolf_link' }),
+      makeSeat(3, 'wolf', { isAlive: false, deathRound: 2, deathReason: 'exiled' }),
+      makeSeat(4, 'villager', { isAlive: false, deathRound: 2, deathReason: 'scarlet_wolf_link' }),
+      makeSeat(5, 'witch', { isAlive: true }),
+      makeSeat(6, 'seer', { isAlive: true }),
+    ];
+
+    const nightHistory: NightHistoryEntry[] = [
+      {
+        round: 1,
+        draft: { ...createEmptyNightDraft(1), witchPoisonTarget: 1, scarletAttachTarget: 2 },
+        deaths: [
+          { seat: 1, reason: 'witch_poison' },
+          { seat: 2, reason: 'scarlet_wolf_link' },
+        ],
+      },
+      {
+        round: 2,
+        draft: { ...createEmptyNightDraft(2) },
+        deaths: [],
+      },
+    ];
+
+    const dayHistory: DayHistoryEntry[] = [
+      {
+        round: 2,
+        events: ['第二天放逐 3 號出局'],
+        structuredEvents: [
+          {
+            type: 'exile_result',
+            summary: '第二天放逐 3 號出局',
+            targetSeat: 3,
+            eliminatedSeats: [3],
+            outcomeTag: 'exile',
+          },
+        ],
+      },
+    ];
+
+    const matrix = buildGameSummaryMatrix({
+      round: 2,
+      seats,
+      winner: 'good',
+      sheriffState: createInitialSheriffState(),
+      ruleOverrides: { ...DEFAULT_RULE_OVERRIDES, enableSheriff: false },
+      nightHistory,
+      dayHistory,
+    });
+
+    const day1 = matrix.daySummaryColumns.find((d) => d.round === 1);
+    const day2 = matrix.daySummaryColumns.find((d) => d.round === 2);
+    expect(day1?.nightChainSkillsText).toContain('2猩紅連帶');
+    expect(day1?.nightChainSkillsText).not.toContain('殉情');
+    expect(day2?.exileChainSkillsText).toContain('4猩紅連帶');
+    expect(day2?.exileChainSkillsText).not.toContain('殉情');
+  });
 });

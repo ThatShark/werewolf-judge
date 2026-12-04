@@ -606,16 +606,16 @@ export function canScarletAttach(
   targetSeat: number | null,
 ): ActionCheckResult {
   const swk = seats.find((s) => s.roleId === 'scarlet_wolf_king' && s.isAlive);
-  if (!swk) return { allowed: false, reason: '場上沒有存活的猩紅狼王' };
+  if (!swk) return { allowed: false, reason: '狼王已出局' };
   if (targetSeat === null) return { allowed: true };
   if (state.scarletAttachedSeats.length >= 3) {
-    return { allowed: false, reason: '猩紅狼王最多只能附著三名玩家' };
+    return { allowed: false, reason: '已達上限' };
   }
   if (state.scarletAttachedSeats.includes(targetSeat)) {
-    return { allowed: false, reason: `${targetSeat} 號已被附著猩紅之子` };
+    return { allowed: false, reason: '已附猩紅' };
   }
   const target = seats.find((s) => s.seatNumber === targetSeat);
-  if (!target || !target.isAlive) return { allowed: false, reason: '附著目標不存在或已出局' };
+  if (!target || !target.isAlive) return { allowed: false, reason: '已出局' };
   return { allowed: true };
 }
 

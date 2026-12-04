@@ -343,12 +343,52 @@ export function DayAnnouncementScreen() {
                 </div>
               )}
 
-              {combatState && combatState.scarletAttachedSeats.length > 0 && (
-                <div className="border-l-2 border-wolf bg-surface px-3 py-2 text-[12px] text-secondary tabular-nums">
-                  <span className="font-semibold text-wolf">猩紅附著</span>：
-                  {combatState.scarletAttachedSeats.map(formatSeatNum).join('、')} 號
-                </div>
-              )}
+              {combatState &&
+                combatState.scarletAttachedSeats.length > 0 &&
+                (() => {
+                  const rawNewTarget = latestNight?.draft.scarletAttachTarget ?? null;
+                  const newlyAttachedSeat =
+                    rawNewTarget !== null &&
+                    combatState.scarletAttachedSeats.includes(rawNewTarget)
+                      ? rawNewTarget
+                      : null;
+                  const previouslyAttachedAliveSeats = combatState.scarletAttachedSeats.filter(
+                    (seatNum) =>
+                      seatNum !== newlyAttachedSeat &&
+                      seats.some((s) => s.seatNumber === seatNum && s.isAlive),
+                  );
+                  if (newlyAttachedSeat === null && previouslyAttachedAliveSeats.length === 0) {
+                    return null;
+                  }
+                  return (
+                    <div className="space-y-1.5">
+                      {newlyAttachedSeat !== null && (
+                        <div className="border-l-2 border-wolf bg-wolf-tint px-3 py-2.5 tabular-nums">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-md border border-wolf-border bg-canvas px-1.5 py-0.5 text-[12px] font-semibold text-wolf">
+                              本晚新附著
+                            </span>
+                            <span className="text-[12px] font-medium text-secondary">
+                              請向全場公布此目標
+                            </span>
+                          </div>
+                          <div className="mt-1 text-[14px] font-semibold text-primary">
+                            猩紅之子附著：
+                            <span className="text-wolf">{formatSeatNum(newlyAttachedSeat)} 號</span>
+                          </div>
+                        </div>
+                      )}
+                      {previouslyAttachedAliveSeats.length > 0 && (
+                        <div className="border-l-2 border-subtle bg-surface px-3 py-2 text-[12px] text-secondary tabular-nums">
+                          <span className="font-semibold text-muted">
+                            過往已附著（無須重複公布）
+                          </span>
+                          ：{previouslyAttachedAliveSeats.map((n) => `${formatSeatNum(n)} 號`).join('、')}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
               {combatState?.pufferfishWolfKilledToday && (
                 <div className="border-l-2 border-sheriff bg-surface px-3 py-2 text-[12px] text-secondary">

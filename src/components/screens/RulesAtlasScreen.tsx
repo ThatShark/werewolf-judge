@@ -414,22 +414,34 @@ export function RulesAtlasScreen() {
               </div>
             )}
 
-            <div className="space-y-1.5 border-t border-subtle pt-3 text-[12px]">
-              <div>
-                <span className="font-semibold text-sheriff">首夜：</span>
-                <span className="text-primary">
-                  {selectedBoard.nightSchedule.firstNight.map((s) => s.actorLabel).join(' → ')}
-                </span>
+            {/* 夜間睜眼順序（直接依板子 nightSchedule 動態渲染） */}
+            <section className="space-y-2 border-t border-subtle pt-3">
+              <h3 className="text-[12px] font-semibold uppercase tracking-wider text-secondary">
+                夜間睜眼順序
+              </h3>
+              <div className="space-y-1.5 text-[12px] leading-5 tabular-nums">
+                <div>
+                  <span className="font-semibold text-sheriff">首夜：</span>
+                  <span className="text-primary">
+                    {selectedBoard.nightSchedule.firstNight.length > 0
+                      ? selectedBoard.nightSchedule.firstNight
+                          .map((s, idx) => `${idx + 1}. ${s.actorLabel}`)
+                          .join(' → ')
+                      : '無夜間步驟'}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-secondary">次夜：</span>
+                  <span className="text-secondary">
+                    {selectedBoard.nightSchedule.subsequentNights.length > 0
+                      ? selectedBoard.nightSchedule.subsequentNights
+                          .map((s, idx) => `${idx + 1}. ${s.actorLabel}`)
+                          .join(' → ')
+                      : '無夜間步驟'}
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="font-semibold text-secondary">次夜：</span>
-                <span className="text-secondary">
-                  {selectedBoard.nightSchedule.subsequentNights
-                    .map((s) => s.actorLabel)
-                    .join(' → ')}
-                </span>
-              </div>
-            </div>
+            </section>
 
             {/* 2. 本板角色技能一覽（直讀 src/data/roles.ts，與角色圖鑑共用資料源） */}
             <section className="space-y-3 border-t border-subtle pt-3">

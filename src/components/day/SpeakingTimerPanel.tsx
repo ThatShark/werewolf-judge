@@ -7,7 +7,7 @@ import {
   isSheriffElectionActive,
   resolveDaySpeakingRule,
 } from '../../logic';
-import type { SpeakingOrderMode } from '../../logic/types';
+import type { SpeakingDirection, SpeakingOrderMode } from '../../logic/types';
 import { useGameStore } from '../../store/gameStore';
 import { computeRemainingSeconds, shiftDeadlineMs } from '../../utils/countdownMath';
 import { formatSeatNum } from '../common/displayHelpers';
@@ -51,6 +51,7 @@ export function SpeakingTimerPanel() {
   const [timerRunning, setTimerRunning] = useState(false);
   const [selectedDeadAnchor, setSelectedDeadAnchor] = useState<number | null>(null);
   const [manualStartSeat, setManualStartSeat] = useState<number | null>(null);
+  const [manualDirection, setManualDirection] = useState<SpeakingDirection>('clockwise');
   const [manualPresetSec, setManualPresetSec] = useState<number | null>(null);
   const deadlineMsRef = useRef<number | null>(null);
   const chimedRef = useRef(false);
@@ -176,6 +177,25 @@ export function SpeakingTimerPanel() {
 
   const activePresetSec =
     manualPresetSec ?? (isCurrentSpeakerSheriff ? SHERIFF_SPEAK_DURATION_SEC : defaultSpeakDurationSec);
+
+  const activeManualDirection: SpeakingDirection = speakingMeta?.direction ?? manualDirection;
+
+  const applyManualOrder = (startSeat: number, direction: SpeakingDirection) => {
+    if (aliveSeatNumbers.length === 0) return;
+    const idx = aliveSeatNumbers.indexOf(startSeat);
+    if (idx === -1) return;
+    setTimerRunning(false);
+    setManualStartSeat(startSeat);
+    setManualDirection(direction);
+    if (direction === 'clockwise') {
+      const prevSeat =
+        aliveSeatNumbers[(idx - 1 + aliveSeatNumbers.length) % aliveSeatNumbers.length];
+      generateSpeakingOrder({ mode: 'dead_left', referenceDeadSeat: prevSeat });
+    } else {
+      const nextSeat = aliveSeatNumbers[(idx + 1) % aliveSeatNumbers.length];
+      generateSpeakingOrder({ mode: 'dead_right', referenceDeadSeat: nextSeat });
+    }
+  };
 
   const handleGenerate = (mode: SpeakingOrderMode) => {
     setTimerRunning(false);
@@ -521,8 +541,15 @@ export function SpeakingTimerPanel() {
             <span className="text-secondary">手動起點</span>
             <select
               aria-label="手動指定發言起點座位"
-              value={manualStartSeat ?? aliveSeatNumbers[0]}
-              onChange={(e) => setManualStartSeat(Number(e.target.value))}
+              value={
+                manualStartSeat !== null && aliveSeatNumbers.includes(manualStartSeat)
+                  ? manualStartSeat
+                  : aliveSeatNumbers[0]
+              }
+              onChange={(e) => {
+                const nextStart = Number(e.target.value);
+                applyManualOrder(nextStart, activeManualDirection);
+              }}
               className="min-h-11 rounded-md border border-subtle bg-canvas px-2 text-base font-semibold tabular-nums text-primary"
             >
               {aliveSeatNumbers.map((sn) => (
@@ -534,14 +561,14 @@ export function SpeakingTimerPanel() {
             <button
               type="button"
               onClick={() => {
-                const start = manualStartSeat ?? aliveSeatNumbers[0];
-                const idx = aliveSeatNumbers.indexOf(start);
-                const prevSeat =
-                  aliveSeatNumbers[(idx - 1 + aliveSeatNumbers.length) % aliveSeatNumbers.length];
-                generateSpeakingOrder({ mode: 'dead_left', referenceDeadSeat: prevSeat });
+                const start =
+                  manualStartSeat !== null && aliveSeatNumbers.includes(manualStartSeat)
+                    ? manualStartSeat
+                    : aliveSeatNumbers[0];
+                applyManualOrder(start, 'clockwise');
               }}
               className={`tap min-h-11 rounded-md px-2.5 font-semibold ${
-                speakingMeta?.direction === 'clockwise'
+                activeManualDirection === 'clockwise'
                   ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
                   : 'border border-transparent bg-canvas text-secondary hover:bg-elevated hover:text-primary'
               }`}
@@ -551,13 +578,14 @@ export function SpeakingTimerPanel() {
             <button
               type="button"
               onClick={() => {
-                const start = manualStartSeat ?? aliveSeatNumbers[0];
-                const idx = aliveSeatNumbers.indexOf(start);
-                const nextSeat = aliveSeatNumbers[(idx + 1) % aliveSeatNumbers.length];
-                generateSpeakingOrder({ mode: 'dead_right', referenceDeadSeat: nextSeat });
+                const start =
+                  manualStartSeat !== null && aliveSeatNumbers.includes(manualStartSeat)
+                    ? manualStartSeat
+                    : aliveSeatNumbers[0];
+                applyManualOrder(start, 'counterclockwise');
               }}
               className={`tap min-h-11 rounded-md px-2.5 font-semibold ${
-                speakingMeta?.direction === 'counterclockwise'
+                activeManualDirection === 'counterclockwise'
                   ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
                   : 'border border-transparent bg-canvas text-secondary hover:bg-elevated hover:text-primary'
               }`}

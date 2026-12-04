@@ -277,6 +277,35 @@ export function QADrawer({
           <p className="text-[14px] text-secondary">尚未選擇板子。</p>
         ) : (
           <>
+            {/* 2.5 夜間睜眼順序（直接依板子 nightSchedule 動態渲染） */}
+            <section className="space-y-2 border-t border-subtle pt-3">
+              <h3 className="text-[12px] font-semibold uppercase tracking-wider text-secondary">
+                夜間睜眼順序
+              </h3>
+              <div className="space-y-1.5 text-[12px] leading-5 tabular-nums">
+                <div>
+                  <span className="font-semibold text-sheriff">首夜：</span>
+                  <span className="text-primary">
+                    {board.nightSchedule.firstNight.length > 0
+                      ? board.nightSchedule.firstNight
+                          .map((s, idx) => `${idx + 1}. ${s.actorLabel}`)
+                          .join(' → ')
+                      : '無夜間步驟'}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-secondary">次夜：</span>
+                  <span className="text-secondary">
+                    {board.nightSchedule.subsequentNights.length > 0
+                      ? board.nightSchedule.subsequentNights
+                          .map((s, idx) => `${idx + 1}. ${s.actorLabel}`)
+                          .join(' → ')
+                      : '無夜間步驟'}
+                  </span>
+                </div>
+              </div>
+            </section>
+
             {/* 3. 本局身分配置與技能說明（依陣營分組，直讀 src/data/roles.ts 與 130 角色圖鑑一致） */}
             <section className="space-y-3 border-t border-subtle pt-3">
               <div className="flex items-center justify-between">

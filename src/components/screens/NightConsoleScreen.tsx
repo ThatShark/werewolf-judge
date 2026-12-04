@@ -3115,16 +3115,26 @@ export function NightConsoleScreen() {
         currentStep.actionType === 'grey_wolf_boss_steal' ||
         currentStep.actionType === 'masked_wolf_action' ||
         currentStep.actionType === 'nine_tails_mark' ||
+        currentStep.actionType === 'scarlet_wolf_king_attach' ||
         currentStep.actionType === 'chameleon_wolf_choose' ||
         currentStep.actionType === 'scent_phantom_link' ||
         currentStep.actionType === 'wolf_younger_brother_kill')
     ) {
       const roleName = getRoleById(loneWolfRoleInStep)?.name ?? currentStep.actorLabel;
       const joined = isLoneWolfJoinedTeam(loneWolfRoleInStep, wolfCtx);
+      const isKnifeGesturePrompt = currentStep.actionPrompt.includes('帶刀手勢');
       return {
-        eyebrow: `${roleName} · 入隊狀態`,
+        eyebrow: isKnifeGesturePrompt
+          ? `${roleName} · 今晚的帶刀手勢`
+          : `${roleName} · 入隊狀態`,
         subject: joined ? '已入狼隊（可帶刀）' : '尚未入隊（單獨行動）',
-        headline: joined ? '已入狼隊，今晚可參與狼刀' : '維持孤狼狀態',
+        headline: isKnifeGesturePrompt
+          ? joined
+            ? '今晚可以帶刀'
+            : '今晚不可帶刀'
+          : joined
+            ? '已入狼隊，今晚可參與狼刀'
+            : '維持孤狼狀態',
         detail: joined ? '原狼隊已出局或已滿足入隊條件' : '不與狼隊見面',
         tone: joined ? 'wolf' : 'sheriff',
       };
@@ -3258,6 +3268,37 @@ export function NightConsoleScreen() {
         };
       }
     }
+    // 所有提示含「帶刀手勢」的步驟：提供純黑全螢幕防窺大字卡供實體法官轉給玩家確認
+    if (currentStep.actionPrompt.includes('帶刀手勢')) {
+      let canCarryKnife: boolean | null = null;
+      if (loneWolfRoleInStep) {
+        canCarryKnife = isLoneWolfJoinedTeam(loneWolfRoleInStep, wolfCtx);
+      } else if (currentStep.actorRoleIds.includes('wolf_raven_claw')) {
+        canCarryKnife = Boolean(combatState.wolfRavenClawJoinedTeam);
+      } else if (currentStep.actorRoleIds.includes('big_grey_wolf')) {
+        canCarryKnife = Boolean(combatState.bigGreyWolfJoinedTeam);
+      }
+
+      if (canCarryKnife !== null) {
+        return {
+          eyebrow: `${currentStep.actorLabel} · 今晚的帶刀手勢`,
+          subject: canCarryKnife ? '已入隊（可帶刀）' : '尚未入隊（單獨行動）',
+          headline: canCarryKnife ? '今晚可以帶刀' : '今晚不可帶刀',
+          detail: canCarryKnife
+            ? '已滿足帶刀／入隊條件，今晚可參與擊殺'
+            : '尚未滿足入隊條件，維持單獨行動',
+          tone: canCarryKnife ? 'wolf' : 'sheriff',
+        };
+      }
+
+      return {
+        eyebrow: `${currentStep.actorLabel} · 今晚的帶刀手勢`,
+        headline: '請確認今晚帶刀手勢',
+        detail: '已遮蔽全場座位資訊，請依手勢示意是否帶刀',
+        tone: 'wolf',
+      };
+    }
+
     return null;
   })();
 

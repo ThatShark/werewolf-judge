@@ -524,6 +524,12 @@ export function resolveShoot(
     throw new Error('不可對自己開槍');
   }
 
+  // 先檢查原始瞄準目標是否存活（防誤選已出局座位）
+  const rawTarget = seats.find((seat) => seat.seatNumber === targetSeat);
+  if (!isTroublemakerPranked && (!rawTarget || !rawTarget.isAlive)) {
+    throw new Error('開槍目標不存在或已出局');
+  }
+
   // 魔術師／狼術師夜間換位：夜死獵人開槍目標套用交換
   const isNightDeath =
     shooterDeathReason === 'wolf_kill' ||
@@ -545,6 +551,30 @@ export function resolveShoot(
   }
 
   const target = seats.find((seat) => seat.seatNumber === actualTargetSeat);
+  // 若經夜間換位後轉移至已出局座位，視為子彈落空（不拋錯亦無新增死亡）
+  if (!isTroublemakerPranked && actualTargetSeat !== targetSeat && (!target || !target.isAlive)) {
+    const isWolfShotFallback =
+      eligibility.roleId === 'wolf_king' ||
+      eligibility.roleId === 'awakened_wolf_king' ||
+      eligibility.roleId === 'wolf_gun' ||
+      eligibility.roleId === 'evil_merchant_gun' ||
+      eligibility.roleId === 'grey_wolf_gun';
+    const fallbackReason: 'hunter_shoot' | 'wolf_king_shoot' = isWolfShotFallback
+      ? 'wolf_king_shoot'
+      : 'hunter_shoot';
+    const copiedSeats = seats.map((seat) => ({ ...seat }));
+    return {
+      seats: copiedSeats,
+      shooterSeat,
+      targetSeat: actualTargetSeat,
+      deathReason: fallbackReason,
+      targetSurvived: true,
+      charmedDeathSeat: null,
+      chainedShootEligibility: null,
+      mechWolfState,
+      victory: checkVictory(copiedSeats, ruleOverrides, treasureMasterState, victoryOptions),
+    };
+  }
   if (!isTroublemakerPranked && (!target || !target.isAlive)) {
     throw new Error('開槍目標不存在或已出局');
   }

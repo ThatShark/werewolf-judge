@@ -191,7 +191,8 @@ export function getSeatActionIcons(
   const icons: string[] = [];
   if (options.isOnlineJudge) {
     if (
-      options.currentActionType === 'witch_action' &&
+      (options.currentActionType === 'witch_action' ||
+        options.currentActionType === 'awakened_witch_action') &&
       options.showWolfTargetToWitch &&
       draft.wolfTarget === seatNumber
     ) {

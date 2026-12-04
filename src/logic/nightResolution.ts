@@ -1158,7 +1158,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     const convertTargetSeat = gargoyleConvertTargets[idx];
     const actorSeatNumber =
       aliveGargoyleSeats.length >= 2 ? aliveGargoyleSeats[idx]?.seatNumber : undefined;
-    const check = canAwakenedGargoyleConvert(updatedSeats, convertTargetSeat, round, {
+    const check = canAwakenedGargoyleConvert(initialSeats, convertTargetSeat, round, {
       boardId: input.boardId,
       actorSeatNumber,
     });
@@ -1868,7 +1868,13 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
       !nextThirdPartySpecialState.butlerServedSeats.includes(activeWitch.seatNumber),
   );
   const witchAmplified = Boolean(activeWitch && amplifiedSeats.has(activeWitch.seatNumber));
-  const effectiveWitchUseAntidote = witchHardBlocked ? false : draft.witchUseAntidote;
+  // 若原狼刀目標因名媛寵幸、灰太狼偷狼、狼隊受控或全員沉睡而在結算期變成實質空刀（非種狼主動轉感染），女巫解藥視為未生效（不拋錯亦不消耗解藥）
+  const wolfKillVoidedAtResolution =
+    effectiveWolfTarget === null &&
+    draft.wolfTarget !== null &&
+    requestedSeedInfectTarget === null;
+  const effectiveWitchUseAntidote =
+    witchHardBlocked || wolfKillVoidedAtResolution ? false : draft.witchUseAntidote;
   const rawWitchPoisonTarget =
     witchHardBlocked || witchPoisonWeakened || witchStolenByGreyWolf
       ? null
@@ -1899,10 +1905,17 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     throw new Error('女巫解藥與毒藥不可在同一晚同時使用');
   }
   if (effectiveWitchUseAntidote) {
+    // 若因魔術師／狼術師／騙子狼換位使刀口轉移至女巫身上，自救檢核應以換位前之原始刀口為準，避免誤拋禁止自救
+    const antidoteValidationTarget =
+      rawWolfTarget !== null &&
+      effectiveWolfTarget !== null &&
+      effectiveWolfTarget !== rawWolfTarget
+        ? rawWolfTarget
+        : effectiveWolfTarget;
     const antidoteCheck = canWitchUseAntidote(
-      updatedSeats,
+      initialSeats,
       round,
-      effectiveWolfTarget,
+      antidoteValidationTarget,
       witchAntidoteUsed,
       ruleOverrides,
     );
@@ -1913,7 +1926,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
   }
   if (rawWitchPoisonTarget !== null) {
     const poisonCheck = canWitchUsePoison(
-      updatedSeats,
+      initialSeats,
       butlerServedWitch ? false : effectiveWitchUseAntidote,
       rawWitchPoisonTarget,
       witchPoisonUsed,
@@ -1932,14 +1945,21 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     !activeAwakenedWitch ||
     activeAwakenedWitch.statuses.isPuppetized ||
     isSeatBlockedByInterference(activeAwakenedWitch.seatNumber);
-  const effectiveAwUseAntidote = awBlocked ? false : Boolean(draft.awakenedWitchUseAntidote);
+  const effectiveAwUseAntidote =
+    awBlocked || wolfKillVoidedAtResolution ? false : Boolean(draft.awakenedWitchUseAntidote);
   const rawAwPoisonTarget = awBlocked ? null : (draft.awakenedWitchPoisonTarget ?? null);
   let effectiveAwPoisonTarget: number | null = null;
   if (effectiveAwUseAntidote) {
+    const awAntidoteValidationTarget =
+      rawWolfTarget !== null &&
+      effectiveWolfTarget !== null &&
+      effectiveWolfTarget !== rawWolfTarget
+        ? rawWolfTarget
+        : effectiveWolfTarget;
     const check = canAwakenedWitchUseAntidote(
-      updatedSeats,
+      initialSeats,
       round,
-      effectiveWolfTarget,
+      awAntidoteValidationTarget,
       nextInterferenceState.awakenedWitchAntidoteUsed,
       ruleOverrides,
     );
@@ -2143,7 +2163,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
   }
 
   if (draft.wolfRavenClawKillTarget !== undefined && draft.wolfRavenClawKillTarget !== null) {
-    const check = canWolfRavenClawKill(updatedSeats, nextCombatState, draft.wolfRavenClawKillTarget);
+    const check = canWolfRavenClawKill(initialSeats, nextCombatState, draft.wolfRavenClawKillTarget);
     if (!check.allowed) throw new Error(check.reason);
     nextCombatState.wolfRavenClawInvincibleUsed = true;
     // 狼鴉之爪無敵落刀無視流光伯爵／盾免疫，僅受夢遊狀態免疫
@@ -2157,7 +2177,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     draft.wolfYoungerBrotherKillTarget !== null
   ) {
     const check = canWolfYoungerBrotherAwakenedKill(
-      updatedSeats,
+      initialSeats,
       nextCombatState,
       draft.wolfYoungerBrotherKillTarget,
     );
@@ -2173,7 +2193,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
 
   if (draft.bigGreyWolfKillTarget !== undefined && draft.bigGreyWolfKillTarget !== null) {
     const check = canBigGreyWolfKill(
-      updatedSeats,
+      initialSeats,
       nextCombatState,
       draft.bigGreyWolfKillTarget,
       round,
@@ -2190,7 +2210,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
   }
 
   if (draft.bigBadWolfKillTarget !== undefined && draft.bigBadWolfKillTarget !== null) {
-    const check = canBigBadWolfExtraKill(updatedSeats, draft.bigBadWolfKillTarget);
+    const check = canBigBadWolfExtraKill(initialSeats, draft.bigBadWolfKillTarget);
     if (!check.allowed) throw new Error(check.reason);
     if (
       !isDreamProtected(draft.bigBadWolfKillTarget) &&
@@ -2207,7 +2227,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
 
   if (draft.anubisDeadSeat != null && draft.anubisAliveSeat != null) {
     const check = canAnubisScale(
-      updatedSeats,
+      initialSeats,
       nextCombatState,
       draft.anubisDeadSeat,
       draft.anubisAliveSeat,
@@ -2215,9 +2235,9 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     );
     if (!check.allowed) throw new Error(check.reason);
     nextCombatState.anubisUsedSeats.push(draft.anubisDeadSeat, draft.anubisAliveSeat);
-    const deadObj = updatedSeats.find((s) => s.seatNumber === draft.anubisDeadSeat)!;
-    const aliveObj = updatedSeats.find((s) => s.seatNumber === draft.anubisAliveSeat)!;
-    const anubisSeat = updatedSeats.find((s) => s.roleId === 'anubis' && s.isAlive);
+    const deadObj = initialSeats.find((s) => s.seatNumber === draft.anubisDeadSeat)!;
+    const aliveObj = initialSeats.find((s) => s.seatNumber === draft.anubisAliveSeat)!;
+    const anubisSeat = initialSeats.find((s) => s.roleId === 'anubis' && s.isAlive);
     if (evaluateAnubisScaleWins(deadObj, aliveObj)) {
       // 阿努比斯審判之秤穿透攝夢保護
       if (!isSpecialNightImmune(aliveObj.seatNumber)) {
@@ -2499,7 +2519,8 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
       : redirectSkillTarget(aliveDemonWolf.seatNumber, draft.demonWolfCheckTarget ?? null);
   let demonWolfResult = null;
   if (effectiveDemonWolfTarget !== null) {
-    const demonCheck = canDemonWolfCheck(updatedSeats, effectiveDemonWolfTarget);
+    const demonValidationTarget = draft.demonWolfCheckTarget ?? effectiveDemonWolfTarget;
+    const demonCheck = canDemonWolfCheck(initialSeats, demonValidationTarget);
     if (!demonCheck.allowed) {
       throw new Error(demonCheck.reason);
     }
@@ -2542,7 +2563,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
   const superGravekeeperCheck = isRoleBlocked('super_gravekeeper');
   if (!superGravekeeperCheck.blocked && draft.superGravekeeperHeirTarget !== undefined) {
     const heirCheck = canSuperGravekeeperChooseHeir(
-      updatedSeats,
+      initialSeats,
       draft.superGravekeeperHeirTarget ?? null,
     );
     if (!heirCheck.allowed) {
@@ -3086,7 +3107,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
       (s) => s.roleId === 'mute_elder' && s.isAlive && !s.statuses.infectedBySeedWolf,
     );
     if (aliveMuteElder && !isSeatBlockedByInterference(aliveMuteElder.seatNumber)) {
-      const check = canMuteElderMute(updatedSeats, draft.muteElderTarget);
+      const check = canMuteElderMute(initialSeats, draft.muteElderTarget);
       if (!check.allowed) throw new Error(check.reason);
       nextInterferenceState.activeMutedSeat = draft.muteElderTarget;
       updatedSeats = updatedSeats.map((s) =>
@@ -3139,11 +3160,18 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     draft.demonHunterTarget !== undefined &&
     draft.demonHunterTarget !== null
   ) {
-    const aliveDh = updatedSeats.find(
+    const aliveDh = initialSeats.find(
       (s) => s.roleId === 'demon_hunter' && s.isAlive && !s.statuses.infectedBySeedWolf,
     );
-    if (aliveDh && !isSeatBlockedByInterference(aliveDh.seatNumber)) {
-      const check = canDemonHunterHunt(updatedSeats, draft.demonHunterTarget, round);
+    const dhCurrent = aliveDh
+      ? updatedSeats.find((s) => s.seatNumber === aliveDh.seatNumber)
+      : undefined;
+    if (
+      aliveDh &&
+      !dhCurrent?.statuses.infectedBySeedWolf &&
+      !isSeatBlockedByInterference(aliveDh.seatNumber)
+    ) {
+      const check = canDemonHunterHunt(initialSeats, draft.demonHunterTarget, round);
       if (!check.allowed) throw new Error(check.reason);
       if (
         nextCombatState.nightNobleServantSeat !== null &&
@@ -3179,12 +3207,19 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     draft.beeWildHuntTargets[0] !== null &&
     draft.beeWildHuntTargets[1] !== null
   ) {
-    const aliveBee = updatedSeats.find(
+    const aliveBee = initialSeats.find(
       (s) => s.roleId === 'bee_wild_hunt' && s.isAlive && !s.statuses.infectedBySeedWolf,
     );
-    if (aliveBee && !isSeatBlockedByInterference(aliveBee.seatNumber)) {
+    const beeCurrent = aliveBee
+      ? updatedSeats.find((s) => s.seatNumber === aliveBee.seatNumber)
+      : undefined;
+    if (
+      aliveBee &&
+      !beeCurrent?.statuses.infectedBySeedWolf &&
+      !isSeatBlockedByInterference(aliveBee.seatNumber)
+    ) {
       const check = canBeeWildHuntSting(
-        updatedSeats,
+        initialSeats,
         nextCombatState,
         draft.beeWildHuntTargets,
         round,
@@ -3211,12 +3246,19 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     draft.perseusExecuteTarget !== undefined &&
     draft.perseusExecuteTarget !== null
   ) {
-    const alivePerseus = updatedSeats.find(
+    const alivePerseus = initialSeats.find(
       (s) => s.roleId === 'perseus' && s.isAlive && !s.statuses.infectedBySeedWolf,
     );
-    if (alivePerseus && fearedSeat !== alivePerseus.seatNumber) {
+    const perseusCurrent = alivePerseus
+      ? updatedSeats.find((s) => s.seatNumber === alivePerseus.seatNumber)
+      : undefined;
+    if (
+      alivePerseus &&
+      !perseusCurrent?.statuses.infectedBySeedWolf &&
+      fearedSeat !== alivePerseus.seatNumber
+    ) {
       const check = canPerseusExecute(
-        updatedSeats,
+        initialSeats,
         nextCombatState,
         draft.perseusExecuteTarget,
         round,

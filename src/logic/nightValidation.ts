@@ -1,6 +1,6 @@
 import { getRoleById } from '../data/roles';
 import { isSeatEffectiveWolf } from './factionHelpers';
-import { isSeatAsleep } from './thirdPartySpecialRoles';
+import { areAllAliveWolvesAsleep, isSeatAsleep } from './thirdPartySpecialRoles';
 import { isSeatWolfFaction } from './topFiveRoles';
 import type {
   ActionCheckResult,
@@ -148,7 +148,7 @@ export function evaluateNightStepLockState(
         })
       : [];
 
-  // 1. 角色已出局（狼人落刀改以有效可執刀狼人判定，避免隱狼/感染狼/覺醒狼已接刀卻被誤鎖）
+  // 1. 角色已出局或位於底牌未進場（狼人落刀改以有效可執刀狼人判定，避免隱狼/感染狼/覺醒狼已接刀卻被誤鎖）
   if (step.actionType === 'wolf_kill') {
     if (matchingActorSeats.length > 0 && aliveKnifeWolves.length === 0) {
       return {
@@ -160,6 +160,16 @@ export function evaluateNightStepLockState(
     return {
       locked: true,
       reason: '該角色已出局：請照常唸詞並停頓防暴露，技能操作已鎖死。',
+    };
+  } else if (
+    step.actorRoleIds.length > 0 &&
+    step.actionType !== 'confirm_only' &&
+    matchingActorSeats.length === 0
+  ) {
+    // 若角色位於底牌未進場（例如盜寶大師／盜賊底牌、彈性板未上桌，或實體發牌已完成該步認領但無人認領），鎖定技能避免必填步驟死鎖
+    return {
+      locked: true,
+      reason: '場上無此角色（位於底牌或未進場）：請照常唸詞並停頓防暴露，技能操作已鎖死。',
     };
   }
 
@@ -558,4 +568,46 @@ export function shouldShowActorDeadBadge(input: {
     return !isPhysicalDealFirstNight;
   }
   return !matchingActorSeats.some((seat) => seat.isAlive);
+}
+
+export interface WitchVisibleWolfTargetInput {
+  seats: PlayerSeat[];
+  draft: NightActionDraft;
+  round: number;
+  firstNightNoWolfKill?: boolean;
+  thirdPartySpecialState?: ThirdPartySpecialRuntimeState;
+}
+
+/**
+ * 取得女巫／覺醒女巫睜眼時看到的「今晚刀口」座號：
+ * - 一律嚴格回傳狼人原始落刀號碼（`draft.wolfTarget`），絕不套用魔術師／狼術師換位結果。
+ * - 僅於狼隊遭夢魘恐懼、種狼改開感染、首夜無刀板子、全體存活狼人沉睡或灰太狼偷狼導致空刀時回傳 null。
+ */
+export function getWitchVisibleWolfTarget(
+  input: WitchVisibleWolfTargetInput,
+): number | null {
+  const { seats, draft, round, firstNightNoWolfKill = false, thirdPartySpecialState } = input;
+  const fearedSeatObj =
+    draft.nightmareFearTarget != null
+      ? seats.find((s) => s.seatNumber === draft.nightmareFearTarget)
+      : undefined;
+  const wolfTeamFearedTonight = Boolean(fearedSeatObj && isSeatWolfFaction(fearedSeatObj));
+  const greyWolfStoleWolfRole =
+    round >= 2 &&
+    draft.greyWolfBossStealTarget != null &&
+    ['wolf', 'little_grey_wolf'].includes(
+      seats.find((s) => s.seatNumber === draft.greyWolfBossStealTarget)?.roleId ?? '',
+    );
+
+  if (
+    wolfTeamFearedTonight ||
+    draft.seedWolfInfectTarget != null ||
+    (firstNightNoWolfKill && round === 1) ||
+    areAllAliveWolvesAsleep(seats, thirdPartySpecialState) ||
+    greyWolfStoleWolfRole
+  ) {
+    return null;
+  }
+
+  return draft.wolfTarget;
 }

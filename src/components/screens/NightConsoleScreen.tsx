@@ -14,6 +14,7 @@ import {
   canAwakenedDreamCatcherDream,
   canAwakenedGargoyleConvert,
   canAwakenedIdiotShield,
+  canAwakenedWitchUseAntidote,
   canAwakenedWolfBeautyCharm,
   canAwakenedWolfKingGiveGun,
   canBigBadWolfExtraKill,
@@ -45,6 +46,7 @@ import {
   canPandoraKnifeHolderAttack,
   canPenguinFreeze,
   canPerseusExecute,
+  canPhantomWolfActivateInvincible,
   canPoliceDogAct,
   canPuppetChoose,
   canRadiantEarlShield,
@@ -63,7 +65,7 @@ import {
   canWolfRavenClawKill,
   canWolfYoungerBrotherAwakenedKill,
   canWolvesIdentifyLittleGirl,
-  areAllAliveWolvesAsleep,
+  getWitchVisibleWolfTarget,
   canPoisonerUsePoison,
   canThiefChooseCard,
   canTreasureMasterChooseCard,
@@ -88,6 +90,7 @@ import {
   getDemonWolfCheckResult,
   getDrunkSeerCheckResult,
   getFoolSeerCheckResult,
+  getFortuneTellerAllowedKillSeats,
   getFoxCheckResult,
   getGargoyleCheckResult,
   getGravekeeperExileResult,
@@ -118,7 +121,7 @@ import {
   shouldShowOnlineWolfRoster,
   type TouchConfirmEvent,
 } from '../../logic';
-import type { ActionCheckResult, MerchantGiftItem } from '../../logic/types';
+import type { ActionCheckResult, MerchantGiftItem, PandoraBoxItem } from '../../logic/types';
 import { useGameStore } from '../../store/gameStore';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { InfoFlashcardModal, type InfoFlashcardData } from '../common/InfoFlashcardModal';
@@ -289,6 +292,18 @@ export function NightConsoleScreen() {
   const [pendingWardenChoices, setPendingWardenChoices] = useState<
     ['trade' | 'betray', 'trade' | 'betray']
   >(['trade', 'trade']);
+  const [pendingPhantomInvincible, setPendingPhantomInvincible] = useState<boolean>(
+    () => Boolean(currentNightDraft.phantomWolfActivateInvincible),
+  );
+  const [pendingHappySheepMode, setPendingHappySheepMode] = useState<'guard' | 'anti_theft'>(
+    () => currentNightDraft.happySheepMode ?? 'guard',
+  );
+  const [pendingPandoraItem, setPendingPandoraItem] = useState<PandoraBoxItem | null>(
+    () =>
+      currentNightDraft.pandoraGiftItem ??
+      thirdPartySpecialState?.pandoraRemainingBoxes[0] ??
+      null,
+  );
   const [revealConfirmed, setRevealConfirmed] = useState(false);
 
   // 實體發牌首夜認領狀態（支援同角色多席次一次多選）
@@ -370,7 +385,11 @@ export function NightConsoleScreen() {
         ),
       );
     }
-    setPendingUseAntidote(currentNightDraft.witchUseAntidote);
+    setPendingUseAntidote(
+      currentStep.actionType === 'awakened_witch_action'
+        ? Boolean(currentNightDraft.awakenedWitchUseAntidote)
+        : currentNightDraft.witchUseAntidote,
+    );
     setPendingSeedWolfInfect(currentNightDraft.seedWolfInfectTarget != null);
     setPendingDualTargets(
       currentStep.actionType === 'magician_swap'
@@ -425,6 +444,13 @@ export function NightConsoleScreen() {
         : (currentNightDraft.miracleMerchantItem ?? 'seer_check'),
     );
     setPendingAwHelpersApproved(currentNightDraft.awakenedWitchHelpersApproved ?? true);
+    setPendingPhantomInvincible(Boolean(currentNightDraft.phantomWolfActivateInvincible));
+    setPendingHappySheepMode(currentNightDraft.happySheepMode ?? 'guard');
+    setPendingPandoraItem(
+      currentNightDraft.pandoraGiftItem ??
+        thirdPartySpecialState?.pandoraRemainingBoxes[0] ??
+        null,
+    );
     setRevealConfirmed(false);
     setPendingClaimSeats([]);
     setClaimError(null);
@@ -753,27 +779,28 @@ export function NightConsoleScreen() {
   const wolfTeamFearedTonight = Boolean(fearedSeatObj && isSeatWolfFaction(fearedSeatObj));
   const seedWolfAliveCanInfect =
     seats.some((s) => s.roleId === 'seed_wolf' && s.isAlive) && !seedWolfState.infectUsed;
-  const greyWolfStoleWolfRole =
-    round >= 2 &&
-    currentNightDraft.greyWolfBossStealTarget != null &&
-    ['wolf', 'little_grey_wolf'].includes(
-      seats.find((s) => s.seatNumber === currentNightDraft.greyWolfBossStealTarget)?.roleId ?? '',
-    );
-  const effectiveWolfTargetForWitch =
-    wolfTeamFearedTonight ||
-    currentNightDraft.seedWolfInfectTarget != null ||
-    (board && isFirstNightNoWolfKillBoard(board) && round === 1) ||
-    areAllAliveWolvesAsleep(seats, thirdPartySpecialState) ||
-    greyWolfStoleWolfRole
-      ? null
-      : currentNightDraft.wolfTarget;
+  // 女巫／覺醒女巫看到的今晚刀口一律為狼人原始落刀號碼（不受魔術師／狼術師換位影響）
+  const effectiveWolfTargetForWitch = getWitchVisibleWolfTarget({
+    seats,
+    draft: currentNightDraft,
+    round,
+    firstNightNoWolfKill: Boolean(board && isFirstNightNoWolfKillBoard(board)),
+    thirdPartySpecialState,
+  });
 
-  // 女巫解藥檢核（以本地預選狀態評估互斥）
+  // 女巫／覺醒女巫解藥檢核（以原始刀口與本地預選狀態評估互斥）
   const antidoteCheck = canWitchUseAntidote(
     seats,
     round,
     effectiveWolfTargetForWitch,
     witchAntidoteUsed,
+    ruleOverrides,
+  );
+  const awakenedWitchAntidoteCheck = canAwakenedWitchUseAntidote(
+    seats,
+    round,
+    effectiveWolfTargetForWitch,
+    interferenceState.awakenedWitchAntidoteUsed,
     ruleOverrides,
   );
   const antidoteBlockedByPoison = pendingTarget !== null;
@@ -1125,9 +1152,25 @@ export function NightConsoleScreen() {
         const isWolfBeauty = isAlive && seat?.roleId === 'wolf_beauty';
         const isEvilKnight = isAlive && seat?.roleId === 'evil_knight';
         const isDemonWolf = isAlive && seat?.roleId === 'demon_wolf';
+        const fogTargets = currentNightDraft.alchemyFogTargets;
+        const outsideAlchemyFog =
+          Boolean(fogTargets && fogTargets.length === 3) && !fogTargets!.includes(seatNumber);
+        const fortuneTargets =
+          currentNightDraft.fortuneTellerMarkTarget != null
+            ? getFortuneTellerAllowedKillSeats(seats, currentNightDraft.fortuneTellerMarkTarget)
+            : null;
+        const outsideFortuneRange =
+          Boolean(fortuneTargets && fortuneTargets.length > 0) &&
+          !fortuneTargets!.includes(seatNumber);
         return {
           selected: pendingTarget === seatNumber,
-          disabled: !isAlive || isWolfBeauty || isEvilKnight || isDemonWolf,
+          disabled:
+            !isAlive ||
+            isWolfBeauty ||
+            isEvilKnight ||
+            isDemonWolf ||
+            outsideAlchemyFog ||
+            outsideFortuneRange,
           reason: !isAlive
             ? '已出局'
             : isWolfBeauty
@@ -1136,7 +1179,11 @@ export function NightConsoleScreen() {
                 ? '惡靈禁自刀'
                 : isDemonWolf
                   ? '惡魔禁自刀'
-                  : undefined,
+                  : outsideAlchemyFog
+                    ? '限霧內目標'
+                    : outsideFortuneRange
+                      ? '限占卜範圍'
+                      : undefined,
           onSelect: toggleTarget,
         };
       }
@@ -1814,8 +1861,8 @@ export function NightConsoleScreen() {
       }
       case 'pandora_gift': {
         const tps = thirdPartySpecialState ?? createInitialThirdPartySpecialState();
-        const defaultItem = tps.pandoraRemainingBoxes[0] ?? 'knife';
-        const check = canPandoraGift(seats, tps, seatNumber, defaultItem);
+        const chosenItem = pendingPandoraItem ?? tps.pandoraRemainingBoxes[0] ?? 'knife';
+        const check = canPandoraGift(seats, tps, seatNumber, chosenItem);
         return { selected: pendingTarget === seatNumber, disabled: !check.allowed, reason: check.reason, onSelect: toggleTarget };
       }
       case 'pandora_knife': {
@@ -1925,8 +1972,7 @@ export function NightConsoleScreen() {
         };
       }
       case 'happy_sheep_action': {
-        const mode = currentNightDraft.happySheepMode ?? 'guard';
-        const check = canHappySheepAct(seats, finalBatchState, mode, seatNumber);
+        const check = canHappySheepAct(seats, finalBatchState, pendingHappySheepMode, seatNumber);
         return { selected: pendingTarget === seatNumber, disabled: !check.allowed, reason: check.reason, onSelect: toggleTarget };
       }
       case 'police_dog_action': {
@@ -2399,9 +2445,12 @@ export function NightConsoleScreen() {
           updateNightDraft({ jackRipperKillTarget: pendingTarget });
         }
         break;
-      case 'pandora_gift':
-        updateNightDraft({ pandoraGiftTarget: pendingTarget });
+      case 'pandora_gift': {
+        const tps = thirdPartySpecialState ?? createInitialThirdPartySpecialState();
+        const item = pendingTarget !== null ? (pendingPandoraItem ?? tps.pandoraRemainingBoxes[0] ?? null) : null;
+        updateNightDraft({ pandoraGiftTarget: pendingTarget, pandoraGiftItem: item });
         break;
+      }
       case 'pandora_knife':
         updateNightDraft({ pandoraKnifeTarget: pendingTarget });
         break;
@@ -2501,12 +2550,12 @@ export function NightConsoleScreen() {
       case 'happy_sheep_action':
         updateNightDraft({
           happySheepTarget: pendingTarget,
-          happySheepMode: currentNightDraft.happySheepMode ?? 'guard',
+          happySheepMode: pendingHappySheepMode,
         });
         break;
       case 'phantom_wolf_invincible':
         updateNightDraft({
-          phantomWolfActivateInvincible: currentNightDraft.phantomWolfActivateInvincible ?? false,
+          phantomWolfActivateInvincible: pendingPhantomInvincible,
         });
         break;
       case 'police_dog_action':
@@ -2970,7 +3019,12 @@ export function NightConsoleScreen() {
         tone: 'sheriff',
       };
     }
-    if (currentStep.actionType === 'witch_action' && !witchAntidoteUsed && !isSkillLocked) {
+    if (
+      ((currentStep.actionType === 'witch_action' && !witchAntidoteUsed) ||
+        (currentStep.actionType === 'awakened_witch_action' &&
+          !interferenceState.awakenedWitchAntidoteUsed)) &&
+      !isSkillLocked
+    ) {
       return {
         eyebrow: '今晚被刀對象',
         headline: wolfTargetSeat ? `${formatSeatNum(wolfTargetSeat.seatNumber)} 號` : '今晚平安（空刀）',
@@ -3255,7 +3309,11 @@ export function NightConsoleScreen() {
     const actionIcons = getSeatActionIcons(seat.seatNumber, currentNightDraft, {
       isOnlineJudge,
       currentActionType: currentStep.actionType,
-      showWolfTargetToWitch: !witchAntidoteUsed,
+      showWolfTargetToWitch:
+        effectiveWolfTargetForWitch !== null &&
+        (currentStep.actionType === 'awakened_witch_action'
+          ? !interferenceState.awakenedWitchAntidoteUsed
+          : !witchAntidoteUsed),
     });
     const isClaimedAsActive =
       isClaimStage && seat.roleId === activeClaimRoleId && activeClaimRoleId !== null;
@@ -3899,12 +3957,12 @@ export function NightConsoleScreen() {
                     {witchAntidoteUsed
                       ? '解藥已耗盡（全場限用一次）'
                       : pendingUseAntidote
-                        ? `✓ 已選解藥救 ${currentNightDraft.wolfTarget} 號（再點取消）`
+                        ? `✓ 已選解藥救 ${effectiveWolfTargetForWitch} 號（再點取消）`
                         : antidoteBlockedByPoison
                           ? '已選毒藥，同晚不可再使用解藥'
                           : !antidoteCheck.allowed
                             ? `解藥不可用：${antidoteCheck.reason}`
-                            : `使用解藥救 ${currentNightDraft.wolfTarget} 號`}
+                            : `使用解藥救 ${effectiveWolfTargetForWitch} 號`}
                   </button>
                   {pendingTarget !== null && !witchPoisonUsed && (
                     <button
@@ -4392,28 +4450,41 @@ export function NightConsoleScreen() {
 
             {currentStep.actionType === 'awakened_witch_action' && (
               <div className="space-y-2 rounded-md border border-good/40 bg-canvas p-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-primary">
-                    🧪 覺醒女巫（解藥：{interferenceState.awakenedWitchAntidoteUsed ? '已用' : '可用'} ·
-                    毒藥已用 {interferenceState.awakenedWitchPoisonsUsed}/3）
+                <div className="flex items-center justify-between gap-2 text-[12px]">
+                  <span className="text-secondary">
+                    今晚刀口：
+                    <strong className="text-wolf tabular-nums">
+                      {!interferenceState.awakenedWitchAntidoteUsed
+                        ? wolfTargetSeat
+                          ? formatSeatShort(wolfTargetSeat)
+                          : '空刀（平安）'
+                        : '解藥已耗盡（無刀口資訊）'}
+                    </strong>
                   </span>
-                  {!interferenceState.awakenedWitchAntidoteUsed &&
-                    currentNightDraft.wolfTarget !== null && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPendingUseAntidote((v) => !v);
-                          setPendingTarget(null);
-                        }}
-                        className={`min-h-9 rounded-lg border px-2.5 font-bold ${
-                          pendingUseAntidote
-                            ? 'border-good bg-emerald-600 text-white'
-                            : 'border-subtle bg-surface text-primary'
-                        }`}
-                      >
-                        {pendingUseAntidote ? '💊 已選解藥救人' : '使用解藥'}
-                      </button>
-                    )}
+                  <span className="font-bold text-primary">
+                    🧪 解藥：{interferenceState.awakenedWitchAntidoteUsed ? '已用' : '可用'} · 毒藥{' '}
+                    {interferenceState.awakenedWitchPoisonsUsed}/3
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  {awakenedWitchAntidoteCheck.allowed && effectiveWolfTargetForWitch !== null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingUseAntidote((v) => !v);
+                        setPendingTarget(null);
+                      }}
+                      className={`min-h-12 flex-1 rounded-lg border px-2.5 font-bold ${
+                        pendingUseAntidote
+                          ? 'border-good bg-emerald-600 text-white'
+                          : 'border-subtle bg-surface text-primary'
+                      }`}
+                    >
+                      {pendingUseAntidote
+                        ? `✓ 已選解藥救 ${effectiveWolfTargetForWitch} 號（再點取消）`
+                        : `使用解藥救 ${effectiveWolfTargetForWitch} 號`}
+                    </button>
+                  )}
                 </div>
                 {!pendingUseAntidote && pendingTarget !== null && (
                   <div className="space-y-1.5 border-t border-subtle pt-1.5">
@@ -4649,6 +4720,101 @@ export function NightConsoleScreen() {
                 </div>
               </div>
             )}
+
+            {currentStep.actionType === 'pandora_gift' && (
+              <div className="space-y-1.5 rounded-md border border-third-border bg-canvas p-2.5 text-xs">
+                <div className="font-bold text-third">
+                  🎁 潘朵拉魔盒：選擇要贈送的道具（剩餘{' '}
+                  {(thirdPartySpecialState?.pandoraRemainingBoxes ?? []).length} 個）
+                </div>
+                {(thirdPartySpecialState?.pandoraRemainingBoxes ?? []).length === 0 ? (
+                  <div className="text-secondary">魔盒已全數贈出，請直接確認跳過</div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(thirdPartySpecialState?.pandoraRemainingBoxes ?? []).map((item) => {
+                      const labelMap: Record<PandoraBoxItem, string> = {
+                        knife: '🔪 小刀',
+                        poison: '☠️ 毒藥',
+                        day_gun: '🔫 日槍',
+                        hope_light: '✨ 希望之光',
+                      };
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setPendingPandoraItem(item)}
+                          className={`min-h-10 rounded-md border px-2 font-bold ${
+                            pendingPandoraItem === item
+                              ? 'border-selected-third bg-third-tint text-third'
+                              : 'border-subtle bg-surface text-secondary'
+                          }`}
+                        >
+                          {labelMap[item]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {currentStep.actionType === 'happy_sheep_action' && (
+              <div className="space-y-1.5 rounded-md border border-good-border bg-canvas p-2.5 text-xs">
+                <div className="font-bold text-good">🐑 喜羊羊技能模式（守護／防盜）</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ['guard', '🛡️ 守護（防狼刀）'],
+                      ['anti_theft', '🔒 防盜（防灰太狼偷竊）'],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => {
+                        setPendingHappySheepMode(mode);
+                        setPendingTarget(null);
+                      }}
+                      className={`min-h-10 rounded-md border px-2.5 font-bold ${
+                        pendingHappySheepMode === mode
+                          ? 'border-selected-good bg-good-tint text-good'
+                          : 'border-subtle bg-surface text-secondary'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {currentStep.actionType === 'phantom_wolf_invincible' && (() => {
+              const check = canPhantomWolfActivateInvincible(seats, finalBatchState);
+              return (
+                <div className="space-y-2 rounded-md border border-wolf-border bg-canvas p-2.5 text-xs">
+                  <div className="font-bold text-wolf">
+                    🎭 怪盜狼王「無敵」（整局限 1 次，今晚與明日免死免放逐）
+                  </div>
+                  {check.allowed ? (
+                    <button
+                      type="button"
+                      onClick={() => setPendingPhantomInvincible((v) => !v)}
+                      className={`min-h-11 w-full rounded-md border px-3 font-extrabold transition ${
+                        pendingPhantomInvincible
+                          ? 'border-wolf bg-rose-600 text-white'
+                          : 'border-subtle bg-surface text-primary'
+                      }`}
+                    >
+                      {pendingPhantomInvincible
+                        ? '✅ 已開啟今晚「無敵」狀態'
+                        : '🛡️ 點此開啟「無敵」狀態（目前：不發動）'}
+                    </button>
+                  ) : (
+                    <div className="text-secondary">{check.reason ?? '目前無法發動無敵技能'}</div>
+                  )}
+                </div>
+              );
+            })()}
 
             {currentStep.actionType === 'evil_merchant_gift' && (
               <div className="space-y-2 rounded-md border border-wolf-border bg-canvas p-2.5 text-xs">

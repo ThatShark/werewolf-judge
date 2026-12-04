@@ -671,6 +671,55 @@ function mergePendingNightDeaths(
   });
 }
 
+/** 合併待開槍佇列：保留所有尚未消化之開槍者並依座號去重追加新開槍者，避免單日連續自爆／連鎖技能互相覆蓋 */
+function mergePendingShootersQueue(
+  existing: PendingShooter[],
+  incoming: PendingShooter[],
+): PendingShooter[] {
+  if (incoming.length === 0) return existing;
+  const merged = [...existing];
+  for (const shooter of incoming) {
+    if (!merged.some((s) => s.seatNumber === shooter.seatNumber)) {
+      merged.push(shooter);
+    }
+  }
+  return merged;
+}
+
+/** 建構自爆／延後技能結算完畢後自動銜接進入下一晚的共用狀態補丁（含白夜使者快照） */
+function buildAutoNightTransitionPatch(
+  state: GameStore,
+  nextRound: number,
+  overrides: Partial<GameStore> = {},
+): Partial<GameStore> {
+  const basePatch: Partial<GameStore> = {
+    round: nextRound,
+    dayStage: 'death_announcement' as const,
+    currentStepIndex: 0,
+    currentNightDraft: createEmptyNightDraft(nextRound),
+    speakingQueue: [],
+    currentSpeakerIndex: 0,
+    speakingMeta: null,
+    remainingSeconds: state.defaultSpeakDurationSec,
+    exilePkCandidates: [],
+    exilePkStage: 'none' as const,
+    exilePkSpeakingOrder: [],
+    exileResolvedToday: null,
+    pendingNightAnnouncement: null,
+    pendingSelfExplodeSeat: null,
+    pendingShooters: [],
+    enterNightAfterPendingShooters: false,
+    phase: 'night' as const,
+  };
+  const nextStateForSnapshot = { ...state, ...overrides, ...basePatch } as GameStore;
+  return {
+    ...basePatch,
+    nightStartSnapshot: hasWhiteNightEnvoy(nextStateForSnapshot)
+      ? captureGameSnapshot(nextStateForSnapshot)
+      : null,
+  };
+}
+
 function appendDayEvent(
   dayHistory: GameState['dayHistory'],
   round: number,
@@ -1764,7 +1813,7 @@ export const useGameStore = create<GameStore>()(
           state.pendingShooters.length === 0;
         const nextRound = shouldEnterNightNow ? state.round + 1 : state.round;
 
-        set({
+        const baseTransferPatch: Partial<GameStore> = {
           lastDayActionSnapshot: daySnapshot,
           sheriffState: nextSheriffState,
           dayHistory: appendDayEvent(state.dayHistory, state.round, summary, {
@@ -1782,23 +1831,11 @@ export const useGameStore = create<GameStore>()(
               ? state.phase
               : state.preGameOverPhase,
           phase: triggerGameOver ? 'game_over' : shouldEnterNightNow ? 'night' : state.phase,
+        };
+        set({
+          ...baseTransferPatch,
           ...(shouldEnterNightNow
-            ? {
-                round: nextRound,
-                dayStage: 'death_announcement' as const,
-                currentStepIndex: 0,
-                currentNightDraft: createEmptyNightDraft(nextRound),
-                speakingQueue: [],
-                currentSpeakerIndex: 0,
-                speakingMeta: null,
-                remainingSeconds: state.defaultSpeakDurationSec,
-                exilePkCandidates: [],
-                exilePkStage: 'none' as const,
-                exilePkSpeakingOrder: [],
-                exileResolvedToday: null,
-                pendingNightAnnouncement: null,
-                pendingSelfExplodeSeat: null,
-              }
+            ? buildAutoNightTransitionPatch(state, nextRound, baseTransferPatch)
             : {}),
         });
       },
@@ -1832,7 +1869,7 @@ export const useGameStore = create<GameStore>()(
           state.pendingShooters.length === 0;
         const nextRound = shouldEnterNightNow ? state.round + 1 : state.round;
 
-        set({
+        const baseDestroyPatch: Partial<GameStore> = {
           lastDayActionSnapshot: daySnapshot,
           sheriffState: nextSheriffState,
           dayHistory: appendDayEvent(state.dayHistory, state.round, summary, {
@@ -1849,23 +1886,11 @@ export const useGameStore = create<GameStore>()(
               ? state.phase
               : state.preGameOverPhase,
           phase: triggerGameOver ? 'game_over' : shouldEnterNightNow ? 'night' : state.phase,
+        };
+        set({
+          ...baseDestroyPatch,
           ...(shouldEnterNightNow
-            ? {
-                round: nextRound,
-                dayStage: 'death_announcement' as const,
-                currentStepIndex: 0,
-                currentNightDraft: createEmptyNightDraft(nextRound),
-                speakingQueue: [],
-                currentSpeakerIndex: 0,
-                speakingMeta: null,
-                remainingSeconds: state.defaultSpeakDurationSec,
-                exilePkCandidates: [],
-                exilePkStage: 'none' as const,
-                exilePkSpeakingOrder: [],
-                exileResolvedToday: null,
-                pendingNightAnnouncement: null,
-                pendingSelfExplodeSeat: null,
-              }
+            ? buildAutoNightTransitionPatch(state, nextRound, baseDestroyPatch)
             : {}),
         });
       },
@@ -1992,7 +2017,7 @@ export const useGameStore = create<GameStore>()(
         const nextRound = shouldEnterNightNow ? state.round + 1 : state.round;
         const daySnapshot = captureGameSnapshot(state);
 
-        set({
+        const baseShootPatch: Partial<GameStore> = {
           lastDayActionSnapshot: daySnapshot,
           seats: synced.seats,
           mechWolfState: result.mechWolfState,
@@ -2016,20 +2041,11 @@ export const useGameStore = create<GameStore>()(
               ? state.phase
               : state.preGameOverPhase,
           phase: triggerGameOver ? 'game_over' : shouldEnterNightNow ? 'night' : state.phase,
+        };
+        set({
+          ...baseShootPatch,
           ...(shouldEnterNightNow
-            ? {
-                round: nextRound,
-                currentStepIndex: 0,
-                currentNightDraft: createEmptyNightDraft(nextRound),
-                speakingQueue: [],
-                currentSpeakerIndex: 0,
-                speakingMeta: null,
-                remainingSeconds: state.defaultSpeakDurationSec,
-                exilePkCandidates: [],
-                exilePkStage: 'none' as const,
-                exilePkSpeakingOrder: [],
-                exileResolvedToday: null,
-              }
+            ? buildAutoNightTransitionPatch(state, nextRound, baseShootPatch)
             : {}),
         });
       },
@@ -2063,7 +2079,7 @@ export const useGameStore = create<GameStore>()(
             remainingShooters.length === 0 &&
             state.sheriffState.pendingBadgeTransferFrom === null;
           const nextRound = shouldEnterNightNow ? state.round + 1 : state.round;
-          return {
+          const baseSkipPatch: Partial<GameStore> = {
             lastDayActionSnapshot: daySnapshot,
             pendingShooters: remainingShooters,
             enterNightAfterPendingShooters:
@@ -2082,20 +2098,11 @@ export const useGameStore = create<GameStore>()(
                 ? state.phase
                 : state.preGameOverPhase,
             phase: triggerGameOver ? 'game_over' : shouldEnterNightNow ? 'night' : state.phase,
+          };
+          return {
+            ...baseSkipPatch,
             ...(shouldEnterNightNow
-              ? {
-                  round: nextRound,
-                  currentStepIndex: 0,
-                  currentNightDraft: createEmptyNightDraft(nextRound),
-                  speakingQueue: [],
-                  currentSpeakerIndex: 0,
-                  speakingMeta: null,
-                  remainingSeconds: state.defaultSpeakDurationSec,
-                  exilePkCandidates: [],
-                  exilePkStage: 'none' as const,
-                  exilePkSpeakingOrder: [],
-                  exileResolvedToday: null,
-                }
+              ? buildAutoNightTransitionPatch(state, nextRound, baseSkipPatch)
               : {}),
           };
         });
@@ -2574,8 +2581,13 @@ export const useGameStore = create<GameStore>()(
         );
         const swallowedBadge = explodeBadge.swallowed;
         const deferredBadge = explodeBadge.deferred;
-        const synced = finalizeDayDeathSync(state, result.seats);
+        const seatsWithDeferred = mergePendingNightDeaths(
+          result.seats,
+          state.pendingNightAnnouncement,
+        );
+        const synced = finalizeDayDeathSync(state, seatsWithDeferred);
         const nextSheriffState = syncSheriffBadgeOnDeaths(explodeBadge.sheriffState, synced.seats);
+        const preservedShooters = mergePendingShootersQueue(state.pendingShooters, []);
 
         const triggerGameOver = shouldTriggerAutoVictory(
           synced.victory,
@@ -2595,11 +2607,12 @@ export const useGameStore = create<GameStore>()(
           eliminatedSeats: [actorSeat],
         });
 
-        const shouldEnterNightNow =
-          !triggerGameOver && nextSheriffState.pendingBadgeTransferFrom === null;
+        const hasPendingQueue =
+          preservedShooters.length > 0 || nextSheriffState.pendingBadgeTransferFrom !== null;
+        const shouldEnterNightNow = !triggerGameOver && !hasPendingQueue;
         const daySnapshot = captureGameSnapshot(state);
 
-        set({
+        const baseGoodExplodePatch: Partial<GameStore> = {
           lastDayActionSnapshot: daySnapshot,
           seats: synced.seats,
           mechWolfState: result.mechWolfState,
@@ -2611,18 +2624,19 @@ export const useGameStore = create<GameStore>()(
           sheriffState: nextSheriffState,
           dayHistory: nextDayHistory,
           exilePkCandidates: [],
-          pendingShooters: [],
-          enterNightAfterPendingShooters:
-            !triggerGameOver && nextSheriffState.pendingBadgeTransferFrom !== null,
-          round: shouldEnterNightNow ? nextRound : state.round,
-          currentStepIndex: shouldEnterNightNow ? 0 : state.currentStepIndex,
-          currentNightDraft: shouldEnterNightNow
-            ? createEmptyNightDraft(nextRound)
-            : state.currentNightDraft,
+          pendingNightAnnouncement: null,
+          pendingShooters: triggerGameOver ? [] : preservedShooters,
+          enterNightAfterPendingShooters: !triggerGameOver && hasPendingQueue,
           winner: triggerGameOver ? synced.victory.winner : state.winner,
           winReason: triggerGameOver ? synced.victory.winReason : state.winReason,
           preGameOverPhase: triggerGameOver ? 'day_vote' : state.preGameOverPhase,
           phase: triggerGameOver ? 'game_over' : shouldEnterNightNow ? 'night' : state.phase,
+        };
+        set({
+          ...baseGoodExplodePatch,
+          ...(shouldEnterNightNow
+            ? buildAutoNightTransitionPatch(state, nextRound, baseGoodExplodePatch)
+            : {}),
         });
 
         return {
@@ -3365,22 +3379,32 @@ export const useGameStore = create<GameStore>()(
           synced.victory,
           state.forceContinueAfterVictory,
         );
+        const preservedShooters = triggerGameOver
+          ? []
+          : mergePendingShootersQueue(state.pendingShooters, []);
+        const hasPendingQueue =
+          preservedShooters.length > 0 || nextSheriffState.pendingBadgeTransferFrom !== null;
         const daySnapshot = captureGameSnapshot(state);
+
+        const baseSelfExplodePatch: Partial<GameStore> = {
+          lastDayActionSnapshot: daySnapshot,
+          seats: synced.seats,
+          mechWolfState: result.mechWolfState ?? state.mechWolfState,
+          gargoyleState: synced.gargoyleState,
+          pumpkinGhostState: synced.pumpkinGhostState,
+          superGravekeeperState: synced.superGravekeeperState,
+          conversionState: synced.conversionState,
+          thirdPartySpecialState: synced.thirdPartySpecialState,
+          pendingSelfExplodeSeat: null,
+          combatState: nextCombatState,
+          sheriffState: nextSheriffState,
+          dayHistory: nextDayHistory,
+          pendingNightAnnouncement: null,
+        };
 
         if (triggerGameOver) {
           set({
-            lastDayActionSnapshot: daySnapshot,
-            seats: synced.seats,
-            mechWolfState: result.mechWolfState ?? state.mechWolfState,
-            gargoyleState: synced.gargoyleState,
-            pumpkinGhostState: synced.pumpkinGhostState,
-            superGravekeeperState: synced.superGravekeeperState,
-            conversionState: synced.conversionState,
-            thirdPartySpecialState: synced.thirdPartySpecialState,
-            pendingSelfExplodeSeat: null,
-            combatState: nextCombatState,
-            sheriffState: nextSheriffState,
-            dayHistory: nextDayHistory,
+            ...baseSelfExplodePatch,
             pendingShooters: [],
             enterNightAfterPendingShooters: false,
             winner: synced.victory.winner,
@@ -3388,54 +3412,16 @@ export const useGameStore = create<GameStore>()(
             preGameOverPhase: 'day_vote',
             phase: 'game_over',
           });
-        } else if (nextSheriffState.pendingBadgeTransferFrom !== null) {
+        } else if (hasPendingQueue) {
           set({
-            lastDayActionSnapshot: daySnapshot,
-            seats: synced.seats,
-            mechWolfState: result.mechWolfState ?? state.mechWolfState,
-            gargoyleState: synced.gargoyleState,
-            pumpkinGhostState: synced.pumpkinGhostState,
-            superGravekeeperState: synced.superGravekeeperState,
-            conversionState: synced.conversionState,
-            thirdPartySpecialState: synced.thirdPartySpecialState,
-            pendingSelfExplodeSeat: null,
-            combatState: nextCombatState,
-            sheriffState: nextSheriffState,
-            dayHistory: nextDayHistory,
-            pendingNightAnnouncement: null,
-            pendingShooters: [],
+            ...baseSelfExplodePatch,
+            pendingShooters: preservedShooters,
             enterNightAfterPendingShooters: true,
           });
         } else {
           set({
-            lastDayActionSnapshot: daySnapshot,
-            seats: synced.seats,
-            mechWolfState: result.mechWolfState ?? state.mechWolfState,
-            gargoyleState: synced.gargoyleState,
-            pumpkinGhostState: synced.pumpkinGhostState,
-            superGravekeeperState: synced.superGravekeeperState,
-            conversionState: synced.conversionState,
-            thirdPartySpecialState: synced.thirdPartySpecialState,
-            pendingSelfExplodeSeat: null,
-            combatState: nextCombatState,
-            sheriffState: nextSheriffState,
-            dayHistory: nextDayHistory,
-            round: nextRound,
-            dayStage: 'death_announcement',
-            currentStepIndex: 0,
-            currentNightDraft: createEmptyNightDraft(nextRound),
-            speakingQueue: [],
-            currentSpeakerIndex: 0,
-            speakingMeta: null,
-            remainingSeconds: state.defaultSpeakDurationSec,
-            exilePkCandidates: [],
-            exilePkStage: 'none',
-            exilePkSpeakingOrder: [],
-            exileResolvedToday: null,
-            pendingNightAnnouncement: null,
-            pendingShooters: [],
-            enterNightAfterPendingShooters: false,
-            phase: 'night',
+            ...baseSelfExplodePatch,
+            ...buildAutoNightTransitionPatch(state, nextRound, baseSelfExplodePatch),
           });
         }
 
@@ -3519,7 +3505,7 @@ export const useGameStore = create<GameStore>()(
           state.forceContinueAfterVictory,
         );
 
-        const chainedShooter =
+        const chainedShooter: PendingShooter[] =
           !triggerGameOver && result.chainedShootEligibility?.canShoot
             ? [
                 {
@@ -3528,21 +3514,29 @@ export const useGameStore = create<GameStore>()(
                 },
               ]
             : [];
+        const mergedShooters = triggerGameOver
+          ? []
+          : mergePendingShootersQueue(state.pendingShooters, chainedShooter);
 
         const daySnapshot = captureGameSnapshot(state);
+        const baseWwkPatch: Partial<GameStore> = {
+          lastDayActionSnapshot: daySnapshot,
+          seats: synced.seats,
+          mechWolfState: result.mechWolfState,
+          gargoyleState: synced.gargoyleState,
+          pumpkinGhostState: synced.pumpkinGhostState,
+          superGravekeeperState: synced.superGravekeeperState,
+          conversionState: synced.conversionState,
+          thirdPartySpecialState: synced.thirdPartySpecialState,
+          pendingSelfExplodeSeat: null,
+          sheriffState: nextSheriffState,
+          dayHistory: nextDayHistory,
+          pendingNightAnnouncement: null,
+        };
+
         if (triggerGameOver) {
           set({
-            lastDayActionSnapshot: daySnapshot,
-            seats: synced.seats,
-            mechWolfState: result.mechWolfState,
-            gargoyleState: synced.gargoyleState,
-            pumpkinGhostState: synced.pumpkinGhostState,
-            superGravekeeperState: synced.superGravekeeperState,
-            conversionState: synced.conversionState,
-            thirdPartySpecialState: synced.thirdPartySpecialState,
-            pendingSelfExplodeSeat: null,
-            sheriffState: nextSheriffState,
-            dayHistory: nextDayHistory,
+            ...baseWwkPatch,
             pendingShooters: [],
             enterNightAfterPendingShooters: false,
             winner: synced.victory.winner,
@@ -3550,53 +3544,17 @@ export const useGameStore = create<GameStore>()(
             preGameOverPhase: 'day_vote',
             phase: 'game_over',
           });
-        } else if (chainedShooter.length > 0 || nextSheriffState.pendingBadgeTransferFrom !== null) {
-          // 被白狼王自爆帶走者可連鎖開槍或觸發警徽移交：先停留在白天結算完成後自動入夜
+        } else if (mergedShooters.length > 0 || nextSheriffState.pendingBadgeTransferFrom !== null) {
+          // 被白狼王自爆帶走者可連鎖開槍、既有開槍佇列尚未消化、或觸發警徽移交：先停留在白天結算完成後自動入夜
           set({
-            lastDayActionSnapshot: daySnapshot,
-            seats: synced.seats,
-            mechWolfState: result.mechWolfState,
-            gargoyleState: synced.gargoyleState,
-            pumpkinGhostState: synced.pumpkinGhostState,
-            superGravekeeperState: synced.superGravekeeperState,
-            conversionState: synced.conversionState,
-            thirdPartySpecialState: synced.thirdPartySpecialState,
-            pendingSelfExplodeSeat: null,
-            sheriffState: nextSheriffState,
-            dayHistory: nextDayHistory,
-            pendingNightAnnouncement: null,
-            pendingShooters: chainedShooter,
+            ...baseWwkPatch,
+            pendingShooters: mergedShooters,
             enterNightAfterPendingShooters: true,
           });
         } else {
           set({
-            lastDayActionSnapshot: daySnapshot,
-            seats: synced.seats,
-            mechWolfState: result.mechWolfState,
-            gargoyleState: synced.gargoyleState,
-            pumpkinGhostState: synced.pumpkinGhostState,
-            superGravekeeperState: synced.superGravekeeperState,
-            conversionState: synced.conversionState,
-            thirdPartySpecialState: synced.thirdPartySpecialState,
-            pendingSelfExplodeSeat: null,
-            sheriffState: nextSheriffState,
-            dayHistory: nextDayHistory,
-            round: nextRound,
-            dayStage: 'death_announcement',
-            currentStepIndex: 0,
-            currentNightDraft: createEmptyNightDraft(nextRound),
-            speakingQueue: [],
-            currentSpeakerIndex: 0,
-            speakingMeta: null,
-            remainingSeconds: state.defaultSpeakDurationSec,
-            exilePkCandidates: [],
-            exilePkStage: 'none',
-            exilePkSpeakingOrder: [],
-            exileResolvedToday: null,
-            pendingNightAnnouncement: null,
-            pendingShooters: [],
-            enterNightAfterPendingShooters: false,
-            phase: 'night',
+            ...baseWwkPatch,
+            ...buildAutoNightTransitionPatch(state, nextRound, baseWwkPatch),
           });
         }
 
@@ -3913,9 +3871,13 @@ export const useGameStore = create<GameStore>()(
         }
         const nextRound = state.round + 1;
         const nextSheriffState = syncSheriffBadgeOnDeaths(explodeBadge.sheriffState, synced.seats);
-        const shouldEnterNightNow =
-          !triggerGameOver && nextSheriffState.pendingBadgeTransferFrom === null;
-        set({
+        const preservedShooters = triggerGameOver
+          ? []
+          : mergePendingShootersQueue(state.pendingShooters, []);
+        const hasPendingQueue =
+          preservedShooters.length > 0 || nextSheriffState.pendingBadgeTransferFrom !== null;
+        const shouldEnterNightNow = !triggerGameOver && !hasPendingQueue;
+        const baseWolfGirlPatch: Partial<GameStore> = {
           lastDayActionSnapshot: captureGameSnapshot(state),
           seats: synced.seats,
           gargoyleState: synced.gargoyleState,
@@ -3926,29 +3888,18 @@ export const useGameStore = create<GameStore>()(
           sheriffState: nextSheriffState,
           pendingSelfExplodeSeat: null,
           pendingNightAnnouncement: null,
-          enterNightAfterPendingShooters:
-            !triggerGameOver && nextSheriffState.pendingBadgeTransferFrom !== null,
+          pendingShooters: preservedShooters,
+          enterNightAfterPendingShooters: !triggerGameOver && hasPendingQueue,
           dayHistory: nextDayHistory,
           winner: triggerGameOver ? synced.victory.winner : state.winner,
           winReason: triggerGameOver ? synced.victory.winReason : state.winReason,
           preGameOverPhase: triggerGameOver ? 'day_vote' : state.preGameOverPhase,
           phase: triggerGameOver ? 'game_over' : shouldEnterNightNow ? 'night' : state.phase,
+        };
+        set({
+          ...baseWolfGirlPatch,
           ...(shouldEnterNightNow
-            ? {
-                round: nextRound,
-                dayStage: 'death_announcement' as const,
-                currentStepIndex: 0,
-                currentNightDraft: createEmptyNightDraft(nextRound),
-                speakingQueue: [],
-                currentSpeakerIndex: 0,
-                speakingMeta: null,
-                remainingSeconds: state.defaultSpeakDurationSec,
-                exilePkCandidates: [],
-                exilePkStage: 'none' as const,
-                exilePkSpeakingOrder: [],
-                exileResolvedToday: null,
-                pendingShooters: [],
-              }
+            ? buildAutoNightTransitionPatch(state, nextRound, baseWolfGirlPatch)
             : {}),
         });
         return { allowed: true, breakupDeathSeat: res.breakupDeathSeat };
@@ -4063,6 +4014,9 @@ export const useGameStore = create<GameStore>()(
           : finalizeDayDeathSync(state, result.seats);
         const nextSheriffState = syncSheriffBadgeOnDeaths(state.sheriffState, synced.seats);
 
+        const shouldRestoreFromGameOver =
+          result.becameAlive && state.winner !== null && result.victory.winner === null;
+
         set({
           seats: synced.seats,
           mechWolfState: result.mechWolfState,
@@ -4082,7 +4036,15 @@ export const useGameStore = create<GameStore>()(
             eliminatedSeats: result.becameAlive ? [] : [seatNumber],
             outcomeTag: result.becameAlive ? 'manual_revive' : 'manual_eliminate',
           }),
-          ...(result.becameAlive && state.winner ? { winner: null, winReason: null } : {}),
+          ...(shouldRestoreFromGameOver
+            ? {
+                winner: null,
+                winReason: null,
+                ...(state.phase === 'game_over'
+                  ? { phase: state.preGameOverPhase ?? 'day_vote' }
+                  : {}),
+              }
+            : {}),
         });
       },
 

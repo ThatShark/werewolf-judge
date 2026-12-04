@@ -430,6 +430,12 @@ export function syncSheriffBadgeOnDeaths(
       pendingBadgeTransferFrom: state.sheriffSeat,
     };
   }
+  if (sheriff && sheriff.isAlive && state.pendingBadgeTransferFrom === state.sheriffSeat) {
+    return {
+      ...state,
+      pendingBadgeTransferFrom: null,
+    };
+  }
   return state;
 }
 

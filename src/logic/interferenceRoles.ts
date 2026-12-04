@@ -784,12 +784,17 @@ export function isWarWolfImmuneToDeath(seat: PlayerSeat | undefined, reason: Dea
   return GOD_SKILL_DEATH_REASONS.has(reason);
 }
 
-/** 判斷白貓是否觸發首次死亡翻牌免死（已翻牌期間亦免疫任何死亡，直到下次放逐結束） */
+/** 判斷白貓是否觸發首次死亡翻牌免死（已翻牌期間亦免疫任何死亡，直到下次放逐結束；轉化為狼人後失效） */
 export function shouldWhiteCatSurviveDeath(
   seat: PlayerSeat | undefined,
   reason: DeathReason,
 ): { survive: boolean; newlyRevealed: boolean } {
-  if (!seat || seat.roleId !== 'white_cat' || seat.statuses.infectedBySeedWolf) {
+  if (
+    !seat ||
+    seat.roleId !== 'white_cat' ||
+    seat.statuses.infectedBySeedWolf ||
+    seat.statuses.convertedByAwakenedGargoyle
+  ) {
     return { survive: false, newlyRevealed: false };
   }
   if (reason === 'white_cat_delayed_death' || reason === 'manual_judge') {

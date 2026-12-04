@@ -913,6 +913,15 @@ export function resolveDayExile(
           isAlive: false,
           deathReason: 'exiled' as const,
           deathRound: round,
+          statuses: {
+            ...seat.statuses,
+            maskedDelayedDeath: false,
+            oldRascalDelayedDeath: false,
+            baiZeDelayedDeath: false,
+            whiteCatRevealed: false,
+            bloodMoonExileSurvived: false,
+            treasureMasterMaskedExileSurvived: false,
+          },
         }
       : seat,
   );

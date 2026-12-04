@@ -97,58 +97,108 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function fitTextEllipsis(
+interface IntlSegmentData {
+  segment: string;
+}
+
+interface IntlSegmenterInstance {
+  segment(input: string): Iterable<IntlSegmentData>;
+}
+
+type IntlSegmenterConstructor = new (
+  locales?: string | string[],
+  options?: { granularity?: 'grapheme' | 'word' | 'sentence' },
+) => IntlSegmenterInstance;
+
+/**
+ * 將字串安全切分為視覺字元群組（Grapheme Clusters），避免截斷或換行時把 Emoji / Surrogate Pair / ZWJ 序列切爛成孤立代理字元。
+ */
+export function splitGraphemes(text: string): string[] {
+  if (!text) return [];
+  const intlWithSegmenter =
+    typeof Intl !== 'undefined'
+      ? (Intl as typeof Intl & { Segmenter?: IntlSegmenterConstructor })
+      : undefined;
+  if (intlWithSegmenter && typeof intlWithSegmenter.Segmenter === 'function') {
+    const segmenter = new intlWithSegmenter.Segmenter(undefined, { granularity: 'grapheme' });
+    return Array.from(segmenter.segment(text), (seg) => seg.segment);
+  }
+  return Array.from(text);
+}
+
+export function fitTextEllipsis(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
 ): string {
-  if (ctx.measureText(text).width <= maxWidth) return text;
-  let trimmed = text;
-  while (trimmed.length > 1 && ctx.measureText(`${trimmed}…`).width > maxWidth) {
-    trimmed = trimmed.slice(0, -1);
+  if (!text) return '';
+  const safeMaxW = Math.max(1, maxWidth);
+  if (ctx.measureText(text).width <= safeMaxW) return text;
+  const graphemes = splitGraphemes(text);
+  if (graphemes.length === 0) return '';
+  let end = graphemes.length - 1;
+  while (end > 1 && ctx.measureText(`${graphemes.slice(0, end).join('')}…`).width > safeMaxW) {
+    end -= 1;
   }
-  return `${trimmed}…`;
+  if (end <= 0) return '…';
+  return `${graphemes.slice(0, end).join('')}…`;
 }
 
-function wrapTextLines(
+export function wrapTextLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
   maxLines = 2,
 ): string[] {
-  if (ctx.measureText(text).width <= maxWidth) return [text];
+  if (!text) return [''];
+  const safeMaxW = Math.max(1, maxWidth);
+  const safeMaxLines = Math.max(1, maxLines);
+  if (ctx.measureText(text).width <= safeMaxW) return [text];
   const segments = text.split(' / ');
   if (segments.length > 1) {
     const lines: string[] = [];
     let current = '';
-    for (const seg of segments) {
+    for (let i = 0; i < segments.length; i += 1) {
+      const seg = segments[i];
       const candidate = current ? `${current} / ${seg}` : seg;
-      if (ctx.measureText(candidate).width <= maxWidth) {
+      if (ctx.measureText(candidate).width <= safeMaxW) {
         current = candidate;
-      } else {
+      } else if (lines.length < safeMaxLines - 1) {
         if (current) lines.push(current);
         current = seg;
-        if (lines.length >= maxLines - 1) break;
+      } else {
+        current = current ? `${current} / ${segments.slice(i).join(' / ')}` : segments.slice(i).join(' / ');
+        break;
       }
     }
     if (current) lines.push(current);
-    return lines.slice(0, maxLines).map((line) => fitTextEllipsis(ctx, line, maxWidth));
+    return lines.slice(0, safeMaxLines).map((line) => fitTextEllipsis(ctx, line, safeMaxW));
   }
 
+  const graphemes = splitGraphemes(text);
   const lines: string[] = [];
   let current = '';
-  for (const ch of text) {
-    const candidate = current + ch;
-    if (ctx.measureText(candidate).width <= maxWidth) {
+  for (let i = 0; i < graphemes.length; i += 1) {
+    const g = graphemes[i];
+    const candidate = current + g;
+    if (ctx.measureText(candidate).width <= safeMaxW) {
       current = candidate;
+    } else if (lines.length < safeMaxLines - 1) {
+      if (current) {
+        lines.push(current);
+        current = g;
+      } else {
+        lines.push(g);
+        current = '';
+      }
     } else {
-      lines.push(current);
-      current = ch;
-      if (lines.length >= maxLines - 1) break;
+      current += graphemes.slice(i).join('');
+      break;
     }
   }
   if (current) lines.push(current);
-  return lines.slice(0, maxLines).map((line) => fitTextEllipsis(ctx, line, maxWidth));
+  if (lines.length === 0) return [fitTextEllipsis(ctx, text, safeMaxW)];
+  return lines.slice(0, safeMaxLines).map((line) => fitTextEllipsis(ctx, line, safeMaxW));
 }
 
 function drawCellText(
@@ -170,9 +220,11 @@ function drawCellText(
   ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
-  const maxW = Math.max(12, w - padX * 2);
+  const effectivePad = Math.min(padX, Math.max(0, (w - 4) / 2));
+  const maxW = Math.max(4, w - effectivePad * 2);
   const clipped = fitTextEllipsis(ctx, text, maxW);
-  const tx = align === 'left' ? x + padX : align === 'right' ? x + w - padX : x + w / 2;
+  const tx =
+    align === 'left' ? x + effectivePad : align === 'right' ? x + w - effectivePad : x + w / 2;
   ctx.fillText(clipped, tx, y + h / 2);
 }
 
@@ -181,8 +233,15 @@ function drawCellText(
  */
 export function renderGameSummaryCanvas(matrix: GameSummaryMatrix): HTMLCanvasElement {
   const seatCount = Math.max(matrix.players.length, 6);
-  const seatColW = seatCount <= 10 ? 78 : seatCount <= 12 ? 72 : 66;
-  const tableW = LABEL_COL_W + seatCount * seatColW;
+  const baseSeatColW = seatCount <= 10 ? 78 : seatCount <= 12 ? 72 : 66;
+  const maxRoundCols = Math.max(
+    matrix.nightMatrix.rounds.length,
+    matrix.daySummaryColumns.length,
+    1,
+  );
+  const dataAreaW = Math.max(seatCount * baseSeatColW, maxRoundCols * 68);
+  const seatColW = dataAreaW / seatCount;
+  const tableW = LABEL_COL_W + dataAreaW;
   const canvasW = tableW + PADDING * 2;
 
   const hasSubNotes = matrix.players.some((p) => p.subNote.length > 0);
@@ -260,28 +319,34 @@ export function renderGameSummaryCanvas(matrix: GameSummaryMatrix): HTMLCanvasEl
   ctx.lineWidth = 1;
   ctx.stroke();
 
+  // 獲勝陣營膠囊徽章（先計算右側徽章寬度，再依剩餘空間裁切板子標題防重疊）
+  const badgeColors = getWinnerBadgeColors(matrix.header.winnerTone);
+  ctx.font = `700 14px ${FONT_SANS}`;
+  const badgeTextW = ctx.measureText(matrix.header.winnerLabel).width;
+  const badgeW = Math.min(Math.max(98, badgeTextW + 28), Math.max(98, tableW * 0.42));
+  const badgeH = 34;
+  const badgeX = x0 + tableW - badgeW - 16;
+  const badgeY = y + (headerH - badgeH) / 2;
+
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.font = `700 19px ${FONT_SANS}`;
   ctx.fillStyle = COLORS.textPrimary;
+  const titleMaxW = Math.max(40, badgeX - (x0 + 18) - 12);
   ctx.fillText(
-    fitTextEllipsis(ctx, matrix.header.boardTitle, tableW - 180),
+    fitTextEllipsis(ctx, matrix.header.boardTitle, titleMaxW),
     x0 + 18,
     y + 24,
   );
 
   ctx.font = `500 12px ${FONT_MONO}`;
   ctx.fillStyle = COLORS.textSecondary;
-  ctx.fillText(matrix.header.dateTimeText, x0 + 18, y + 47);
+  ctx.fillText(
+    fitTextEllipsis(ctx, matrix.header.dateTimeText, titleMaxW),
+    x0 + 18,
+    y + 47,
+  );
 
-  // 獲勝陣營膠囊徽章
-  const badgeColors = getWinnerBadgeColors(matrix.header.winnerTone);
-  ctx.font = `700 14px ${FONT_SANS}`;
-  const badgeTextW = ctx.measureText(matrix.header.winnerLabel).width;
-  const badgeW = Math.max(98, badgeTextW + 28);
-  const badgeH = 34;
-  const badgeX = x0 + tableW - badgeW - 16;
-  const badgeY = y + (headerH - badgeH) / 2;
   drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 8);
   ctx.fillStyle = badgeColors.bg;
   ctx.fill();
@@ -691,7 +756,8 @@ export function renderGameSummaryCanvas(matrix: GameSummaryMatrix): HTMLCanvasEl
         ctx.fillStyle = isNone ? COLORS.textDim : COLORS.textPrimary;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const lines = wrapTextLines(ctx, val, Math.max(24, dayColW - 10), 2);
+        const safeWrapMaxW = Math.max(8, dayColW - Math.min(10, Math.max(0, dayColW - 8)));
+        const lines = wrapTextLines(ctx, val, safeWrapMaxW, 2);
         if (lines.length === 1) {
           ctx.fillText(lines[0], cx + dayColW / 2, y + rowHeight / 2);
         } else {

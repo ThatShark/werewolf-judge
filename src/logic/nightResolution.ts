@@ -355,11 +355,13 @@ function killSeat(
     );
   }
 
-  // 蒙面人（或當晚切換為蒙面人的盜寶大師）夜間遭毒／攝／狼刀時進入負傷延遲死亡狀態，當晚不死
+  // 蒙面人（或當晚切換為蒙面人的盜寶大師）夜間遭毒／攝／狼刀時進入負傷延遲死亡狀態，當晚不死（已被轉化為狼人則失效）
   const isMaskedActive =
-    existing.roleId === 'masked_villager' ||
-    (existing.roleId === 'treasure_master' &&
-      treasureMasterState?.currentNightCardRoleId === 'masked_villager');
+    !existing.statuses.infectedBySeedWolf &&
+    !existing.statuses.convertedByAwakenedGargoyle &&
+    (existing.roleId === 'masked_villager' ||
+      (existing.roleId === 'treasure_master' &&
+        treasureMasterState?.currentNightCardRoleId === 'masked_villager'));
 
   if (isMaskedActive && MASKED_DELAYABLE_NIGHT_REASONS.has(reason)) {
     if (!maskedDelayedSeats.includes(seatNumber)) {
@@ -387,6 +389,15 @@ function killSeat(
           isAlive: false,
           deathReason: reason,
           deathRound: round,
+          statuses: {
+            ...seat.statuses,
+            maskedDelayedDeath: false,
+            oldRascalDelayedDeath: false,
+            baiZeDelayedDeath: false,
+            whiteCatRevealed: false,
+            bloodMoonExileSurvived: false,
+            treasureMasterMaskedExileSurvived: false,
+          },
         }
       : seat,
   );
@@ -2143,18 +2154,32 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     );
   }
 
-  if (nextTreasureMasterState.pendingExileDeathNextNight && aliveTreasureMaster?.isAlive) {
+  if (nextTreasureMasterState.pendingExileDeathNextNight) {
     nextTreasureMasterState.pendingExileDeathNextNight = false;
-    doKill(aliveTreasureMaster.seatNumber, 'treasure_master_exile_delayed');
+    if (aliveTreasureMaster?.isAlive) {
+      doKill(aliveTreasureMaster.seatNumber, 'treasure_master_exile_delayed');
+    }
+    updatedSeats = updatedSeats.map((s) =>
+      s.statuses.treasureMasterMaskedExileSurvived
+        ? { ...s, statuses: { ...s.statuses, treasureMasterMaskedExileSurvived: false } }
+        : s,
+    );
   }
 
-  // 血月使徒最後一狼被放逐免死：隔夜復仇刀後正式出局
+  // 血月使徒最後一狼被放逐免死：隔夜復仇刀後正式出局（若提前出局則僅清除殘留旗標，絕不重複觸發死訊）
   const survivedBloodMoon = updatedSeats.find(
     (s) => s.isAlive && s.roleId === 'blood_moon_apostle' && s.statuses.bloodMoonExileSurvived,
   );
-  if (survivedBloodMoon) {
+  if (survivedBloodMoon || nextCombatState.bloodMoonPendingExileDeathNextNight) {
     nextCombatState.bloodMoonPendingExileDeathNextNight = false;
-    doKill(survivedBloodMoon.seatNumber, 'blood_moon_exile_delayed');
+    if (survivedBloodMoon) {
+      doKill(survivedBloodMoon.seatNumber, 'blood_moon_exile_delayed');
+    }
+    updatedSeats = updatedSeats.map((s) =>
+      s.statuses.bloodMoonExileSurvived
+        ? { ...s, statuses: { ...s.statuses, bloodMoonExileSurvived: false } }
+        : s,
+    );
   }
 
   // 第 3 批狼陣營額外刀口（刺客刺殺／狼鴉之爪無敵刀／狼弟覺醒無敵刀／大灰狼單刀／大野狼額外刀／阿努比斯天平／典獄長交易）
@@ -3280,23 +3305,36 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     }
   }
 
-  // 鏽劍騎士被狼刀殺死下一晚天亮，左邊最近存活狼人死亡
+  // 鏽劍騎士被狼刀殺死下一晚天亮，左邊最近存活狼人死亡（若已復活或遭轉化為狼人則不觸發）
   if (
     nextCombatState.rustySwordKilledRound !== null &&
     round === nextCombatState.rustySwordKilledRound + 1 &&
     !nextCombatState.rustySwordTriggered
   ) {
     nextCombatState.rustySwordTriggered = true;
-    const leftWolf = findRustySwordCounterTarget(updatedSeats);
-    if (leftWolf) {
-      doKill(leftWolf.seatNumber, 'rusty_sword_counter');
+    const rskSeat = updatedSeats.find((s) => s.roleId === 'rusty_sword_knight');
+    const rskStillDeadGood =
+      rskSeat &&
+      !rskSeat.isAlive &&
+      !rskSeat.statuses.infectedBySeedWolf &&
+      !rskSeat.statuses.convertedByAwakenedGargoyle;
+    if (rskStillDeadGood) {
+      const leftWolf = findRustySwordCounterTarget(updatedSeats);
+      if (leftWolf) {
+        doKill(leftWolf.seatNumber, 'rusty_sword_counter');
+      }
     }
   }
-  const rskDeath = deaths.find(
-    (d) =>
-      d.reason === 'wolf_kill' &&
-      updatedSeats.find((s) => s.seatNumber === d.seat)?.roleId === 'rusty_sword_knight',
-  );
+  const rskDeath = deaths.find((d) => {
+    if (d.reason !== 'wolf_kill') return false;
+    const seat = updatedSeats.find((s) => s.seatNumber === d.seat);
+    return Boolean(
+      seat &&
+        seat.roleId === 'rusty_sword_knight' &&
+        !seat.statuses.infectedBySeedWolf &&
+        !seat.statuses.convertedByAwakenedGargoyle,
+    );
+  });
   if (rskDeath && nextCombatState.rustySwordKilledRound === null) {
     nextCombatState.rustySwordKilledRound = round;
   }
@@ -3828,18 +3866,24 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
       nextThirdPartySpecialState.evilMerchantPoisonHolderSeat = draft.evilMerchantTarget;
     }
   }
-  if (
-    draft.evilMerchantPoisonActionTarget != null &&
-    nextThirdPartySpecialState.evilMerchantPoisonHolderSeat != null &&
-    draft.evilMerchantPoisonActionTarget !==
-      nextThirdPartySpecialState.evilMerchantPoisonHolderSeat
-  ) {
-    const pTarget = draft.evilMerchantPoisonActionTarget;
-    if (!isDreamProtected(pTarget) && !isSpecialNightImmune(pTarget)) {
-      doKill(pTarget, 'evil_merchant_poison');
+  if (nextThirdPartySpecialState.evilMerchantPoisonHolderSeat != null) {
+    const holderSeat = initialSeats.find(
+      (s) => s.seatNumber === nextThirdPartySpecialState.evilMerchantPoisonHolderSeat,
+    );
+    if (!holderSeat || !holderSeat.isAlive) {
+      // 持毒者已提前出局，自動作廢該毒藥
+      nextThirdPartySpecialState.evilMerchantPoisonHolderSeat = null;
+    } else if (
+      draft.evilMerchantPoisonActionTarget != null &&
+      draft.evilMerchantPoisonActionTarget !== holderSeat.seatNumber
+    ) {
+      const pTarget = draft.evilMerchantPoisonActionTarget;
+      if (!isDreamProtected(pTarget) && !isSpecialNightImmune(pTarget)) {
+        doKill(pTarget, 'evil_merchant_poison');
+      }
+      nextThirdPartySpecialState.evilMerchantPoisonHolderSeat = null;
+      nextThirdPartySpecialState.evilMerchantDisabled = true;
     }
-    nextThirdPartySpecialState.evilMerchantPoisonHolderSeat = null;
-    nextThirdPartySpecialState.evilMerchantDisabled = true;
   }
   nextThirdPartySpecialState.evilMerchantLastDayNoGunWolfDied = false;
 
@@ -4006,14 +4050,15 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     updatedSeats = updatedSeats.map((s) => (s.statuses.muted ? { ...s, statuses: { ...s.statuses, muted: false } } : s));
   }
 
-  // 8.68i 白澤神職繼承人夜死延遲至下一白天放逐投票結束後（若為最後一神則不延遲）
+  // 8.68i 白澤神職繼承人夜死延遲至下一白天放逐投票結束後（若為最後一神或已轉化為狼人則不延遲）
   if (
     nextThirdPartySpecialState.baiZeHeirRoleType === 'god' &&
     nextThirdPartySpecialState.baiZeHeirSeat != null
   ) {
     const heirSeatNum = nextThirdPartySpecialState.baiZeHeirSeat;
+    const heirSeatObj = updatedSeats.find((s) => s.seatNumber === heirSeatNum);
     const heirDeathIdx = deaths.findIndex((d) => d.seat === heirSeatNum);
-    if (heirDeathIdx !== -1) {
+    if (heirDeathIdx !== -1 && heirSeatObj && !isSeatWolfFaction(heirSeatObj)) {
       const otherAliveGods = updatedSeats.some(
         (s) =>
           s.isAlive &&

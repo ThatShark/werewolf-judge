@@ -431,12 +431,19 @@ export function resolvePufferfishExplode(
   };
 }
 
-/** 老流氓被毒／被獵人射殺時延遲至第二天發言後出局 */
+/** 老流氓被毒／被獵人射殺時延遲至第二天發言後出局（轉化為狼人後失效） */
 export function isOldRascalDelayableDeath(
   seat: PlayerSeat | undefined,
   reason: DeathReason,
 ): boolean {
-  if (!seat || seat.roleId !== 'old_rascal' || seat.statuses.infectedBySeedWolf) return false;
+  if (
+    !seat ||
+    seat.roleId !== 'old_rascal' ||
+    seat.statuses.infectedBySeedWolf ||
+    seat.statuses.convertedByAwakenedGargoyle
+  ) {
+    return false;
+  }
   return (
     reason === 'witch_poison' ||
     reason === 'awakened_witch_poison' ||

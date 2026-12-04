@@ -211,7 +211,13 @@ class TtsEngine {
     let utteranceRef: SpeechSynthesisUtterance | null = null;
     try {
       resumeSharedAudioContext();
-      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+      const hadCancel = Boolean(
+        window.speechSynthesis.speaking || window.speechSynthesis.pending,
+      );
+      if (hadCancel) {
         window.speechSynthesis.cancel();
       }
       const rate = Math.min(2.0, Math.max(0.5, options.rate ?? 1.0));
@@ -235,17 +241,36 @@ class TtsEngine {
 
       // Watchdog 超時保險：依字數與語速估算上限，避免 iOS Safari 遺失 onend 卡死倒數
       const watchdogMs = Math.max(3500, Math.min(20000, Math.round((cleaned.length * 450) / rate) + 2500));
-      this.watchdogTimerId = setTimeout(() => {
-        this.watchdogTimerId = null;
+      const startSpeaking = () => {
+        if (token !== this.sequenceToken) return;
         try {
-          window.speechSynthesis?.cancel();
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+          this.watchdogTimerId = setTimeout(() => {
+            this.watchdogTimerId = null;
+            try {
+              window.speechSynthesis?.cancel();
+            } catch {
+              // 忽略清理卡死語音佇列時的異常
+            }
+            finishOnce();
+          }, watchdogMs);
+          window.speechSynthesis.speak(utterance);
         } catch {
-          // 忽略清理卡死語音佇列時的異常
+          finishOnce();
         }
-        finishOnce();
-      }, watchdogMs);
+      };
 
-      window.speechSynthesis.speak(utterance);
+      // 若剛呼叫過 cancel()，延遲 30ms 再 speak() 以避免 iOS WebKit 將新語音一併吞掉
+      if (hadCancel) {
+        this.warmupTimerId = setTimeout(() => {
+          this.warmupTimerId = null;
+          startSpeaking();
+        }, 30);
+      } else {
+        startSpeaking();
+      }
     } catch {
       finishOnce();
     }

@@ -27,8 +27,6 @@ function App() {
   const round = useGameStore((s) => s.round);
   const selectedBoardId = useGameStore((s) => s.selectedBoardId);
   const currentStepIndex = useGameStore((s) => s.currentStepIndex);
-  const currentNightDraft = useGameStore((s) => s.currentNightDraft);
-  const pendingSelfExplodeSeat = useGameStore((s) => s.pendingSelfExplodeSeat);
   const hostMode = useGameStore((s) => s.hostMode);
   const nightHistory = useGameStore((s) => s.nightHistory);
   const dayHistory = useGameStore((s) => s.dayHistory);
@@ -159,7 +157,7 @@ function App() {
             onOpenRestart={() => setRestartOpen(true)}
           />
 
-          <main className="safe-pb mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col overflow-hidden px-3 py-2 md:max-w-2xl">
+          <main className="safe-pb mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col overflow-hidden px-3 py-2 [--safe-pad-b:0.5rem] md:max-w-2xl">
             {renderMainContent()}
           </main>
         </>
@@ -179,15 +177,6 @@ function App() {
         onClose={() => setHistoryOpen(false)}
         nightHistory={nightHistory}
         dayHistory={dayHistory}
-        inProgressNight={
-          phase === 'night' && hostMode.judgeMode === 'physical_judge'
-            ? {
-                round,
-                draft: currentNightDraft,
-                pendingSelfExplodeSeat,
-              }
-            : null
-        }
       />
 
       <RestartModal

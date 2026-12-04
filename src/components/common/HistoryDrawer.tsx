@@ -5,7 +5,6 @@ import { formatChineseDay, formatChineseNight, shouldMaskHistoryRoles } from '..
 import type {
   ConversionRuntimeState,
   DayHistoryEntry,
-  NightActionDraft,
   NightHistoryEntry,
   PlayerSeat,
 } from '../../logic/types';
@@ -64,11 +63,39 @@ interface HistoryDrawerProps {
   onClose: () => void;
   nightHistory: NightHistoryEntry[];
   dayHistory: DayHistoryEntry[];
-  inProgressNight?: {
-    round: number;
-    draft: NightActionDraft;
-    pendingSelfExplodeSeat: number | null;
-  } | null;
+}
+
+function InProgressNightSection({
+  round,
+  renderAnnotatedText,
+}: {
+  round: number;
+  renderAnnotatedText: (text: string) => ReactNode;
+}) {
+  const currentNightDraft = useGameStore((s) => s.currentNightDraft);
+  const pendingSelfExplodeSeat = useGameStore((s) => s.pendingSelfExplodeSeat);
+  const liveLines = formatNightActionLogs(
+    currentNightDraft,
+    undefined,
+    pendingSelfExplodeSeat,
+  );
+
+  return (
+    <section className="border-l-2 border-sheriff py-3 pl-3">
+      <h3 className="text-[12px] font-semibold tabular-nums text-sheriff">
+        {formatChineseNight(round)}（進行中）
+      </h3>
+      {liveLines.length === 0 ? (
+        <p className="mt-1 text-[12px] text-muted">尚未確認行動目標。</p>
+      ) : (
+        <ul className="mt-1.5 space-y-1 text-[14px] text-primary tabular-nums">
+          {liveLines.map((line, idx) => (
+            <li key={idx}>• {renderAnnotatedText(line)}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 export function HistoryDrawer({
@@ -76,11 +103,11 @@ export function HistoryDrawer({
   onClose,
   nightHistory,
   dayHistory,
-  inProgressNight,
 }: HistoryDrawerProps) {
   const [selectedRound, setSelectedRound] = useState<'all' | number>('all');
   const [showSeatSummary, setShowSeatSummary] = useState(true);
   const [exportingImage, setExportingImage] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [summaryImage, setSummaryImage] = useState<GeneratedSummaryImage | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
 
@@ -105,6 +132,7 @@ export function HistoryDrawer({
   const handleExportSummaryImage = async () => {
     if (exportingImage || !canExportImage) return;
     setExportingImage(true);
+    setExportError(null);
     try {
       const generated = await generateGameSummaryImage(
         {
@@ -124,6 +152,12 @@ export function HistoryDrawer({
       );
       setSummaryImage(generated);
       setPreviewOpen(true);
+    } catch (err) {
+      setExportError(
+        err instanceof Error && err.message
+          ? `產生復盤圖片失敗：${err.message}`
+          : '產生復盤圖片失敗，請稍後再試。',
+      );
     } finally {
       setExportingImage(false);
     }
@@ -171,14 +205,8 @@ export function HistoryDrawer({
     });
   };
 
-  const liveLines =
-    !isRoleMasked && inProgressNight
-      ? formatNightActionLogs(
-          inProgressNight.draft,
-          undefined,
-          inProgressNight.pendingSelfExplodeSeat,
-        )
-      : [];
+  const showInProgressNight =
+    open && !isRoleMasked && phase === 'night' && hostMode.judgeMode === 'physical_judge';
 
   return (
     <>
@@ -193,6 +221,11 @@ export function HistoryDrawer({
             >
               {exportingImage ? '正在產生復盤圖片…' : '匯出復盤表格圖（PNG）'}
             </button>
+          )}
+          {exportError && (
+            <div className="border-l-2 border-wolf bg-wolf-tint px-3 py-1.5 text-[12px] font-medium text-wolf">
+              {exportError}
+            </div>
           )}
 
           {/* 頂部座位身分總覽（線上語音法官進行中或傳閱階段自動隱藏以防底牌外洩） */}
@@ -276,24 +309,14 @@ export function HistoryDrawer({
         )}
 
         <div className="divide-y divide-subtle">
-          {!isRoleMasked && inProgressNight && selectedRound === 'all' && (
-            <section className="border-l-2 border-sheriff py-3 pl-3">
-              <h3 className="text-[12px] font-semibold tabular-nums text-sheriff">
-                {formatChineseNight(inProgressNight.round)}（進行中）
-              </h3>
-              {liveLines.length === 0 ? (
-                <p className="mt-1 text-[12px] text-muted">尚未確認行動目標。</p>
-              ) : (
-                <ul className="mt-1.5 space-y-1 text-[14px] text-primary tabular-nums">
-                  {liveLines.map((line, idx) => (
-                    <li key={idx}>• {renderAnnotatedText(line)}</li>
-                  ))}
-                </ul>
-              )}
-            </section>
+          {showInProgressNight && selectedRound === 'all' && (
+            <InProgressNightSection
+              round={round}
+              renderAnnotatedText={renderAnnotatedText}
+            />
           )}
 
-          {maxRound === 0 && (isRoleMasked || !inProgressNight) ? (
+          {maxRound === 0 && !showInProgressNight ? (
             <p className="py-6 text-center text-[14px] text-muted">尚無對局操作紀錄。</p>
           ) : (
             visibleRounds.map((round) => {

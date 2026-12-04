@@ -390,15 +390,21 @@ export function SpeakingTimerPanel() {
           <button
             type="button"
             disabled={
-              speakingQueue.length === 0 || currentSpeakerIndex >= speakingQueue.length - 1
+              speakingQueue.length === 0 || currentSpeakerIndex >= speakingQueue.length
             }
             onClick={() => {
               setTimerRunning(false);
               nextSpeaker();
             }}
-            className="tap min-h-12 rounded-md border border-strong bg-elevated px-3 text-[12px] font-semibold text-primary hover:opacity-90 disabled:cursor-not-allowed disabled:border-subtle disabled:bg-canvas disabled:text-muted disabled:opacity-40"
+            className={`tap min-h-12 rounded-md border px-3 text-[12px] font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:border-subtle disabled:bg-canvas disabled:text-muted disabled:opacity-40 ${
+              speakingQueue.length > 0 && currentSpeakerIndex === speakingQueue.length - 1
+                ? 'border-good-border bg-good-tint text-good'
+                : 'border-strong bg-elevated text-primary'
+            }`}
           >
-            下一位 →
+            {speakingQueue.length > 0 && currentSpeakerIndex === speakingQueue.length - 1
+              ? '完成本輪發言 ✓'
+              : '下一位 →'}
           </button>
         </div>
       </div>

@@ -90,7 +90,7 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+        <div className="safe-pb min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3 [--safe-pad-b:0.75rem]">
           {victoryPreview.winner && (
             <div className="space-y-2 border-l-2 border-sheriff bg-sheriff-tint px-3 py-2.5">
               <div className="text-[12px] font-semibold text-sheriff">

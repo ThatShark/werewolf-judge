@@ -550,6 +550,17 @@ function hasWhiteNightEnvoy(state: Pick<GameStore, 'selectedBoardId' | 'seats'>)
   ].some((slot) => slot.roleId === 'white_night_envoy');
 }
 
+function hasSequencePrince(state: Pick<GameStore, 'selectedBoardId' | 'seats'>): boolean {
+  if (state.seats.some((s) => s.roleId === 'sequence_prince')) return true;
+  const board = getBoardById(state.selectedBoardId);
+  if (!board) return false;
+  return [
+    ...board.composition.wolf,
+    ...board.composition.good,
+    ...(board.composition.thirdParty ?? []),
+  ].some((slot) => slot.roleId === 'sequence_prince');
+}
+
 function captureGameSnapshot(state: GameStore): GameSnapshotData {
   const raw: GameSnapshotData = {
     phase: state.phase,
@@ -4157,11 +4168,15 @@ export const useGameStore = create<GameStore>()(
       partialize: (state) => {
         const {
           lastDayActionSnapshot: _skipDaySnap,
-          nightStartSnapshot: _skipNightSnap,
-          preExileSnapshot: _skipPreExileSnap,
+          nightStartSnapshot,
+          preExileSnapshot,
           ...persisted
         } = state;
-        return persisted;
+        return {
+          ...persisted,
+          nightStartSnapshot: hasWhiteNightEnvoy(state) ? nightStartSnapshot : null,
+          preExileSnapshot: hasSequencePrince(state) ? preExileSnapshot : null,
+        };
       },
       merge: (persistedState, currentState) => {
         const persisted = (persistedState ?? {}) as Partial<GameStore>;
@@ -4211,6 +4226,9 @@ export const useGameStore = create<GameStore>()(
             : null,
           nightStartSnapshot: normalizeSnapshotSeats(persisted.nightStartSnapshot),
           preExileSnapshot: normalizeSnapshotSeats(persisted.preExileSnapshot),
+          exilePkCandidates: persisted.exilePkCandidates ?? [],
+          exilePkStage: persisted.exilePkStage ?? 'none',
+          exilePkSpeakingOrder: persisted.exilePkSpeakingOrder ?? [],
           exileResolvedToday: persisted.exileResolvedToday ?? null,
           forceContinueAfterVictory: persisted.forceContinueAfterVictory ?? false,
           preGameOverPhase: persisted.preGameOverPhase ?? null,

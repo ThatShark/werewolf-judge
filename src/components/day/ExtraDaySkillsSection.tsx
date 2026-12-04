@@ -32,7 +32,9 @@ const DEFAULT_FINAL_BATCH_STATE = Object.freeze(createInitialFinalBatchState());
 export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectionProps) {
   const round = useGameStore((s) => s.round);
   const selectedBoardId = useGameStore((s) => s.selectedBoardId);
+  const hostMode = useGameStore((s) => s.hostMode);
   const seats = useGameStore((s) => s.seats);
+  const isOnlineJudge = hostMode.judgeMode === 'online_judge';
   const conversionState = useGameStore((s) => s.conversionState ?? DEFAULT_CONVERSION_STATE);
   const thirdPartySpecialState = useGameStore(
     (s) => s.thirdPartySpecialState ?? DEFAULT_THIRD_PARTY_STATE,
@@ -109,6 +111,7 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
         .filter((s): s is (typeof seats)[number] => Boolean(s)),
     [thirdPartySpecialState.pandoraGiftHistory, seats],
   );
+  const [hopeLightActorSeat, setHopeLightActorSeat] = useState<number | null>(null);
   const [hopeLightNotice, setHopeLightNotice] = useState<string | null>(null);
 
   // 3. 狼女孩白天自爆
@@ -116,6 +119,7 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
     () => seats.find((s) => s.isAlive && s.roleId === 'wolf_girl') ?? null,
     [seats],
   );
+  const [wolfGirlActorSeat, setWolfGirlActorSeat] = useState<number | null>(null);
   const [wolfGirlNotice, setWolfGirlNotice] = useState<string | null>(null);
 
   // 4. 延遲死亡列
@@ -347,25 +351,39 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
       {pandoraGunHolders.length > 0 && (
         <div className="space-y-2 py-3">
           <div className="text-[14px] font-semibold text-third">潘朵拉白天手槍</div>
-          <div className="flex flex-wrap gap-1.5">
-            {pandoraGunHolders.map((h) => (
-              <button
-                key={h.seatNumber}
-                type="button"
-                onClick={() => setGunHolderSeat(h.seatNumber)}
-                className={`min-h-10 rounded-md px-2.5 text-[12px] font-semibold tabular-nums ${
-                  (gunHolderSeat ?? pandoraGunHolders[0].seatNumber) === h.seatNumber
-                    ? 'border-selected-third bg-third-tint text-third'
-                    : 'border border-subtle bg-canvas text-secondary'
-                }`}
-              >
-                持槍 {formatSeatNum(h.seatNumber)}
-              </button>
-            ))}
+          {isOnlineJudge && <div className="text-[12px] text-secondary">1. 選擇持槍座號</div>}
+          <div className={isOnlineJudge ? 'grid grid-cols-4 gap-1.5' : 'flex flex-wrap gap-1.5'}>
+            {(isOnlineJudge ? aliveSeats : pandoraGunHolders).map((h) => {
+              const selectedHolder = isOnlineJudge
+                ? gunHolderSeat
+                : (gunHolderSeat ?? pandoraGunHolders[0].seatNumber);
+              return (
+                <button
+                  key={h.seatNumber}
+                  type="button"
+                  onClick={() => {
+                    setGunHolderSeat(h.seatNumber);
+                    if (gunTargetSeat === h.seatNumber) setGunTargetSeat(null);
+                  }}
+                  className={`min-h-10 rounded-md px-2.5 text-[12px] font-semibold tabular-nums ${
+                    selectedHolder === h.seatNumber
+                      ? 'border-selected-third bg-third-tint text-third'
+                      : 'border border-subtle bg-canvas text-secondary'
+                  }`}
+                >
+                  {isOnlineJudge ? formatSeatNum(h.seatNumber) : `持槍 ${formatSeatNum(h.seatNumber)}`}
+                </button>
+              );
+            })}
           </div>
+          {isOnlineJudge && <div className="text-[12px] text-secondary">2. 選擇開槍目標</div>}
           <div className="grid grid-cols-4 gap-1.5">
             {aliveSeats
-              .filter((s) => s.seatNumber !== (gunHolderSeat ?? pandoraGunHolders[0].seatNumber))
+              .filter(
+                (s) =>
+                  s.seatNumber !==
+                  (isOnlineJudge ? gunHolderSeat : (gunHolderSeat ?? pandoraGunHolders[0].seatNumber)),
+              )
               .map((s) => (
                 <button
                   key={s.seatNumber}
@@ -384,15 +402,22 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
           </div>
           <button
             type="button"
-            disabled={disabled || gunTargetSeat === null}
+            disabled={
+              disabled ||
+              gunTargetSeat === null ||
+              (isOnlineJudge && gunHolderSeat === null)
+            }
             onClick={() => {
-              const holder = gunHolderSeat ?? pandoraGunHolders[0].seatNumber;
-              if (gunTargetSeat === null) return;
+              const holder = isOnlineJudge
+                ? gunHolderSeat
+                : (gunHolderSeat ?? pandoraGunHolders[0].seatNumber);
+              if (holder === null || gunTargetSeat === null) return;
               const res = usePandoraDayGun(holder, gunTargetSeat);
               if (!res.allowed) {
                 setGunNotice(res.reason ?? '開槍失敗');
               } else {
                 setGunNotice(`${formatSeatNum(holder)} 號擊殺 ${formatSeatNum(gunTargetSeat)} 號。`);
+                setGunHolderSeat(null);
                 setGunTargetSeat(null);
               }
             }}
@@ -436,7 +461,7 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
               </div>
               <div className="grid grid-cols-4 gap-1.5">
                 {aliveSeats
-                  .filter((s) => s.seatNumber !== alivePandora.seatNumber)
+                  .filter((s) => isOnlineJudge || s.seatNumber !== alivePandora.seatNumber)
                   .map((s) => (
                     <button
                       key={s.seatNumber}
@@ -489,32 +514,76 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
       {hopeLightHolders.length > 0 && (
         <div className="space-y-2 py-3">
           <div className="text-[14px] font-semibold text-sheriff">希望之光</div>
-          {hopeLightHolders.map((holder) => (
-            <div key={holder.seatNumber} className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-medium text-primary tabular-nums">
-                持有者：{formatSeatNum(holder.seatNumber)} 號
-              </span>
+          {isOnlineJudge ? (
+            <>
+              <div className="text-[12px] text-secondary">選擇發動座號</div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {aliveSeats.map((s) => (
+                  <button
+                    key={s.seatNumber}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => setHopeLightActorSeat(s.seatNumber)}
+                    className={`min-h-10 rounded-md text-[12px] font-semibold tabular-nums ${
+                      hopeLightActorSeat === s.seatNumber
+                        ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
+                        : 'border border-subtle bg-canvas text-secondary'
+                    }`}
+                  >
+                    {formatSeatNum(s.seatNumber)}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
-                disabled={disabled}
+                disabled={disabled || hopeLightActorSeat === null}
                 onClick={() => {
-                  const res = usePandoraHopeLight(holder.seatNumber);
+                  if (hopeLightActorSeat === null) return;
+                  const res = usePandoraHopeLight(hopeLightActorSeat);
                   if (!res.allowed) {
                     setHopeLightNotice(res.reason ?? '無法使用希望之光');
                   } else {
                     setHopeLightNotice(
                       res.triggeredWinner
-                        ? `${formatSeatNum(holder.seatNumber)} 號啟動希望之光獲勝！`
-                        : `${formatSeatNum(holder.seatNumber)} 號已發動希望之光，尚未達最後一人條件。`,
+                        ? `${formatSeatNum(hopeLightActorSeat)} 號啟動希望之光獲勝！`
+                        : `${formatSeatNum(hopeLightActorSeat)} 號已發動希望之光，尚未達最後一人條件。`,
                     );
+                    setHopeLightActorSeat(null);
                   }
                 }}
-                className="min-h-11 rounded-md bg-sheriff px-3 text-[12px] font-semibold text-inverse disabled:opacity-40"
+                className="min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
               >
                 發動希望之光
               </button>
-            </div>
-          ))}
+            </>
+          ) : (
+            hopeLightHolders.map((holder) => (
+              <div key={holder.seatNumber} className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-medium text-primary tabular-nums">
+                  持有者：{formatSeatNum(holder.seatNumber)} 號
+                </span>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    const res = usePandoraHopeLight(holder.seatNumber);
+                    if (!res.allowed) {
+                      setHopeLightNotice(res.reason ?? '無法使用希望之光');
+                    } else {
+                      setHopeLightNotice(
+                        res.triggeredWinner
+                          ? `${formatSeatNum(holder.seatNumber)} 號啟動希望之光獲勝！`
+                          : `${formatSeatNum(holder.seatNumber)} 號已發動希望之光，尚未達最後一人條件。`,
+                      );
+                    }
+                  }}
+                  className="min-h-11 rounded-md bg-sheriff px-3 text-[12px] font-semibold text-inverse disabled:opacity-40"
+                >
+                  發動希望之光
+                </button>
+              </div>
+            ))
+          )}
           {hopeLightNotice && (
             <div className="border-l-2 border-sheriff pl-3 text-[12px] text-sheriff">
               {hopeLightNotice}
@@ -526,24 +595,66 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
       {/* 3. 狼女孩白天自爆 */}
       {aliveWolfGirl && (
         <div className="space-y-2 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[14px] font-semibold text-sheriff tabular-nums">
-              狼女孩自爆（{formatSeatNum(aliveWolfGirl.seatNumber)} 號）
-            </span>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                const res = wolfGirlExplode(aliveWolfGirl.seatNumber);
-                if (!res.allowed) {
-                  setWolfGirlNotice(res.reason ?? '無法自爆');
-                }
-              }}
-              className="min-h-11 rounded-md bg-wolf px-3 text-[12px] font-semibold text-primary disabled:opacity-40"
-            >
-              自爆入夜
-            </button>
-          </div>
+          {isOnlineJudge ? (
+            <>
+              <div className="text-[14px] font-semibold text-sheriff">狼女孩自爆</div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {aliveSeats.map((s) => (
+                  <button
+                    key={s.seatNumber}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      setWolfGirlNotice(null);
+                      setWolfGirlActorSeat(s.seatNumber);
+                    }}
+                    className={`min-h-10 rounded-md text-[12px] font-semibold tabular-nums ${
+                      wolfGirlActorSeat === s.seatNumber
+                        ? 'border-selected-wolf bg-wolf-tint text-wolf'
+                        : 'border border-subtle bg-canvas text-secondary'
+                    }`}
+                  >
+                    {formatSeatNum(s.seatNumber)}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={disabled || wolfGirlActorSeat === null}
+                onClick={() => {
+                  if (wolfGirlActorSeat === null) return;
+                  const res = wolfGirlExplode(wolfGirlActorSeat);
+                  if (!res.allowed) {
+                    setWolfGirlNotice(res.reason ?? '該座位並非存活狼女孩，無法自爆');
+                  } else {
+                    setWolfGirlActorSeat(null);
+                  }
+                }}
+                className="min-h-12 w-full rounded-md bg-wolf px-4 text-[14px] font-semibold text-primary disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
+              >
+                確認狼女孩自爆入夜
+              </button>
+            </>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[14px] font-semibold text-sheriff tabular-nums">
+                狼女孩自爆（{formatSeatNum(aliveWolfGirl.seatNumber)} 號）
+              </span>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  const res = wolfGirlExplode(aliveWolfGirl.seatNumber);
+                  if (!res.allowed) {
+                    setWolfGirlNotice(res.reason ?? '無法自爆');
+                  }
+                }}
+                className="min-h-11 rounded-md bg-wolf px-3 text-[12px] font-semibold text-primary disabled:opacity-40"
+              >
+                自爆入夜
+              </button>
+            </div>
+          )}
           {wolfGirlNotice && (
             <div className="border-l-2 border-wolf pl-3 text-[12px] text-wolf">{wolfGirlNotice}</div>
           )}
@@ -651,7 +762,7 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
         <div className="space-y-2 py-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[14px] font-semibold text-third">白澤指定繼承人</span>
-            {thirdPartySpecialState.baiZeHeirSeat != null && (
+            {!isOnlineJudge && thirdPartySpecialState.baiZeHeirSeat != null && (
               <span className="text-[12px] font-semibold text-sheriff tabular-nums">
                 目前：{formatSeatNum(thirdPartySpecialState.baiZeHeirSeat)} 號
               </span>
@@ -659,7 +770,7 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
           </div>
           <div className="grid grid-cols-4 gap-1.5">
             {aliveSeats
-              .filter((s) => s.seatNumber !== aliveBaiZe.seatNumber)
+              .filter((s) => isOnlineJudge || s.seatNumber !== aliveBaiZe.seatNumber)
               .map((s) => (
                 <button
                   key={s.seatNumber}
@@ -704,7 +815,9 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
         <div className="space-y-2 py-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[14px] font-semibold text-wolf">
-              河豚翻牌爆破（{formatSeatNum(alivePufferfish.seatNumber)} 號）
+              {isOnlineJudge
+                ? '河豚翻牌爆破'
+                : `河豚翻牌爆破（${formatSeatNum(alivePufferfish.seatNumber)} 號）`}
             </span>
             <span className="text-[12px] text-secondary tabular-nums">
               已選 {pufferVoterSeats.length} 位投票者
@@ -712,7 +825,7 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
           </div>
           <div className="grid grid-cols-4 gap-1.5">
             {aliveSeats
-              .filter((s) => s.seatNumber !== alivePufferfish.seatNumber)
+              .filter((s) => isOnlineJudge || s.seatNumber !== alivePufferfish.seatNumber)
               .map((s) => {
                 const picked = pufferVoterSeats.includes(s.seatNumber);
                 return (
@@ -846,7 +959,9 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
         <div className="space-y-2 py-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[14px] font-semibold text-sheriff">
-              偵探翻牌／處決（{formatSeatNum(aliveDetective.seatNumber)} 號）
+              {isOnlineJudge
+                ? '偵探翻牌／處決'
+                : `偵探翻牌／處決（${formatSeatNum(aliveDetective.seatNumber)} 號）`}
             </span>
             {!finalBatchState.detectiveRevealedToday && (
               <button
@@ -866,7 +981,7 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
           </div>
           <div className="grid grid-cols-4 gap-1.5">
             {aliveSeats
-              .filter((s) => s.seatNumber !== aliveDetective.seatNumber)
+              .filter((s) => isOnlineJudge || s.seatNumber !== aliveDetective.seatNumber)
               .map((s) => (
                 <button
                   key={s.seatNumber}
@@ -914,7 +1029,9 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
       {hasContrarianPanel && aliveContrarian && (
         <div className="space-y-2 py-3">
           <div className="text-[14px] font-semibold text-third">
-            槓精開槓（{formatSeatNum(aliveContrarian.seatNumber)} 號）
+            {isOnlineJudge
+              ? '槓精開槓'
+              : `槓精開槓（${formatSeatNum(aliveContrarian.seatNumber)} 號）`}
           </div>
           <div className="flex gap-1.5">
             {[
@@ -937,7 +1054,7 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
           </div>
           <div className="grid grid-cols-4 gap-1.5">
             {aliveSeats
-              .filter((s) => s.seatNumber !== aliveContrarian.seatNumber)
+              .filter((s) => isOnlineJudge || s.seatNumber !== aliveContrarian.seatNumber)
               .map((s) => (
                 <button
                   key={s.seatNumber}
@@ -988,7 +1105,9 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
         <div className="space-y-2 py-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[14px] font-semibold text-good">
-              定序王子重投（{formatSeatNum(aliveSequencePrince.seatNumber)} 號）
+              {isOnlineJudge
+                ? '定序王子重投'
+                : `定序王子重投（${formatSeatNum(aliveSequencePrince.seatNumber)} 號）`}
             </span>
             <button
               type="button"
@@ -1015,7 +1134,9 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
         <div className="space-y-2 py-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[14px] font-semibold text-sheriff">
-              白夜使者時間回溯（{formatSeatNum(aliveWhiteNightEnvoy.seatNumber)} 號）
+              {isOnlineJudge
+                ? '白夜使者時間回溯'
+                : `白夜使者時間回溯（${formatSeatNum(aliveWhiteNightEnvoy.seatNumber)} 號）`}
             </span>
             <button
               type="button"

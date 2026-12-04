@@ -26,7 +26,7 @@ export function RestartModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/78 p-4 sm:items-center"
+      className="safe-pb fixed inset-0 z-50 flex items-end justify-center bg-black/78 p-4 [--safe-pad-b:1rem] sm:items-center"
       role="dialog"
       aria-modal="true"
       onClick={handleClose}

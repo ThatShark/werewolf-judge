@@ -212,4 +212,48 @@ describe('外科手術式修補驗證（單步回溯、警徽優先入夜、開�
     expect(after.seats.find((s) => s.seatNumber === 9)?.isAlive).toBe(false);
     expect(after.seats.find((s) => s.seatNumber === 5)?.nickname).toBe('警上新暱稱');
   });
+
+  it('partialize 僅在含白夜使者／定序王子時保留關鍵回溯快照，且 merge 自動補齊舊存檔 exilePkSpeakingOrder', async () => {
+    setupClassic12Physical();
+    // 經典板無白夜使者／定序王子：preExileSnapshot 不寫入 localStorage
+    useGameStore.setState({
+      phase: 'day_vote',
+      dayStage: 'exile_vote',
+    });
+    useGameStore.getState().exilePlayer(9);
+    const savedClassicRaw = storageMap.get('werewolf-judge-storage');
+    expect(savedClassicRaw).toBeTruthy();
+    const savedClassic = JSON.parse(savedClassicRaw!) as {
+      state: Record<string, unknown>;
+    };
+    expect(savedClassic.state.lastDayActionSnapshot).toBeUndefined();
+    expect(savedClassic.state.preExileSnapshot).toBeNull();
+
+    // 場上有定序王子時：preExileSnapshot 會保留於 localStorage 避免重整失效
+    const seatsWithPrince = useGameStore.getState().seats.map((s) =>
+      s.seatNumber === 8 ? { ...s, roleId: 'sequence_prince' } : s,
+    );
+    useGameStore.setState({
+      seats: seatsWithPrince,
+      exileResolvedToday: null,
+      phase: 'day_vote',
+      dayStage: 'exile_vote',
+    });
+    useGameStore.getState().exilePlayer(10);
+    const savedPrince = JSON.parse(storageMap.get('werewolf-judge-storage')!) as {
+      state: Record<string, unknown>;
+    };
+    expect(savedPrince.state.preExileSnapshot).not.toBeNull();
+
+    // 模擬舊版 localStorage 缺少 exilePkSpeakingOrder：rehydrate 後應自動補齊為 []
+    const legacyPayload = JSON.parse(storageMap.get('werewolf-judge-storage')!) as {
+      state: Record<string, unknown>;
+      version?: number;
+    };
+    delete legacyPayload.state.exilePkSpeakingOrder;
+    storageMap.set('werewolf-judge-storage', JSON.stringify(legacyPayload));
+    await useGameStore.persist.rehydrate();
+    expect(Array.isArray(useGameStore.getState().exilePkSpeakingOrder)).toBe(true);
+    expect(useGameStore.getState().exilePkSpeakingOrder).toEqual([]);
+  });
 });

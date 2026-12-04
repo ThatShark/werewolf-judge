@@ -49,12 +49,16 @@ export function DayBurstSkillsPanel({
   // 愚言家／鐵好人翻牌自曝
   const [selectedGoodExplodeSeat, setSelectedGoodExplodeSeat] = useState<number | null>(null);
   const [confirmGoodExplodeOpen, setConfirmGoodExplodeOpen] = useState(false);
+  const [goodExplodeError, setGoodExplodeError] = useState<string | null>(null);
 
   // 白狼王自爆帶人
+  const [selectedWwkActorSeat, setSelectedWwkActorSeat] = useState<number | null>(null);
   const [selectedWwkTarget, setSelectedWwkTarget] = useState<number | null>(null);
   const [confirmWwkOpen, setConfirmWwkOpen] = useState(false);
+  const [wwkError, setWwkError] = useState<string | null>(null);
 
   // 騎士決鬥
+  const [selectedKnightActorSeat, setSelectedKnightActorSeat] = useState<number | null>(null);
   const [selectedKnightTarget, setSelectedKnightTarget] = useState<number | null>(null);
   const [confirmKnightOpen, setConfirmKnightOpen] = useState(false);
   const [knightNotice, setKnightNotice] = useState<string | null>(null);
@@ -95,9 +99,9 @@ export function DayBurstSkillsPanel({
   // 計算整合抽屜內可用技能總數
   const availableSkillCount = useMemo(() => {
     let count = 0;
-    if (!isOnlineJudge && aliveKnight && !knightDuelUsed && !electionActive) count += 1;
-    if (!isOnlineJudge && !inExileVoteStage && aliveWhiteWolfKing) count += 1;
-    if (!isOnlineJudge && aliveGoodExploders.length > 0) count += 1;
+    if (aliveKnight && !knightDuelUsed && !electionActive) count += 1;
+    if (!inExileVoteStage && aliveWhiteWolfKing) count += 1;
+    if (aliveGoodExploders.length > 0) count += 1;
     if (isJackSecondIdentityBoard(seats, selectedBoardId ?? undefined)) count += 1;
     if (
       thirdPartySpecialState &&
@@ -170,6 +174,13 @@ export function DayBurstSkillsPanel({
     combatState,
     conversionState,
   ]);
+
+  const effectiveKnightActorSeat = isOnlineJudge
+    ? selectedKnightActorSeat
+    : (aliveKnight?.seatNumber ?? null);
+  const effectiveWwkActorSeat = isOnlineJudge
+    ? selectedWwkActorSeat
+    : (aliveWhiteWolfKing?.seatNumber ?? null);
 
   const selectedExplodeObj = seats.find((s) => s.seatNumber === selectedExplodeSeat);
   const selectedGoodExplodeObj = seats.find((s) => s.seatNumber === selectedGoodExplodeSeat);
@@ -287,13 +298,15 @@ export function DayBurstSkillsPanel({
       >
         <div className="divide-y divide-subtle">
           {/* 騎士翻牌決鬥 */}
-          {!isOnlineJudge && aliveKnight && !knightDuelUsed && (
+          {aliveKnight && !knightDuelUsed && (
             <div className="space-y-2 py-3">
               <div className="flex items-center justify-between">
                 <span className="text-[14px] font-semibold text-good">騎士翻牌決鬥</span>
-                <span className="text-[12px] tabular-nums text-secondary">
-                  騎士 {formatSeatNum(aliveKnight.seatNumber)} 號
-                </span>
+                {!isOnlineJudge && (
+                  <span className="text-[12px] tabular-nums text-secondary">
+                    騎士 {formatSeatNum(aliveKnight.seatNumber)} 號
+                  </span>
+                )}
               </div>
               {electionActive ? (
                 <div className="border-l-2 border-sheriff bg-sheriff-tint px-3 py-2 text-[12px] text-sheriff">
@@ -301,9 +314,49 @@ export function DayBurstSkillsPanel({
                 </div>
               ) : (
                 <>
+                  {isOnlineJudge && (
+                    <div className="space-y-1">
+                      <div className="text-[12px] text-secondary">1. 選擇發動騎士座號</div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {aliveSeats.map((seat) => {
+                          const active = selectedKnightActorSeat === seat.seatNumber;
+                          return (
+                            <button
+                              key={seat.seatNumber}
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => {
+                                setKnightNotice(null);
+                                setSelectedKnightActorSeat((prev) =>
+                                  prev === seat.seatNumber ? null : seat.seatNumber,
+                                );
+                                if (selectedKnightTarget === seat.seatNumber) {
+                                  setSelectedKnightTarget(null);
+                                }
+                              }}
+                              className={`min-h-11 rounded-md text-[14px] font-semibold tabular-nums transition ${
+                                active
+                                  ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
+                                  : 'border border-subtle bg-canvas text-secondary'
+                              }`}
+                            >
+                              {formatSeatNum(seat.seatNumber)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                  {isOnlineJudge && (
+                    <div className="text-[12px] text-secondary">2. 選擇決鬥目標</div>
+                  )}
                   <div className="grid grid-cols-4 gap-1.5">
                     {aliveSeats
-                      .filter((s) => s.seatNumber !== aliveKnight.seatNumber)
+                      .filter((s) =>
+                        isOnlineJudge
+                          ? s.seatNumber !== selectedKnightActorSeat
+                          : s.seatNumber !== aliveKnight.seatNumber,
+                      )
                       .map((seat) => {
                         const active = selectedKnightTarget === seat.seatNumber;
                         return (
@@ -311,11 +364,12 @@ export function DayBurstSkillsPanel({
                             key={seat.seatNumber}
                             type="button"
                             disabled={disabled}
-                            onClick={() =>
+                            onClick={() => {
+                              setKnightNotice(null);
                               setSelectedKnightTarget((prev) =>
                                 prev === seat.seatNumber ? null : seat.seatNumber,
-                              )
-                            }
+                              );
+                            }}
                             className={`min-h-11 rounded-md text-[14px] font-semibold tabular-nums transition ${
                               active
                                 ? 'border-selected-good bg-good-tint text-good'
@@ -329,13 +383,19 @@ export function DayBurstSkillsPanel({
                   </div>
                   <button
                     type="button"
-                    disabled={disabled || selectedKnightTarget === null}
+                    disabled={
+                      disabled ||
+                      effectiveKnightActorSeat === null ||
+                      selectedKnightTarget === null
+                    }
                     onClick={() => setConfirmKnightOpen(true)}
                     className="min-h-12 w-full rounded-md bg-good px-4 text-[14px] font-semibold text-inverse disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
                   >
-                    {selectedKnightTargetObj
-                      ? `決鬥 ${formatSeatNum(selectedKnightTargetObj.seatNumber)} 號`
-                      : '選擇決鬥目標'}
+                    {effectiveKnightActorSeat !== null && selectedKnightTargetObj
+                      ? `${formatSeatNum(effectiveKnightActorSeat)} 號決鬥 ${formatSeatNum(selectedKnightTargetObj.seatNumber)} 號`
+                      : isOnlineJudge && effectiveKnightActorSeat === null
+                        ? '請先選擇騎士座號'
+                        : '選擇決鬥目標'}
                   </button>
                 </>
               )}
@@ -343,17 +403,59 @@ export function DayBurstSkillsPanel({
           )}
 
           {/* 白狼王自爆帶人（投票階段禁用） */}
-          {!isOnlineJudge && !inExileVoteStage && aliveWhiteWolfKing && (
+          {!inExileVoteStage && aliveWhiteWolfKing && (
             <div className="space-y-2 py-3">
               <div className="flex items-center justify-between">
                 <span className="text-[14px] font-semibold text-wolf">白狼王自爆帶人</span>
-                <span className="text-[12px] tabular-nums text-secondary">
-                  {formatSeatNum(aliveWhiteWolfKing.seatNumber)} 號
-                </span>
+                {!isOnlineJudge && (
+                  <span className="text-[12px] tabular-nums text-secondary">
+                    {formatSeatNum(aliveWhiteWolfKing.seatNumber)} 號
+                  </span>
+                )}
               </div>
+              {isOnlineJudge && (
+                <div className="space-y-1">
+                  <div className="text-[12px] text-secondary">1. 選擇白狼王座號</div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {aliveSeats.map((seat) => {
+                      const active = selectedWwkActorSeat === seat.seatNumber;
+                      return (
+                        <button
+                          key={seat.seatNumber}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => {
+                            setWwkError(null);
+                            setSelectedWwkActorSeat((prev) =>
+                              prev === seat.seatNumber ? null : seat.seatNumber,
+                            );
+                            if (selectedWwkTarget === seat.seatNumber) {
+                              setSelectedWwkTarget(null);
+                            }
+                          }}
+                          className={`min-h-11 rounded-md text-[14px] font-semibold tabular-nums transition ${
+                            active
+                              ? 'border-selected-sheriff bg-sheriff-tint text-sheriff'
+                              : 'border border-subtle bg-canvas text-secondary'
+                          }`}
+                        >
+                          {formatSeatNum(seat.seatNumber)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              {isOnlineJudge && (
+                <div className="text-[12px] text-secondary">2. 選擇帶走目標（可不選空爆）</div>
+              )}
               <div className="grid grid-cols-4 gap-1.5">
                 {aliveSeats
-                  .filter((s) => s.seatNumber !== aliveWhiteWolfKing.seatNumber)
+                  .filter((s) =>
+                    isOnlineJudge
+                      ? s.seatNumber !== selectedWwkActorSeat
+                      : s.seatNumber !== aliveWhiteWolfKing.seatNumber,
+                  )
                   .map((seat) => {
                     const active = selectedWwkTarget === seat.seatNumber;
                     return (
@@ -361,11 +463,12 @@ export function DayBurstSkillsPanel({
                         key={seat.seatNumber}
                         type="button"
                         disabled={disabled}
-                        onClick={() =>
+                        onClick={() => {
+                          setWwkError(null);
                           setSelectedWwkTarget((prev) =>
                             prev === seat.seatNumber ? null : seat.seatNumber,
-                          )
-                        }
+                          );
+                        }}
                         className={`min-h-11 rounded-md text-[14px] font-semibold tabular-nums transition ${
                           active
                             ? 'border-selected-wolf bg-wolf-tint text-wolf'
@@ -377,36 +480,44 @@ export function DayBurstSkillsPanel({
                     );
                   })}
               </div>
+              {wwkError && (
+                <div className="border-l-2 border-wolf bg-wolf-tint px-3 py-1.5 text-[12px] text-wolf">
+                  {wwkError}
+                </div>
+              )}
               <button
                 type="button"
-                disabled={disabled}
+                disabled={disabled || effectiveWwkActorSeat === null}
                 onClick={() => setConfirmWwkOpen(true)}
-                className="min-h-12 w-full rounded-md bg-wolf px-4 text-[14px] font-semibold text-primary disabled:opacity-40"
+                className="min-h-12 w-full rounded-md bg-wolf px-4 text-[14px] font-semibold text-primary disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
               >
-                {selectedWwkTargetObj
-                  ? `自爆並帶走 ${formatSeatNum(selectedWwkTargetObj.seatNumber)} 號`
-                  : '白狼王空爆入夜'}
+                {effectiveWwkActorSeat === null
+                  ? '請先選擇白狼王座號'
+                  : selectedWwkTargetObj
+                    ? `自爆並帶走 ${formatSeatNum(selectedWwkTargetObj.seatNumber)} 號`
+                    : '白狼王空爆入夜'}
               </button>
             </div>
           )}
 
           {/* 愚言家／鐵好人翻牌自曝 */}
-          {!isOnlineJudge && aliveGoodExploders.length > 0 && (
+          {aliveGoodExploders.length > 0 && (
             <div className="space-y-2 py-3">
               <span className="text-[14px] font-semibold text-good">愚言家／鐵好人翻牌自曝</span>
-              <div className="flex flex-wrap gap-1.5">
-                {aliveGoodExploders.map((seat) => {
+              <div className={isOnlineJudge ? 'grid grid-cols-4 gap-1.5' : 'flex flex-wrap gap-1.5'}>
+                {(isOnlineJudge ? aliveSeats : aliveGoodExploders).map((seat) => {
                   const active = selectedGoodExplodeSeat === seat.seatNumber;
                   return (
                     <button
                       key={seat.seatNumber}
                       type="button"
                       disabled={disabled}
-                      onClick={() =>
+                      onClick={() => {
+                        setGoodExplodeError(null);
                         setSelectedGoodExplodeSeat((prev) =>
                           prev === seat.seatNumber ? null : seat.seatNumber,
-                        )
-                      }
+                        );
+                      }}
                       className={`min-h-11 rounded-md px-3 text-[14px] font-semibold tabular-nums ${
                         active
                           ? 'border-selected-good bg-good-tint text-good'
@@ -418,6 +529,11 @@ export function DayBurstSkillsPanel({
                   );
                 })}
               </div>
+              {goodExplodeError && (
+                <div className="border-l-2 border-wolf bg-wolf-tint px-3 py-1.5 text-[12px] text-wolf">
+                  {goodExplodeError}
+                </div>
+              )}
               <button
                 type="button"
                 disabled={selectedGoodExplodeSeat === null || disabled}
@@ -466,22 +582,35 @@ export function DayBurstSkillsPanel({
       />
 
       <ConfirmModal
-        open={!isOnlineJudge && confirmWwkOpen && aliveWhiteWolfKing !== null}
+        open={confirmWwkOpen && effectiveWwkActorSeat !== null}
         title="確認白狼王自爆"
         description={
-          aliveWhiteWolfKing
+          effectiveWwkActorSeat !== null
             ? selectedWwkTargetObj
-              ? `${aliveWhiteWolfKing.seatNumber} 號白狼王自爆帶走 ${formatSeatDisplay(selectedWwkTargetObj)}${explodeBadgeNotice}。`
-              : `${aliveWhiteWolfKing.seatNumber} 號白狼王空爆入夜${explodeBadgeNotice}。`
+              ? `${formatSeatNum(effectiveWwkActorSeat)} 號白狼王自爆帶走 ${formatSeatDisplay(selectedWwkTargetObj)}${explodeBadgeNotice}。`
+              : `${formatSeatNum(effectiveWwkActorSeat)} 號白狼王空爆入夜${explodeBadgeNotice}。`
             : undefined
         }
         confirmLabel="確認自爆"
         tone="danger"
         onConfirm={() => {
-          if (aliveWhiteWolfKing) {
-            whiteWolfKingExplode(aliveWhiteWolfKing.seatNumber, selectedWwkTarget);
-            setSelectedWwkTarget(null);
-            setSkillsDrawerOpen(false);
+          if (effectiveWwkActorSeat !== null) {
+            resumeSharedAudioContext();
+            if (isOnlineJudge) {
+              ttsEngine.unlockAudio();
+              if (onlineJudgeSettings.ttsEnabled) {
+                ttsEngine.startKeepAlive();
+              }
+            }
+            const res = whiteWolfKingExplode(effectiveWwkActorSeat, selectedWwkTarget);
+            if (!res.allowed) {
+              setWwkError(res.reason ?? '該座位並非存活白狼王，無法自爆');
+            } else {
+              setWwkError(null);
+              setSelectedWwkActorSeat(null);
+              setSelectedWwkTarget(null);
+              setSkillsDrawerOpen(false);
+            }
           }
           setConfirmWwkOpen(false);
         }}
@@ -489,7 +618,7 @@ export function DayBurstSkillsPanel({
       />
 
       <ConfirmModal
-        open={!isOnlineJudge && confirmGoodExplodeOpen && selectedGoodExplodeObj !== undefined}
+        open={confirmGoodExplodeOpen && selectedGoodExplodeObj !== undefined}
         title="確認翻牌自曝"
         description={
           selectedGoodExplodeObj
@@ -500,9 +629,21 @@ export function DayBurstSkillsPanel({
         tone="primary"
         onConfirm={() => {
           if (selectedGoodExplodeSeat !== null) {
-            goodSelfExplode(selectedGoodExplodeSeat);
-            setSelectedGoodExplodeSeat(null);
-            setSkillsDrawerOpen(false);
+            resumeSharedAudioContext();
+            if (isOnlineJudge) {
+              ttsEngine.unlockAudio();
+              if (onlineJudgeSettings.ttsEnabled) {
+                ttsEngine.startKeepAlive();
+              }
+            }
+            const res = goodSelfExplode(selectedGoodExplodeSeat);
+            if (!res.allowed) {
+              setGoodExplodeError(res.reason ?? '該座位無法發動翻牌自曝');
+            } else {
+              setGoodExplodeError(null);
+              setSelectedGoodExplodeSeat(null);
+              setSkillsDrawerOpen(false);
+            }
           }
           setConfirmGoodExplodeOpen(false);
         }}
@@ -511,31 +652,33 @@ export function DayBurstSkillsPanel({
 
       <ConfirmModal
         open={
-          !isOnlineJudge &&
           confirmKnightOpen &&
-          aliveKnight !== null &&
+          effectiveKnightActorSeat !== null &&
           selectedKnightTargetObj !== undefined
         }
         title="確認騎士決鬥"
         description={
-          aliveKnight && selectedKnightTargetObj
-            ? `${aliveKnight.seatNumber} 號決鬥 ${formatSeatDisplay(selectedKnightTargetObj)}。`
+          effectiveKnightActorSeat !== null && selectedKnightTargetObj
+            ? `${formatSeatNum(effectiveKnightActorSeat)} 號決鬥 ${formatSeatDisplay(selectedKnightTargetObj)}。`
             : undefined
         }
         confirmLabel="確認決鬥"
         tone="primary"
         onConfirm={() => {
-          if (aliveKnight && selectedKnightTarget !== null) {
-            const res = knightDuel(aliveKnight.seatNumber, selectedKnightTarget);
+          if (effectiveKnightActorSeat !== null && selectedKnightTarget !== null) {
+            const res = knightDuel(effectiveKnightActorSeat, selectedKnightTarget);
             if (!res.allowed) {
               setKnightNotice(res.reason ?? '決鬥失敗');
-            } else if (!res.targetWasWolf) {
-              setKnightNotice(
-                `${formatSeatNum(selectedKnightTarget)} 號為好人，騎士以死謝罪，繼續白天。`,
-              );
+            } else {
+              if (!res.targetWasWolf) {
+                setKnightNotice(
+                  `${formatSeatNum(selectedKnightTarget)} 號為好人，騎士以死謝罪，繼續白天。`,
+                );
+              }
+              setSelectedKnightActorSeat(null);
+              setSelectedKnightTarget(null);
+              setSkillsDrawerOpen(false);
             }
-            setSelectedKnightTarget(null);
-            setSkillsDrawerOpen(false);
           }
           setConfirmKnightOpen(false);
         }}

@@ -9,6 +9,22 @@ import {
   getRoleBadgeClasses,
 } from '../common/displayHelpers';
 
+function extractCoreRoleSummary(description?: string): string | null {
+  if (!description) return null;
+  const cleaned = description
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((line) => line.replace(/^[-•*]\s*/, '').trim())
+    .filter(Boolean)
+    .join(' ');
+  if (!cleaned) return null;
+  const firstSentenceEnd = cleaned.indexOf('。');
+  if (firstSentenceEnd !== -1 && firstSentenceEnd <= 72) {
+    return cleaned.slice(0, firstSentenceEnd + 1);
+  }
+  return cleaned.length > 64 ? `${cleaned.slice(0, 64)}…` : cleaned;
+}
+
 export function PassAndRevealScreen() {
   const seats = useGameStore((s) => s.seats);
   const hostMode = useGameStore((s) => s.hostMode);
@@ -45,6 +61,11 @@ export function PassAndRevealScreen() {
   const allConfirmed =
     seats.length > 0 && confirmedSeats.length >= seats.length && !overrideSeatNumber;
   const activeRole = activeSeat ? getRoleById(activeSeat.roleId) : undefined;
+  const activeSecondRole = activeSeat?.secondRoleId
+    ? getRoleById(activeSeat.secondRoleId)
+    : undefined;
+  const activeRoleSummary = extractCoreRoleSummary(activeRole?.description);
+  const activeSecondRoleSummary = extractCoreRoleSummary(activeSecondRole?.description);
 
   const handleConfirmAndHide = () => {
     if (!activeSeat) return;
@@ -168,28 +189,59 @@ export function PassAndRevealScreen() {
             </button>
           </div>
         ) : activeSeat ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-strong bg-surface p-6 text-center">
-            <div className="flex items-center gap-2 text-[12px] tabular-nums text-secondary">
-              <span>{formatSeatNum(activeSeat.seatNumber)} 號</span>
-              {activeRole && (
-                <span
-                  className={`rounded-md border px-2 py-0.5 font-semibold ${getRoleBadgeClasses(activeRole.id)}`}
-                >
-                  {formatFactionLabel(activeRole.faction)}
-                </span>
-              )}
-            </div>
+          <div className="flex h-full max-h-[440px] flex-col justify-between rounded-lg border border-strong bg-surface p-6 text-center">
+            <div className="flex flex-1 flex-col items-center justify-center">
+              <div className="flex flex-wrap items-center justify-center gap-1.5 text-[12px] tabular-nums text-secondary">
+                <span>{formatSeatNum(activeSeat.seatNumber)} 號</span>
+                {activeSeat.gender && (
+                  <span className="rounded-md border border-subtle bg-canvas px-2 py-0.5 font-semibold text-primary">
+                    {activeSeat.gender === 'male' ? '男' : '女'}
+                  </span>
+                )}
+                {activeRole && (
+                  <span
+                    className={`rounded-md border px-2 py-0.5 font-semibold ${getRoleBadgeClasses(activeRole.id)}`}
+                  >
+                    {formatFactionLabel(activeRole.faction)}
+                  </span>
+                )}
+              </div>
 
-            <div className="mt-4 text-[36px] font-bold leading-tight tracking-tight text-primary">
-              {activeRole?.name ?? activeSeat.roleId ?? '未分配'}
+              <div className="mt-3 text-[36px] font-bold leading-tight tracking-tight text-primary">
+                {activeRole?.name ?? activeSeat.roleId ?? '未分配'}
+              </div>
+
+              {activeRoleSummary && (
+                <p className="mt-2.5 max-w-xs text-[13px] leading-5 text-secondary">
+                  {activeRoleSummary}
+                </p>
+              )}
+
+              {activeSecondRole && (
+                <div className="mt-3 w-full max-w-xs rounded-md border border-third-border bg-third-tint px-3 py-2 text-center">
+                  <div className="flex items-center justify-center gap-1.5 text-[12px] font-semibold text-third">
+                    <span>第二身分</span>
+                    <span
+                      className={`rounded-md border px-1.5 py-0.5 text-[12px] font-semibold ${getRoleBadgeClasses(activeSecondRole.id)}`}
+                    >
+                      {activeSecondRole.name}
+                    </span>
+                  </div>
+                  {activeSecondRoleSummary && (
+                    <p className="mt-1 text-[12px] leading-4 text-secondary">
+                      {activeSecondRoleSummary}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             <button
               type="button"
               onClick={handleConfirmAndHide}
-              className="mt-6 min-h-12 w-full max-w-xs rounded-md bg-sheriff px-6 text-[14px] font-semibold text-inverse transition hover:opacity-90"
+              className="tap mt-5 min-h-12 w-full rounded-md border border-good-border bg-good-tint px-6 text-[14px] font-semibold text-good transition hover:opacity-90"
             >
-              確認並隱藏
+              我已記住底牌 · 確認並隱藏
             </button>
           </div>
         ) : null}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ambientAudioEngine } from '../../audio/ambientAudioEngine';
 import { ttsEngine } from '../../audio/ttsEngine';
 import { getBoardById } from '../../data/boards';
@@ -302,9 +302,12 @@ export function NightConsoleScreen() {
   const [confirmFinishOpen, setConfirmFinishOpen] = useState(false);
   const [earlyVictoryFinishPending, setEarlyVictoryFinishPending] = useState(false);
   const [confirmWitchPotionOpen, setConfirmWitchPotionOpen] = useState(false);
+  const [confirmPrevStepOpen, setConfirmPrevStepOpen] = useState(false);
   const [seatDrawerOpen, setSeatDrawerOpen] = useState(false);
   const [scriptDrawerOpen, setScriptDrawerOpen] = useState(false);
   const [flashcardData, setFlashcardData] = useState<InfoFlashcardData | null>(null);
+  const earlyFinishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const earlyFinishingRef = useRef(false);
 
   // 線上法官防窺過渡狀態機（含每晚開頭「天黑請閉眼」、輪流認附加身分、閉眼→睜眼緩衝與結尾倒數）
   const closeToOpenDelay = onlineJudgeSettings.closeToOpenDelaySeconds ?? 3;
@@ -518,6 +521,10 @@ export function NightConsoleScreen() {
   // 元件卸載時停止語音與 iOS 音訊通道保活
   useEffect(() => {
     return () => {
+      if (earlyFinishTimerRef.current !== null) {
+        clearTimeout(earlyFinishTimerRef.current);
+        earlyFinishTimerRef.current = null;
+      }
       ttsEngine.cancel();
       ttsEngine.stopKeepAlive();
     };
@@ -2617,6 +2624,15 @@ export function NightConsoleScreen() {
     if (isInfoRevealStep && hasRevealableSelection && !revealConfirmed) {
       commitCurrentStepDraft();
       setRevealConfirmed(true);
+      return;
+    }
+
+    // 女巫使用解藥或毒藥為不可逆操作：送出前先跳出二次確認彈窗
+    if (
+      currentStep.actionType === 'witch_action' &&
+      (pendingUseAntidote || pendingTarget !== null)
+    ) {
+      setConfirmWitchPotionOpen(true);
       return;
     }
 
@@ -4926,7 +4942,7 @@ export function NightConsoleScreen() {
           <button
             type="button"
             disabled={isFirstStep}
-            onClick={handlePrevNightStep}
+            onClick={() => setConfirmPrevStepOpen(true)}
             aria-label="上一步"
             className={`min-h-12 min-w-12 shrink-0 rounded-md border px-3 text-[14px] font-semibold transition ${
               isFirstStep
@@ -5038,14 +5054,29 @@ export function NightConsoleScreen() {
         </div>
       </SlideDrawer>
 
+      {/* 夜間返回上一步二次確認彈窗（防誤刪本步驟與上一步草稿） */}
+      <ConfirmModal
+        open={confirmPrevStepOpen}
+        title="返回上一步"
+        description="返回上一步將清除本步驟與上一步的夜間操作草稿，確定要返回嗎？"
+        confirmLabel="確認返回"
+        cancelLabel="取消"
+        tone="warning"
+        onConfirm={() => {
+          setConfirmPrevStepOpen(false);
+          handlePrevNightStep();
+        }}
+        onCancel={() => setConfirmPrevStepOpen(false)}
+      />
+
       {/* 女巫用藥不可逆二次確認彈窗 */}
       <ConfirmModal
         open={confirmWitchPotionOpen}
         title={pendingUseAntidote ? '確認使用解藥' : '確認使用毒藥'}
         description={
           pendingUseAntidote
-            ? `消耗唯一解藥救起 ${currentNightDraft.wolfTarget} 號（若與守衛同守將奶穿）。`
-            : `消耗唯一毒藥毒殺 ${pendingTarget} 號（被毒者無法開槍）。`
+            ? `消耗唯一解藥救起 ${effectiveWolfTargetForWitch != null ? formatSeatNum(effectiveWolfTargetForWitch) : '--'} 號（若與守衛同守將奶穿）。`
+            : `消耗唯一毒藥毒殺 ${pendingTarget != null ? formatSeatNum(pendingTarget) : '--'} 號（被毒者無法開槍）。`
         }
         confirmLabel={pendingUseAntidote ? '確認解藥' : '確認毒藥'}
         cancelLabel="返回"
@@ -5066,16 +5097,30 @@ export function NightConsoleScreen() {
         cancelLabel="返回修改"
         tone="warning"
         onConfirm={() => {
+          if (earlyFinishingRef.current) return;
           const wasEarlyVictory = earlyVictoryFinishPending;
           setConfirmFinishOpen(false);
           setEarlyVictoryFinishPending(false);
           if (wasEarlyVictory) {
             ambientAudioEngine.playSoftCue('dawn');
-            if (isOnlineJudge) {
+            if (isOnlineJudge && onlineJudgeSettings.ttsEnabled && ttsEngine.isSupported()) {
+              earlyFinishingRef.current = true;
+              const finalizeOnce = () => {
+                if (!earlyFinishingRef.current) return;
+                earlyFinishingRef.current = false;
+                if (earlyFinishTimerRef.current !== null) {
+                  clearTimeout(earlyFinishTimerRef.current);
+                  earlyFinishTimerRef.current = null;
+                }
+                finishNight();
+              };
+              earlyFinishTimerRef.current = setTimeout(finalizeOnce, 2200);
               ttsEngine.speakFromGesture('天亮了，請睜眼', {
                 enabled: onlineJudgeSettings.ttsEnabled,
                 rate: onlineJudgeSettings.ttsRate,
+                onEnd: finalizeOnce,
               });
+              return;
             }
           }
           finishNight();

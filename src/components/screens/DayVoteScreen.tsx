@@ -2,7 +2,13 @@ import { useMemo, useState } from 'react';
 import { resumeSharedAudioContext } from '../../audio/sharedAudioContext';
 import { ttsEngine } from '../../audio/ttsEngine';
 import { getBoardById } from '../../data/boards';
-import { formatChineseDay, formatChineseNight, getExitResolutionStage } from '../../logic';
+import {
+  formatChineseDay,
+  formatChineseNight,
+  getExitResolutionStage,
+  hasPandoraDayGun,
+  isJackSecondIdentityBoard,
+} from '../../logic';
 import { useGameStore } from '../../store/gameStore';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { InlineCountdownTimer } from '../common/InlineCountdownTimer';
@@ -32,6 +38,11 @@ export function DayVoteScreen() {
   const pendingShooters = useGameStore((s) => s.pendingShooters);
   const exileResolvedToday = useGameStore((s) => s.exileResolvedToday ?? null);
   const finalBatchState = useGameStore((s) => s.finalBatchState);
+  const combatState = useGameStore((s) => s.combatState);
+  const conversionState = useGameStore((s) => s.conversionState);
+  const interferenceState = useGameStore((s) => s.interferenceState);
+  const thirdPartySpecialState = useGameStore((s) => s.thirdPartySpecialState);
+  const knightDuelUsed = useGameStore((s) => s.knightDuelUsed);
   const forceContinueAfterVictory = useGameStore((s) => s.forceContinueAfterVictory);
 
   const triggerShoot = useGameStore((s) => s.triggerShoot);
@@ -56,6 +67,107 @@ export function DayVoteScreen() {
     () => seats.some((s) => s.isAlive && s.roleId === 'wolf_girl'),
     [seats],
   );
+
+  const hasVoteStageSkills = useMemo(() => {
+    if (hasAliveWolfGirl) return true;
+    if (seats.some((s) => s.isAlive && s.roleId === 'knight') && !knightDuelUsed) return true;
+    if (
+      seats.some(
+        (s) =>
+          s.isAlive &&
+          !s.statuses.infectedBySeedWolf &&
+          (s.roleId === 'fool_seer' || s.roleId === 'iron_good'),
+      )
+    ) {
+      return true;
+    }
+    if (seats.some((s) => s.isAlive && s.roleId === 'pufferfish') && !combatState?.pufferfishBombUsed) {
+      return true;
+    }
+    if (seats.some((s) => s.isAlive && s.roleId === 'detective') && !finalBatchState?.detectiveUsed) {
+      return true;
+    }
+    if (seats.some((s) => s.isAlive && s.roleId === 'contrarian') && !finalBatchState?.contrarianUsed) {
+      return true;
+    }
+    if (
+      seats.some((s) => s.isAlive && s.roleId === 'sequence_prince') &&
+      !finalBatchState?.sequencePrinceUsed
+    ) {
+      return true;
+    }
+    if (
+      round >= 2 &&
+      seats.some((s) => s.isAlive && s.roleId === 'white_night_envoy') &&
+      !finalBatchState?.whiteNightEnvoyUsed
+    ) {
+      return true;
+    }
+    if (seats.some((s) => s.isAlive && s.roleId === 'pandora')) return true;
+    if (
+      thirdPartySpecialState &&
+      seats.some((s) => s.isAlive && hasPandoraDayGun(thirdPartySpecialState, s.seatNumber))
+    ) {
+      return true;
+    }
+    if (
+      thirdPartySpecialState?.pandoraGiftHistory.some(
+        (g) => g.item === 'hope_light' && !g.used && seats.some((s) => s.seatNumber === g.seat && s.isAlive),
+      )
+    ) {
+      return true;
+    }
+    if (seats.some((s) => s.isAlive && s.roleId === 'nine_tails_wolf')) return true;
+    if (seats.some((s) => s.isAlive && s.roleId === 'bai_ze')) return true;
+    if (
+      seats.some((s) => s.roleId === 'avenger' && !s.isAlive) &&
+      !conversionState?.avengerInstantWin &&
+      !conversionState?.avengerAssassinateUsed &&
+      !conversionState?.shadowAvengerThirdParty
+    ) {
+      return true;
+    }
+    if (
+      seats.some((s) => s.isAlive && s.roleId === 'alchemy_witch') &&
+      !interferenceState?.alchemySnakeUsed &&
+      ((interferenceState?.alchemySnakePendingVictimSeats?.length ?? 0) > 0 ||
+        interferenceState?.alchemySnakePendingVictimSeat != null)
+    ) {
+      return true;
+    }
+    if (
+      seats.some(
+        (s) =>
+          s.isAlive &&
+          (s.statuses.maskedDelayedDeath ||
+            s.statuses.whiteCatRevealed ||
+            s.statuses.oldRascalDelayedDeath ||
+            s.statuses.baiZeDelayedDeath),
+      )
+    ) {
+      return true;
+    }
+    if (isJackSecondIdentityBoard(seats, selectedBoardId ?? undefined)) return true;
+    return false;
+  }, [
+    hasAliveWolfGirl,
+    seats,
+    knightDuelUsed,
+    combatState?.pufferfishBombUsed,
+    finalBatchState?.detectiveUsed,
+    finalBatchState?.contrarianUsed,
+    finalBatchState?.sequencePrinceUsed,
+    finalBatchState?.whiteNightEnvoyUsed,
+    round,
+    thirdPartySpecialState,
+    conversionState?.avengerInstantWin,
+    conversionState?.avengerAssassinateUsed,
+    conversionState?.shadowAvengerThirdParty,
+    interferenceState?.alchemySnakeUsed,
+    interferenceState?.alchemySnakePendingVictimSeats,
+    interferenceState?.alchemySnakePendingVictimSeat,
+    selectedBoardId,
+  ]);
 
   const canSequencePrinceRevote = useMemo(
     () =>
@@ -173,13 +285,14 @@ export function DayVoteScreen() {
         >
           手動
         </button>
-        {hasAliveWolfGirl && !exileResolvedToday && (
+        {hasVoteStageSkills && (
           <button
             type="button"
+            disabled={hasBlockingPendingAction}
             onClick={() => setSkillsDrawerOpen(true)}
-            className="tap min-h-12 shrink-0 rounded-md border border-wolf-border bg-wolf-tint px-3 text-[12px] font-semibold text-wolf hover:opacity-90"
+            className="tap min-h-12 shrink-0 rounded-md border border-sheriff-border bg-sheriff-tint px-3 text-[12px] font-semibold text-sheriff hover:opacity-90 disabled:opacity-40"
           >
-            狼女孩自爆
+            ⚡ 技能
           </button>
         )}
         <button

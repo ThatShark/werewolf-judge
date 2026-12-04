@@ -49,7 +49,11 @@ export function SlideDrawer({
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-subtle px-4">
+        <div
+          className={`flex shrink-0 items-center justify-between gap-2 border-b border-subtle px-4 ${
+            isRight ? 'safe-pt min-h-[52px]' : 'h-[52px]'
+          }`}
+        >
           <h2 className="truncate text-[18px] font-semibold leading-6 text-primary">{title}</h2>
           <button
             type="button"
@@ -61,7 +65,7 @@ export function SlideDrawer({
           </button>
         </div>
 
-        <div className={`min-h-0 flex-1 overflow-y-auto px-4 py-3 ${isRight ? 'safe-pb' : 'safe-pb'}`}>
+        <div className="safe-pb min-h-0 flex-1 overflow-y-auto px-4 py-3 [--safe-pad-b:0.75rem]">
           {children}
         </div>
       </div>

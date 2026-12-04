@@ -43,6 +43,7 @@ export function GameOverScreen() {
   const [replayTab, setReplayTab] = useState<ReplayDrawerTab>('identities');
   const [copied, setCopied] = useState(false);
   const [exportingImage, setExportingImage] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [summaryImage, setSummaryImage] = useState<GeneratedSummaryImage | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [confirmContinueOpen, setConfirmContinueOpen] = useState(false);
@@ -163,6 +164,7 @@ export function GameOverScreen() {
   const handleExportSummaryImage = async () => {
     if (exportingImage) return;
     setExportingImage(true);
+    setExportError(null);
     try {
       const generated = await generateGameSummaryImage(
         {
@@ -182,6 +184,12 @@ export function GameOverScreen() {
       );
       setSummaryImage(generated);
       setPreviewOpen(true);
+    } catch (err) {
+      setExportError(
+        err instanceof Error && err.message
+          ? `產生復盤圖片失敗：${err.message}`
+          : '產生復盤圖片失敗，請稍後再試。',
+      );
     } finally {
       setExportingImage(false);
     }
@@ -245,6 +253,7 @@ export function GameOverScreen() {
         <div className="min-h-0 flex-1 divide-y divide-subtle overflow-y-auto px-3.5">
           {winningSeats.map((seat) => {
             const role = getRoleById(seat.roleId);
+            const secondRole = seat.secondRoleId ? getRoleById(seat.secondRoleId) : undefined;
             return (
               <div
                 key={seat.seatNumber}
@@ -257,8 +266,13 @@ export function GameOverScreen() {
                   <span className="truncate text-[14px] font-medium text-primary">
                     {seat.nickname.trim() || `${seat.seatNumber}號`}
                   </span>
+                  {seat.gender && (
+                    <span className="shrink-0 rounded border border-subtle bg-canvas px-1.5 py-0.5 text-[12px] text-secondary">
+                      {seat.gender === 'male' ? '男' : '女'}
+                    </span>
+                  )}
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                   {seat.statuses.convertedByAwakenedGargoyle && (
                     <span className="rounded-md border border-wolf-border bg-wolf-tint px-1.5 py-0.5 text-[12px] font-semibold text-wolf">
                       轉化
@@ -271,6 +285,13 @@ export function GameOverScreen() {
                   )}
                   {seat.roleId === 'mech_wolf' && learnedRoleName && (
                     <span className="text-[12px] text-third">學:{learnedRoleName}</span>
+                  )}
+                  {secondRole && (
+                    <span
+                      className={`rounded-md border px-1.5 py-0.5 text-[12px] font-semibold ${getRoleBadgeClasses(secondRole.id)}`}
+                    >
+                      +{secondRole.name}
+                    </span>
                   )}
                   {role && (
                     <span
@@ -288,6 +309,11 @@ export function GameOverScreen() {
 
       {/* 3. 底部核心操作列：匯出復盤表格圖 ＋ 復盤紀錄 ＋ 結束 ＋ 再來一局 */}
       <footer className="flex shrink-0 flex-col gap-2 border-t border-subtle pt-2">
+        {exportError && (
+          <div className="border-l-2 border-wolf bg-wolf-tint px-3 py-1.5 text-[12px] font-medium text-wolf">
+            {exportError}
+          </div>
+        )}
         <button
           type="button"
           onClick={handleExportSummaryImage}
@@ -375,6 +401,7 @@ export function GameOverScreen() {
             <div className="divide-y divide-subtle">
               {seats.map((seat) => {
                 const role = getRoleById(seat.roleId);
+                const secondRole = seat.secondRoleId ? getRoleById(seat.secondRoleId) : undefined;
                 return (
                   <div
                     key={seat.seatNumber}
@@ -389,8 +416,15 @@ export function GameOverScreen() {
                         {formatSeatNum(seat.seatNumber)}
                       </span>
                       <div className="min-w-0">
-                        <div className="truncate text-[14px] text-primary">
-                          {seat.nickname.trim() || `${seat.seatNumber}號`}
+                        <div className="flex items-center gap-1.5 truncate text-[14px] text-primary">
+                          <span className="truncate">
+                            {seat.nickname.trim() || `${seat.seatNumber}號`}
+                          </span>
+                          {seat.gender && (
+                            <span className="shrink-0 rounded border border-subtle bg-canvas px-1 py-0.2 text-[12px] text-secondary">
+                              {seat.gender === 'male' ? '男' : '女'}
+                            </span>
+                          )}
                         </div>
                         <div className="text-[12px] text-muted tabular-nums">
                           {seat.isAlive
@@ -399,13 +433,22 @@ export function GameOverScreen() {
                         </div>
                       </div>
                     </div>
-                    {role && (
-                      <span
-                        className={`shrink-0 rounded-md border px-2 py-0.5 text-[12px] font-semibold ${getRoleBadgeClasses(role.id)}`}
-                      >
-                        {role.name}
-                      </span>
-                    )}
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                      {secondRole && (
+                        <span
+                          className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[12px] font-semibold ${getRoleBadgeClasses(secondRole.id)}`}
+                        >
+                          +{secondRole.name}
+                        </span>
+                      )}
+                      {role && (
+                        <span
+                          className={`shrink-0 rounded-md border px-2 py-0.5 text-[12px] font-semibold ${getRoleBadgeClasses(role.id)}`}
+                        >
+                          {role.name}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 );
               })}

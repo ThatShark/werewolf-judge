@@ -832,7 +832,8 @@ export async function generateGameSummaryImage(
       else reject(new Error('無法產生復盤圖片 PNG'));
     }, 'image/png');
   });
-  const dataUrl = URL.createObjectURL(blob);
+  // 產出 data:image/png;base64,... 供 <img> 預覽使用（確保 iOS LINE / WeChat 長按存圖正常）
+  const dataUrl = canvas.toDataURL('image/png');
   const filename = buildSummaryImageFilename(board?.name, now);
   return { blob, dataUrl, filename, matrix };
 }

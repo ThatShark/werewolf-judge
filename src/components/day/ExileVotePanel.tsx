@@ -15,6 +15,8 @@ import { InlineCountdownTimer } from '../common/InlineCountdownTimer';
 import { SlideDrawer } from '../common/SlideDrawer';
 import { formatSeatNum, splitSeatsIntoSymmetricColumns } from '../common/displayHelpers';
 
+const EMPTY_SEAT_LIST: readonly number[] = Object.freeze([]);
+
 interface ExileVotePanelProps {
   disabled?: boolean;
 }
@@ -27,7 +29,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
   const speakingMeta = useGameStore((s) => s.speakingMeta);
   const exilePkCandidates = useGameStore((s) => s.exilePkCandidates);
   const exilePkStage = useGameStore((s) => s.exilePkStage ?? 'none');
-  const exilePkSpeakingOrder = useGameStore((s) => s.exilePkSpeakingOrder ?? []);
+  const exilePkSpeakingOrder = useGameStore((s) => s.exilePkSpeakingOrder ?? EMPTY_SEAT_LIST);
   const voteInputMode = useGameStore((s) => s.voteInputMode);
   const thirdPartySpecialState = useGameStore((s) => s.thirdPartySpecialState);
   const finalBatchState = useGameStore((s) => s.finalBatchState);
@@ -364,7 +366,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
   return (
     <div className="space-y-2.5">
       {/* 頂部精簡列：標題／PK 標記 ＋ 外置計票模式切換 ＋ 右上角選單 */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="shrink-0 text-[14px] font-semibold text-primary">
             {exilePkCandidates.length > 0 ? 'PK 投票' : '放逐計票'}
@@ -376,18 +378,44 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex rounded-md border border-subtle bg-canvas p-0.5">
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => setVoteInputMode('by_candidate')}
+              className={`tap min-h-9 rounded px-2 text-[12px] font-semibold ${
+                voteInputMode === 'by_candidate'
+                  ? 'bg-elevated text-sheriff'
+                  : 'text-secondary hover:text-primary'
+              }`}
+            >
+              依候選人
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => setVoteInputMode('by_voter')}
+              className={`tap min-h-9 rounded px-2 text-[12px] font-semibold ${
+                voteInputMode === 'by_voter'
+                  ? 'bg-elevated text-sheriff'
+                  : 'text-secondary hover:text-primary'
+              }`}
+            >
+              逐號填寫
+            </button>
+          </div>
           <button
             type="button"
             disabled={disabled}
             onClick={() => setQuickExileDrawerOpen(true)}
-            className="tap min-h-11 shrink-0 rounded-md border border-wolf-border bg-wolf-tint px-2.5 text-[12px] font-semibold text-wolf hover:opacity-90 disabled:opacity-40"
+            className="tap min-h-10 shrink-0 rounded-md border border-wolf-border bg-wolf-tint px-2.5 text-[12px] font-semibold text-wolf hover:opacity-90 disabled:opacity-40"
           >
             直接放逐
           </button>
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
-            className="tap min-h-11 shrink-0 rounded-md border border-subtle bg-surface px-2.5 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
+            className="tap min-h-10 shrink-0 rounded-md border border-subtle bg-surface px-2.5 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
           >
             更多
           </button>
@@ -568,19 +596,21 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
         </div>
       )}
 
-      {/* 底部單一主按鈕：確認放逐結果 */}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => setConfirmBallotOpen(true)}
-        className={`tap min-h-12 w-full rounded-md px-4 text-[14px] font-semibold ${
-          disabled
-            ? 'cursor-not-allowed bg-elevated text-muted'
-            : 'bg-sheriff text-inverse hover:opacity-90'
-        }`}
-      >
-        確認放逐結果
-      </button>
+      {/* 底部置底醒目主按鈕：確認放逐結果（避免與外層進入黑夜混淆） */}
+      <div className="sticky bottom-0 z-10 border-t border-subtle bg-canvas/95 pb-1 pt-2">
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setConfirmBallotOpen(true)}
+          className={`tap min-h-12 w-full rounded-md px-4 text-[14px] font-semibold ${
+            disabled
+              ? 'cursor-not-allowed bg-elevated text-muted'
+              : 'bg-sheriff text-inverse hover:opacity-90'
+          }`}
+        >
+          確認放逐結果
+        </button>
+      </div>
 
       {/* 右上角計票選單抽屜（清空草稿、計票模式、附加票調整、直接放逐、撤銷） */}
       <SlideDrawer open={menuOpen} onClose={() => setMenuOpen(false)} title="計票選單">

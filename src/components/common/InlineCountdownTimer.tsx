@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { resumeSharedAudioContext } from '../../audio/sharedAudioContext';
 import { playSoftTimerChime } from '../../audio/timerChime';
+import { computeRemainingSeconds, shiftDeadlineMs } from '../../utils/countdownMath';
 
 interface InlineCountdownTimerProps {
   title: string;
@@ -33,37 +35,67 @@ export function InlineCountdownTimer({
   const [remaining, setRemaining] = useState(initialSeconds);
   const [running, setRunning] = useState(false);
   const chimedRef = useRef(false);
+  const deadlineMsRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => {
-      setRemaining((prev) => Math.max(0, prev - 1));
-    }, 1000);
-    return () => window.clearInterval(id);
+    if (!running) {
+      deadlineMsRef.current = null;
+      return;
+    }
+
+    if (deadlineMsRef.current === null) {
+      deadlineMsRef.current = Date.now() + remaining * 1000;
+    }
+
+    const syncFromClock = () => {
+      const deadline = deadlineMsRef.current;
+      if (deadline === null) return;
+      const nextRemaining = computeRemainingSeconds(deadline, Date.now());
+      setRemaining(nextRemaining);
+      if (nextRemaining <= 0) {
+        deadlineMsRef.current = null;
+        setRunning(false);
+        if (!chimedRef.current) {
+          chimedRef.current = true;
+          playSoftTimerChime();
+        }
+      }
+    };
+
+    const id = window.setInterval(syncFromClock, 250);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromClock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
 
-  useEffect(() => {
-    if (remaining === 0 && running) {
-      setRunning(false);
-      if (!chimedRef.current) {
-        chimedRef.current = true;
-        playSoftTimerChime();
-      }
-    }
-  }, [remaining, running]);
-
   const handleToggle = () => {
-    if (!running && remaining === 0) {
-      setRemaining(duration);
-      chimedRef.current = false;
-    }
     if (!running) {
+      resumeSharedAudioContext();
       chimedRef.current = false;
+      const startSec = remaining === 0 ? duration : remaining;
+      if (remaining === 0) {
+        setRemaining(duration);
+      }
+      deadlineMsRef.current = Date.now() + startSec * 1000;
+      setRunning(true);
+    } else {
+      deadlineMsRef.current = null;
+      setRunning(false);
     }
-    setRunning((prev) => !prev);
   };
 
   const handleAdjust = (delta: number) => {
+    if (running && deadlineMsRef.current !== null) {
+      deadlineMsRef.current = shiftDeadlineMs(deadlineMsRef.current, delta, Date.now());
+    }
     setRemaining((prev) => {
       const next = Math.max(0, prev + delta);
       if (next > 0) chimedRef.current = false;
@@ -72,6 +104,7 @@ export function InlineCountdownTimer({
   };
 
   const handleSelectPreset = (sec: number) => {
+    deadlineMsRef.current = null;
     setRunning(false);
     setDuration(sec);
     setRemaining(sec);
@@ -79,6 +112,7 @@ export function InlineCountdownTimer({
   };
 
   const resetTimer = () => {
+    deadlineMsRef.current = null;
     setRunning(false);
     setRemaining(duration);
     chimedRef.current = false;

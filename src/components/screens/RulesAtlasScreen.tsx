@@ -235,7 +235,7 @@ export function RulesAtlasScreen() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder={tab === 'boards' ? '搜尋板子名稱或角色...' : '搜尋角色名稱、別名或技能...'}
           aria-label="搜尋規則圖鑑"
-          className="min-h-12 w-full rounded-md border border-subtle bg-surface px-3 text-[14px] text-primary placeholder:text-muted focus:border-sheriff focus:outline-none"
+          className="min-h-12 w-full rounded-md border border-subtle bg-surface px-3 text-base text-primary placeholder:text-muted focus:border-sheriff focus:outline-none"
         />
 
         <div className="flex gap-1 overflow-x-auto pb-0.5">

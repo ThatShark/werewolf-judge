@@ -39,6 +39,26 @@ class TtsEngine {
   private keepAliveSource: AudioBufferSourceNode | null = null;
   private keepAliveGain: GainNode | null = null;
   private keepAliveRunning = false;
+  private cachedVoices: SpeechSynthesisVoice[] = [];
+  private voicesListenerBound = false;
+
+  private ensureVoicesListener(): void {
+    if (this.voicesListenerBound || !this.isSupported()) return;
+    this.voicesListenerBound = true;
+    const refreshVoices = () => {
+      try {
+        this.cachedVoices = window.speechSynthesis.getVoices() ?? [];
+      } catch {
+        // 忽略瀏覽器取得語音清單異常
+      }
+    };
+    refreshVoices();
+    try {
+      window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
+    } catch {
+      // ignore
+    }
+  }
 
   isSupported(): boolean {
     return (
@@ -62,9 +82,10 @@ class TtsEngine {
     resumeSharedAudioContext();
 
     if (this.isSupported()) {
+      this.ensureVoicesListener();
       try {
         // 預載語音清單（iOS Safari 首次呼叫 getVoices 需先觸發載入）
-        window.speechSynthesis.getVoices();
+        this.cachedVoices = window.speechSynthesis.getVoices() ?? [];
         if (!this.unlocked && !window.speechSynthesis.speaking) {
           const primer = new window.SpeechSynthesisUtterance('');
           primer.volume = 0;
@@ -132,9 +153,12 @@ class TtsEngine {
 
   private pickChineseVoice(): SpeechSynthesisVoice | null {
     if (!this.isSupported()) return null;
+    this.ensureVoicesListener();
     try {
-      const voices = window.speechSynthesis.getVoices();
+      const liveVoices = window.speechSynthesis.getVoices();
+      const voices = liveVoices && liveVoices.length > 0 ? liveVoices : this.cachedVoices;
       if (!voices || voices.length === 0) return null;
+      this.cachedVoices = voices;
       const zhTW = voices.find((v) => v.lang.toLowerCase().includes('zh-tw'));
       if (zhTW) return zhTW;
       const zhHant = voices.find((v) => v.lang.toLowerCase().includes('zh-hant'));
@@ -213,6 +237,11 @@ class TtsEngine {
       const watchdogMs = Math.max(3500, Math.min(20000, Math.round((cleaned.length * 450) / rate) + 2500));
       this.watchdogTimerId = setTimeout(() => {
         this.watchdogTimerId = null;
+        try {
+          window.speechSynthesis?.cancel();
+        } catch {
+          // 忽略清理卡死語音佇列時的異常
+        }
         finishOnce();
       }, watchdogMs);
 

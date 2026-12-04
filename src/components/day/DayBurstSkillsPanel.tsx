@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { resumeSharedAudioContext } from '../../audio/sharedAudioContext';
+import { ttsEngine } from '../../audio/ttsEngine';
 import { getRoleById } from '../../data/roles';
 import {
   hasPandoraDayGun,
@@ -26,6 +28,7 @@ export function DayBurstSkillsPanel({
   const round = useGameStore((s) => s.round);
   const seats = useGameStore((s) => s.seats);
   const hostMode = useGameStore((s) => s.hostMode);
+  const onlineJudgeSettings = useGameStore((s) => s.onlineJudgeSettings);
   const ruleOverrides = useGameStore((s) => s.ruleOverrides);
   const sheriffState = useGameStore((s) => s.sheriffState);
   const knightDuelUsed = useGameStore((s) => s.knightDuelUsed);
@@ -443,6 +446,13 @@ export function DayBurstSkillsPanel({
         tone="danger"
         onConfirm={() => {
           if (selectedExplodeSeat !== null) {
+            resumeSharedAudioContext();
+            if (isOnlineJudge) {
+              ttsEngine.unlockAudio();
+              if (onlineJudgeSettings.ttsEnabled) {
+                ttsEngine.startKeepAlive();
+              }
+            }
             const res = selfExplode(selectedExplodeSeat);
             if (!res.allowed) {
               setExplodeError(res.reason ?? '無法自爆');

@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { getRoleById } from '../../data/roles';
+import { shouldHideActionTargetRoles } from '../../logic';
 import type { PlayerSeat } from '../../logic/types';
+import { useGameStore } from '../../store/gameStore';
 import { ConfirmModal } from './ConfirmModal';
 import { formatSeatDisplay, formatSeatNum, formatSeatShort } from './displayHelpers';
 
 interface SheriffBadgeTransferCardProps {
   fromSeat: number;
   seats: PlayerSeat[];
+  hideRoleNames?: boolean;
   onTransfer: (targetSeat: number) => void;
   onDestroy: () => void;
 }
@@ -14,9 +17,12 @@ interface SheriffBadgeTransferCardProps {
 export function SheriffBadgeTransferCard({
   fromSeat,
   seats,
+  hideRoleNames,
   onTransfer,
   onDestroy,
 }: SheriffBadgeTransferCardProps) {
+  const judgeMode = useGameStore((s) => s.hostMode.judgeMode);
+  const shouldHideRoles = hideRoleNames ?? shouldHideActionTargetRoles({ judgeMode });
   const [selectedTarget, setSelectedTarget] = useState<number | null>(null);
   const [confirmAction, setConfirmAction] = useState<'transfer' | 'destroy' | null>(null);
 
@@ -58,7 +64,9 @@ export function SheriffBadgeTransferCard({
                     {seat.nickname.trim() || `${seat.seatNumber}號`}
                   </span>
                 </div>
-                {role && <span className="shrink-0 text-[12px] text-muted">{role.name}</span>}
+                {!shouldHideRoles && role && (
+                  <span className="shrink-0 text-[12px] text-muted">{role.name}</span>
+                )}
               </button>
             );
           })}

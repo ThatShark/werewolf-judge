@@ -29,7 +29,7 @@ export function HomeScreen({
   ];
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-lg flex-col justify-between px-4 py-6 md:max-w-2xl md:py-10">
+    <div className="safe-pt safe-pb mx-auto flex h-full w-full max-w-lg flex-col justify-between px-4 py-6 md:max-w-2xl md:py-10">
       <header className="shrink-0 space-y-3 pt-2">
         <div className="border-l-2 border-sheriff pl-3">
           <div className="text-[12px] font-semibold uppercase tracking-[0.2em] text-muted">

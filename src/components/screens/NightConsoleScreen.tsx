@@ -115,6 +115,7 @@ import {
   resolveActiveLuckyActorForNight,
   resolveUnclaimedRoleFallback,
   shouldShowActorDeadBadge,
+  shouldShowOnlineWolfRoster,
   type TouchConfirmEvent,
 } from '../../logic';
 import type { ActionCheckResult, MerchantGiftItem } from '../../logic/types';
@@ -3443,8 +3444,13 @@ export function NightConsoleScreen() {
         </div>
       </section>
 
-      {/* 1.2 線上法官常駐顯示「狼隊名單（座號＋具體角色身分）」 */}
-      {isOnlineJudge && <OnlineWolfRosterBar seats={seats} />}
+      {/* 1.2 線上法官僅在狼隊共同睜眼步驟（wolf_kill）且非黑幕過渡時顯示狼隊名單 */}
+      {shouldShowOnlineWolfRoster({
+        phase: 'night',
+        judgeMode: hostMode.judgeMode,
+        actionType: currentStep?.actionType,
+        isStepActive: onlinePhase === 'active',
+      }) && <OnlineWolfRosterBar seats={seats} />}
 
       {/* 1.3 線上法官：查驗／開槍／贈禮資訊放大並置於上方醒目位置 */}
       {isOnlineJudge && !isClaimStage && currentFlashcardCandidate && (

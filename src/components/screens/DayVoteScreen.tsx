@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
+import { resumeSharedAudioContext } from '../../audio/sharedAudioContext';
+import { ttsEngine } from '../../audio/ttsEngine';
 import { getBoardById } from '../../data/boards';
 import { formatChineseDay, formatChineseNight, getExitResolutionStage } from '../../logic';
 import { useGameStore } from '../../store/gameStore';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { InlineCountdownTimer } from '../common/InlineCountdownTimer';
-import { OnlineWolfRosterBar } from '../common/OnlineWolfRosterBar';
 import { PendingShooterCard } from '../common/PendingShooterCard';
 import { SeatStatusDrawer } from '../common/SeatStatusDrawer';
 import { SheriffBadgeTransferCard } from '../common/SheriffBadgeTransferCard';
@@ -25,6 +26,7 @@ export function DayVoteScreen() {
   const round = useGameStore((s) => s.round);
   const seats = useGameStore((s) => s.seats);
   const hostMode = useGameStore((s) => s.hostMode);
+  const onlineJudgeSettings = useGameStore((s) => s.onlineJudgeSettings);
   const ruleOverrides = useGameStore((s) => s.ruleOverrides);
   const sheriffState = useGameStore((s) => s.sheriffState);
   const pendingShooters = useGameStore((s) => s.pendingShooters);
@@ -64,9 +66,20 @@ export function DayVoteScreen() {
 
   const showSheriffStage = round === 1 && ruleOverrides.enableSheriff;
 
+  const unlockNightAudioFromGesture = () => {
+    resumeSharedAudioContext();
+    if (hostMode.judgeMode === 'online_judge') {
+      ttsEngine.unlockAudio();
+      if (onlineJudgeSettings.ttsEnabled) {
+        ttsEngine.startKeepAlive();
+      }
+    }
+  };
+
   const handlePrimaryNextNight = () => {
     if (hasBlockingPendingAction) return;
     if (exileResolvedToday) {
+      unlockNightAudioFromGesture();
       advanceToNextNight();
     } else {
       setConfirmNextNightOpen(true);
@@ -75,9 +88,6 @@ export function DayVoteScreen() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-      {/* 線上法官常駐顯示狼隊名單 */}
-      {hostMode.judgeMode === 'online_judge' && <OnlineWolfRosterBar seats={seats} />}
-
       {/* 2. 白天四階段嚴格進度條（鎖定在階段四：放逐投票） */}
       <DayStageStepper currentStage="exile_vote" showSheriffStage={showSheriffStage} round={round} />
 
@@ -155,7 +165,7 @@ export function DayVoteScreen() {
       </div>
 
       {/* 4. 底部固定操作列 */}
-      <footer className="flex shrink-0 items-center gap-2 border-t border-subtle pt-2 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+      <footer className="flex shrink-0 items-center gap-2 border-t border-subtle pt-2">
         <button
           type="button"
           onClick={() => setSeatDrawerOpen(true)}
@@ -241,6 +251,7 @@ export function DayVoteScreen() {
         confirmLabel={`進入${formatChineseNight(round + 1)}`}
         tone="primary"
         onConfirm={() => {
+          unlockNightAudioFromGesture();
           setConfirmNextNightOpen(false);
           advanceToNextNight();
         }}

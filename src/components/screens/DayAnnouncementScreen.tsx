@@ -10,7 +10,6 @@ import {
 } from '../../logic';
 import { useGameStore } from '../../store/gameStore';
 import { InlineCountdownTimer } from '../common/InlineCountdownTimer';
-import { OnlineWolfRosterBar } from '../common/OnlineWolfRosterBar';
 import { PendingShooterCard } from '../common/PendingShooterCard';
 import { SeatStatusDrawer } from '../common/SeatStatusDrawer';
 import { SheriffBadgeTransferCard } from '../common/SheriffBadgeTransferCard';
@@ -173,9 +172,6 @@ export function DayAnnouncementScreen() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-      {/* 線上法官常駐顯示狼隊名單 */}
-      {isOnlineJudge && <OnlineWolfRosterBar seats={seats} />}
-
       {/* 2. 白天四階段嚴格進度條 */}
       <DayStageStepper currentStage={dayStage} showSheriffStage={showSheriffStage} round={round} />
 
@@ -468,7 +464,7 @@ export function DayAnnouncementScreen() {
       </div>
 
       {/* 5. 底部操作列：手動線框 ＋ 自爆/技能線框（投票前開放） ＋ 單一實心主按鈕 */}
-      <footer className="flex shrink-0 items-center gap-2 border-t border-subtle pt-2 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+      <footer className="flex shrink-0 items-center gap-2 border-t border-subtle pt-2">
         <button
           type="button"
           onClick={() => setSeatDrawerOpen(true)}

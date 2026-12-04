@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ambientAudioEngine } from './audio/ambientAudioEngine';
-import { getBoardById } from './data/boards';
+import { ALL_BOARDS, getBoardById } from './data/boards';
 import { getNightSteps } from './logic';
 import { useGameStore } from './store/gameStore';
 import { useWakeLock } from './utils/wakeLock';
@@ -42,6 +42,7 @@ function App() {
   const [qaOpen, setQaOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [restartOpen, setRestartOpen] = useState(false);
+  const [boardPreviewId, setBoardPreviewId] = useState<string | null>(null);
   const wasNightAutoPlayingRef = useRef(false);
 
   useEffect(() => {
@@ -52,10 +53,17 @@ function App() {
 
   const shouldKeepAwake =
     activeView === 'game' &&
-    (phase === 'night' || phase === 'pass_and_reveal' || phase === 'day_vote');
+    (phase === 'night' ||
+      phase === 'pass_and_reveal' ||
+      phase === 'day_announcement' ||
+      phase === 'day_vote');
   useWakeLock(shouldKeepAwake);
 
   const board = getBoardById(selectedBoardId);
+  const qaBoard =
+    phase === 'board_select'
+      ? (getBoardById(boardPreviewId ?? selectedBoardId) ?? ALL_BOARDS[0])
+      : board;
   const hasActiveGame =
     Boolean(selectedBoardId) || (phase !== 'host_setup' && phase !== 'board_select');
 
@@ -92,9 +100,9 @@ function App() {
       case 'host_setup':
         return <HostPreSetupScreen />;
       case 'board_select':
-        return <BoardSelectScreen />;
+        return <BoardSelectScreen onPreviewBoardChange={setBoardPreviewId} />;
       case 'seat_setup':
-        return <SeatSetupScreen onOpenQA={() => setQaOpen(true)} />;
+        return <SeatSetupScreen />;
       case 'pass_and_reveal':
         return <PassAndRevealScreen />;
       case 'night':
@@ -108,16 +116,6 @@ function App() {
     }
   };
 
-  const isZeroScrollPhase =
-    phase === 'host_setup' ||
-    phase === 'board_select' ||
-    phase === 'seat_setup' ||
-    phase === 'pass_and_reveal' ||
-    phase === 'night' ||
-    phase === 'day_announcement' ||
-    phase === 'day_vote' ||
-    phase === 'game_over';
-
   const renderMainContent = () => {
     switch (activeView) {
       case 'rules_atlas':
@@ -126,10 +124,8 @@ function App() {
         return <AboutScreen onBackHome={() => setActiveView('home')} />;
       case 'game':
       default:
-        return isZeroScrollPhase ? (
+        return (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{renderPhaseScreen()}</div>
-        ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">{renderPhaseScreen()}</div>
         );
     }
   };
@@ -152,7 +148,7 @@ function App() {
             activeView={activeView}
             phase={phase}
             round={round}
-            board={board}
+            board={qaBoard}
             canUndoDayAction={canUndoDayAction}
             onUndoDayAction={() => {
               undoLastDayAction();
@@ -171,7 +167,7 @@ function App() {
 
       <QADrawer
         open={qaOpen}
-        board={board}
+        board={qaBoard}
         ruleOverrides={ruleOverrides}
         highlightRoleIds={highlightRoleIds}
         activePlayerCount={seatCount > 0 ? seatCount : undefined}

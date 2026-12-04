@@ -61,7 +61,9 @@ export function SlideDrawer({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto px-4 py-3 ${isRight ? 'safe-pb' : 'safe-pb'}`}>
+          {children}
+        </div>
       </div>
     </div>
   );

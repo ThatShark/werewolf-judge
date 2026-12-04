@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { resumeSharedAudioContext } from '../../audio/sharedAudioContext';
 import { playSoftTimerChime } from '../../audio/timerChime';
 import {
   SHERIFF_SPEAK_DURATION_SEC,
@@ -8,6 +9,7 @@ import {
 } from '../../logic';
 import type { SpeakingOrderMode } from '../../logic/types';
 import { useGameStore } from '../../store/gameStore';
+import { computeRemainingSeconds, shiftDeadlineMs } from '../../utils/countdownMath';
 import { formatSeatNum } from '../common/displayHelpers';
 
 const TIMER_PRESETS = [60, 90, 120, 150] as const;
@@ -44,28 +46,55 @@ export function SpeakingTimerPanel() {
   const nextSpeaker = useGameStore((s) => s.nextSpeaker);
   const prevSpeaker = useGameStore((s) => s.prevSpeaker);
   const adjustSpeakerTime = useGameStore((s) => s.adjustSpeakerTime);
-  const tickSpeakerTimer = useGameStore((s) => s.tickSpeakerTimer);
   const resetSpeakingOrder = useGameStore((s) => s.resetSpeakingOrder);
 
   const [timerRunning, setTimerRunning] = useState(false);
   const [selectedDeadAnchor, setSelectedDeadAnchor] = useState<number | null>(null);
   const [manualStartSeat, setManualStartSeat] = useState<number | null>(null);
   const [manualPresetSec, setManualPresetSec] = useState<number | null>(null);
+  const deadlineMsRef = useRef<number | null>(null);
+  const chimedRef = useRef(false);
 
   useEffect(() => {
-    if (!timerRunning) return;
-    const id = window.setInterval(() => {
-      tickSpeakerTimer();
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [timerRunning, tickSpeakerTimer]);
-
-  useEffect(() => {
-    if (remainingSeconds <= 0 && timerRunning) {
-      setTimerRunning(false);
-      playSoftTimerChime();
+    if (!timerRunning) {
+      deadlineMsRef.current = null;
+      return;
     }
-  }, [remainingSeconds, timerRunning]);
+
+    if (deadlineMsRef.current === null) {
+      deadlineMsRef.current = Date.now() + useGameStore.getState().remainingSeconds * 1000;
+    }
+
+    const syncFromClock = () => {
+      const deadline = deadlineMsRef.current;
+      if (deadline === null) return;
+      const nextRemaining = computeRemainingSeconds(deadline, Date.now());
+      const currentRemaining = useGameStore.getState().remainingSeconds;
+      if (nextRemaining !== currentRemaining) {
+        adjustSpeakerTime(nextRemaining - currentRemaining);
+      }
+      if (nextRemaining <= 0) {
+        deadlineMsRef.current = null;
+        setTimerRunning(false);
+        if (!chimedRef.current) {
+          chimedRef.current = true;
+          playSoftTimerChime();
+        }
+      }
+    };
+
+    const id = window.setInterval(syncFromClock, 250);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromClock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [timerRunning, adjustSpeakerTime]);
 
   const latestNight = useMemo(
     () => nightHistory.find((entry) => entry.round === round) ?? nightHistory[nightHistory.length - 1],
@@ -173,15 +202,36 @@ export function SpeakingTimerPanel() {
     generateSpeakingOrder({ mode });
   };
 
-  const handleToggleStartPause = () => {
-    if (!timerRunning && remainingSeconds === 0) {
-      const resetDuration =
-        activeSheriffSeat !== null && currentSpeakerSeat === activeSheriffSeat
-          ? SHERIFF_SPEAK_DURATION_SEC
-          : defaultSpeakDurationSec;
-      adjustSpeakerTime(resetDuration);
+  const handleAdjustSpeakerTime = (delta: number) => {
+    const next = Math.max(0, remainingSeconds + delta);
+    if (next > 0) {
+      chimedRef.current = false;
     }
-    setTimerRunning((prev) => !prev);
+    if (timerRunning && deadlineMsRef.current !== null) {
+      deadlineMsRef.current = shiftDeadlineMs(deadlineMsRef.current, delta, Date.now());
+    }
+    adjustSpeakerTime(delta);
+  };
+
+  const handleToggleStartPause = () => {
+    if (!timerRunning) {
+      resumeSharedAudioContext();
+      chimedRef.current = false;
+      let startSec = remainingSeconds;
+      if (remainingSeconds === 0) {
+        const resetDuration =
+          activeSheriffSeat !== null && currentSpeakerSeat === activeSheriffSeat
+            ? SHERIFF_SPEAK_DURATION_SEC
+            : defaultSpeakDurationSec;
+        adjustSpeakerTime(resetDuration);
+        startSec = resetDuration;
+      }
+      deadlineMsRef.current = Date.now() + startSec * 1000;
+      setTimerRunning(true);
+    } else {
+      deadlineMsRef.current = null;
+      setTimerRunning(false);
+    }
   };
 
   return (
@@ -277,7 +327,7 @@ export function SpeakingTimerPanel() {
         <div className="mt-3 grid grid-cols-4 gap-2">
           <button
             type="button"
-            onClick={() => adjustSpeakerTime(-10)}
+            onClick={() => handleAdjustSpeakerTime(-10)}
             aria-label="減少 10 秒"
             className="tap min-h-14 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-secondary hover:border-strong hover:text-primary"
           >
@@ -296,7 +346,7 @@ export function SpeakingTimerPanel() {
           </button>
           <button
             type="button"
-            onClick={() => adjustSpeakerTime(10)}
+            onClick={() => handleAdjustSpeakerTime(10)}
             aria-label="增加 10 秒"
             className="tap min-h-14 rounded-md border border-subtle bg-canvas text-[14px] font-semibold tabular-nums text-good hover:border-strong"
           >

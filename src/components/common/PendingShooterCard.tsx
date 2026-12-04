@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { getRoleById } from '../../data/roles';
+import { shouldHideActionTargetRoles } from '../../logic';
 import type { PlayerSeat } from '../../logic/types';
-import type { PendingShooter } from '../../store/gameStore';
+import { useGameStore, type PendingShooter } from '../../store/gameStore';
 import { ConfirmModal } from './ConfirmModal';
 import { formatSeatDisplay, formatSeatNum, formatSeatShort } from './displayHelpers';
 
 interface PendingShooterCardProps {
   shooter: PendingShooter;
   seats: PlayerSeat[];
+  hideRoleNames?: boolean;
   onShoot: (shooterSeat: number, targetSeat: number) => void;
   onAwakenedHunterShoot?: (shooterSeat: number, direction: 'left' | 'right') => void;
   onSkip: (shooterSeat: number) => void;
@@ -16,10 +18,13 @@ interface PendingShooterCardProps {
 export function PendingShooterCard({
   shooter,
   seats,
+  hideRoleNames,
   onShoot,
   onAwakenedHunterShoot,
   onSkip,
 }: PendingShooterCardProps) {
+  const judgeMode = useGameStore((s) => s.hostMode.judgeMode);
+  const shouldHideRoles = hideRoleNames ?? shouldHideActionTargetRoles({ judgeMode });
   const [selectedTarget, setSelectedTarget] = useState<number | null>(null);
   const [confirmAction, setConfirmAction] = useState<'shoot' | 'skip' | 'left' | 'right' | null>(
     null,
@@ -117,7 +122,7 @@ export function PendingShooterCard({
                       {seat.nickname.trim() || `${seat.seatNumber}號`}
                     </span>
                   </div>
-                  {targetRole && (
+                  {!shouldHideRoles && targetRole && (
                     <span className="shrink-0 text-[12px] text-muted">{targetRole.name}</span>
                   )}
                 </button>

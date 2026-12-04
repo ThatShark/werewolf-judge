@@ -15,10 +15,6 @@ import {
 
 type SettingsTab = 'rules' | 'special' | 'audio' | 'mode';
 
-interface SeatSetupScreenProps {
-  onOpenQA?: () => void;
-}
-
 const WITCH_SELF_SAVE_OPTIONS: Array<{ value: WitchSelfSaveRule; label: string }> = [
   { value: 'never', label: '不能' },
   { value: 'first_night_only', label: '僅首晚能' },
@@ -30,7 +26,7 @@ const BADGE_SWALLOW_OPTIONS: Array<{ value: BadgeSwallowRule; label: string }> =
   { value: 'single_explode', label: '單爆吞警徽' },
 ];
 
-export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
+export function SeatSetupScreen() {
   const selectedBoardId = useGameStore((s) => s.selectedBoardId);
   const seats = useGameStore((s) => s.seats);
   const hostMode = useGameStore((s) => s.hostMode);
@@ -294,16 +290,6 @@ export function SeatSetupScreen({ onOpenQA }: SeatSetupScreenProps) {
         )}
 
         <div className="flex items-center gap-2">
-          {onOpenQA && (
-            <button
-              type="button"
-              onClick={onOpenQA}
-              className="tap min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3.5 text-[14px] font-medium text-secondary hover:border-strong hover:text-primary"
-            >
-              規則
-            </button>
-          )}
-
           {isMultiDevice ? (
             <button
               type="button"

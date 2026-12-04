@@ -22,6 +22,7 @@ export function PassAndRevealScreen() {
 
   const [isCardVisible, setIsCardVisible] = useState(false);
   const [overrideSeatNumber, setOverrideSeatNumber] = useState<number | null>(null);
+  const [confirmReturnLobbyOpen, setConfirmReturnLobbyOpen] = useState(false);
   const [confirmRedealOpen, setConfirmRedealOpen] = useState(false);
   const [recheckPickerOpen, setRecheckPickerOpen] = useState(false);
   const [pendingRecheckSeat, setPendingRecheckSeat] = useState<number | null>(null);
@@ -198,7 +199,7 @@ export function PassAndRevealScreen() {
       <footer className="grid shrink-0 grid-cols-3 gap-1.5 border-t border-subtle pt-2">
         <button
           type="button"
-          onClick={returnToLobby}
+          onClick={() => setConfirmReturnLobbyOpen(true)}
           className="min-h-12 rounded-md border border-subtle bg-surface px-2 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
         >
           返回大廳
@@ -218,6 +219,19 @@ export function PassAndRevealScreen() {
           重新發牌
         </button>
       </footer>
+
+      <ConfirmModal
+        open={confirmReturnLobbyOpen}
+        title="返回開局大廳"
+        description="將離開傳閱看牌並清空目前已傳閱確認的進度，確定要返回大廳嗎？"
+        confirmLabel="確認返回"
+        tone="warning"
+        onConfirm={() => {
+          setConfirmReturnLobbyOpen(false);
+          returnToLobby();
+        }}
+        onCancel={() => setConfirmReturnLobbyOpen(false)}
+      />
 
       <ConfirmModal
         open={confirmRedealOpen}

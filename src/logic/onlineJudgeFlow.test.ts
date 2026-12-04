@@ -13,8 +13,12 @@ import {
   getSeatTouchConfirmView,
   getTouchConfirmEventAfterStep,
   getTouchConfirmSeatOrder,
+  isSeatDrawerRoleMaskLocked,
   resolveActiveLuckyActorForNight,
   resolveNight,
+  shouldHideActionTargetRoles,
+  shouldMaskHistoryRoles,
+  shouldShowOnlineWolfRoster,
 } from './index';
 import type { PlayerSeat } from './types';
 
@@ -176,5 +180,120 @@ describe('兩狼局自動預設單爆吞警徽與首夜幸運兒技能解鎖', (
     expect(jack!.description).toContain('第二身分版');
     expect(jack!.description).toContain('狂熱粉');
     expect(jack!.description).toContain('偵探集結指證');
+  });
+});
+
+describe('P0 視角底牌隔離（online_judge 與 pass_and_reveal）', () => {
+  it('OnlineWolfRosterBar 僅在夜間 wolf_kill 且處於互動操作態時顯示，白天與非狼隊步驟一律隱藏', () => {
+    expect(
+      shouldShowOnlineWolfRoster({
+        phase: 'night',
+        judgeMode: 'online_judge',
+        actionType: 'wolf_kill',
+        isStepActive: true,
+      }),
+    ).toBe(true);
+
+    // 黑幕過渡期間不可顯示
+    expect(
+      shouldShowOnlineWolfRoster({
+        phase: 'night',
+        judgeMode: 'online_judge',
+        actionType: 'wolf_kill',
+        isStepActive: false,
+      }),
+    ).toBe(false);
+
+    // 非狼人步驟與單獨睜眼狼步驟一律隱藏
+    expect(
+      shouldShowOnlineWolfRoster({
+        phase: 'night',
+        judgeMode: 'online_judge',
+        actionType: 'seer_check',
+        isStepActive: true,
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowOnlineWolfRoster({
+        phase: 'night',
+        judgeMode: 'online_judge',
+        actionType: 'witch_action',
+        isStepActive: true,
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowOnlineWolfRoster({
+        phase: 'night',
+        judgeMode: 'online_judge',
+        actionType: 'guard_protect',
+        isStepActive: true,
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowOnlineWolfRoster({
+        phase: 'night',
+        judgeMode: 'online_judge',
+        actionType: 'wolf_beauty_charm',
+        isStepActive: true,
+      }),
+    ).toBe(false);
+
+    // 白天階段與實體法官一律隱藏
+    expect(
+      shouldShowOnlineWolfRoster({
+        phase: 'day_announcement',
+        judgeMode: 'online_judge',
+        actionType: 'wolf_kill',
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowOnlineWolfRoster({
+        phase: 'day_vote',
+        judgeMode: 'online_judge',
+        actionType: 'wolf_kill',
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowOnlineWolfRoster({
+        phase: 'night',
+        judgeMode: 'physical_judge',
+        actionType: 'wolf_kill',
+      }),
+    ).toBe(false);
+  });
+
+  it('HistoryDrawer 於 pass_and_reveal 或 online_judge 對局期間強制遮罩底牌，復盤 game_over 後才解鎖', () => {
+    expect(shouldMaskHistoryRoles({ phase: 'pass_and_reveal', judgeMode: 'physical_judge' })).toBe(
+      true,
+    );
+    expect(shouldMaskHistoryRoles({ phase: 'pass_and_reveal', judgeMode: 'online_judge' })).toBe(
+      true,
+    );
+    expect(shouldMaskHistoryRoles({ phase: 'night', judgeMode: 'online_judge' })).toBe(true);
+    expect(shouldMaskHistoryRoles({ phase: 'day_announcement', judgeMode: 'online_judge' })).toBe(
+      true,
+    );
+    expect(shouldMaskHistoryRoles({ phase: 'day_vote', judgeMode: 'online_judge' })).toBe(true);
+    expect(shouldMaskHistoryRoles({ phase: 'game_over', judgeMode: 'online_judge' })).toBe(false);
+
+    expect(shouldMaskHistoryRoles({ phase: 'night', judgeMode: 'physical_judge' })).toBe(false);
+    expect(shouldMaskHistoryRoles({ phase: 'day_vote', judgeMode: 'physical_judge' })).toBe(false);
+  });
+
+  it('SeatStatusDrawer 於 online_judge 對局期間鎖定遮罩底牌，目標按鈕隱藏角色名', () => {
+    expect(isSeatDrawerRoleMaskLocked({ phase: 'night', judgeMode: 'online_judge' })).toBe(true);
+    expect(
+      isSeatDrawerRoleMaskLocked({ phase: 'day_announcement', judgeMode: 'online_judge' }),
+    ).toBe(true);
+    expect(isSeatDrawerRoleMaskLocked({ phase: 'day_vote', judgeMode: 'online_judge' })).toBe(true);
+    expect(isSeatDrawerRoleMaskLocked({ phase: 'game_over', judgeMode: 'online_judge' })).toBe(
+      false,
+    );
+    expect(isSeatDrawerRoleMaskLocked({ phase: 'day_vote', judgeMode: 'physical_judge' })).toBe(
+      false,
+    );
+
+    expect(shouldHideActionTargetRoles({ judgeMode: 'online_judge' })).toBe(true);
+    expect(shouldHideActionTargetRoles({ judgeMode: 'physical_judge' })).toBe(false);
   });
 });

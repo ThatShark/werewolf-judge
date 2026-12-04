@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { getRoleById } from '../../data/roles';
-import { checkVictory } from '../../logic';
+import { checkVictory, isSeatDrawerRoleMaskLocked } from '../../logic';
 import type { BoardDefinition, ManualVictoryOverrideKind } from '../../logic/types';
 import { useGameStore } from '../../store/gameStore';
+import { ConfirmModal } from './ConfirmModal';
 import { formatDeathReason, getRoleBadgeClasses } from './displayHelpers';
 
 interface SeatStatusDrawerProps {
@@ -12,6 +13,8 @@ interface SeatStatusDrawerProps {
 }
 
 export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps) {
+  const phase = useGameStore((s) => s.phase);
+  const hostMode = useGameStore((s) => s.hostMode);
   const seats = useGameStore((s) => s.seats);
   const ruleOverrides = useGameStore((s) => s.ruleOverrides);
   const treasureMasterState = useGameStore((s) => s.treasureMasterState);
@@ -21,9 +24,19 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
   const declareWinner = useGameStore((s) => s.declareWinner);
   const overrideVictory = useGameStore((s) => s.overrideVictory);
 
-  const [maskRoles, setMaskRoles] = useState(false);
+  const isRoleMaskLocked = isSeatDrawerRoleMaskLocked({
+    phase,
+    judgeMode: hostMode.judgeMode,
+  });
+  const [maskRoles, setMaskRoles] = useState(isRoleMaskLocked);
   const [confirmSeat, setConfirmSeat] = useState<number | null>(null);
-  const [showVictoryPanel, setShowVictoryPanel] = useState(true);
+  const [showVictoryPanel, setShowVictoryPanel] = useState(false);
+  const [pendingVictoryOverride, setPendingVictoryOverride] = useState<{
+    kind: ManualVictoryOverrideKind;
+    label: string;
+  } | null>(null);
+
+  const effectiveMaskRoles = isRoleMaskLocked ? true : maskRoles;
 
   const aliveCount = useMemo(() => seats.filter((s) => s.isAlive).length, [seats]);
   const victoryPreview = useMemo(
@@ -57,13 +70,15 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
             勝負與座位裁決 {aliveCount}/{seats.length}
           </h2>
           <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setMaskRoles((prev) => !prev)}
-              className="min-h-11 rounded-md border border-subtle bg-canvas px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
-            >
-              {maskRoles ? '顯示身分' : '遮罩身分'}
-            </button>
+            {!isRoleMaskLocked && (
+              <button
+                type="button"
+                onClick={() => setMaskRoles((prev) => !prev)}
+                className="min-h-11 rounded-md border border-subtle bg-canvas px-3 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
+              >
+                {effectiveMaskRoles ? '顯示身分' : '遮罩身分'}
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -122,7 +137,7 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
                           {seat.nickname.trim()}
                         </span>
                       )}
-                      {!maskRoles && role && (
+                      {!effectiveMaskRoles && role && (
                         <span
                           className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[12px] font-medium ${getRoleBadgeClasses(role.id)}`}
                         >
@@ -135,7 +150,9 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
                         ? seat.statuses.idiotRevealed
                           ? '存活 · 白痴已翻牌'
                           : '存活'
-                        : `第 ${seat.deathRound ?? '?'} 輪 · ${formatDeathReason(seat.deathReason)}`}
+                        : isRoleMaskLocked
+                          ? `第 ${seat.deathRound ?? '?'} 輪 · 已出局`
+                          : `第 ${seat.deathRound ?? '?'} 輪 · ${formatDeathReason(seat.deathReason)}`}
                     </div>
                   </div>
 
@@ -219,10 +236,9 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
                   <button
                     key={item.kind}
                     type="button"
-                    onClick={() => {
-                      overrideVictory(item.kind);
-                      onClose();
-                    }}
+                    onClick={() =>
+                      setPendingVictoryOverride({ kind: item.kind, label: item.label })
+                    }
                     className={`min-h-12 rounded-md border px-4 text-left text-[14px] font-semibold transition hover:opacity-90 ${item.style}`}
                   >
                     {item.label}
@@ -233,6 +249,26 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        open={pendingVictoryOverride !== null}
+        title="確認手動宣判勝負"
+        description={
+          pendingVictoryOverride
+            ? `確定立即以「${pendingVictoryOverride.label}」結束本局並進入復盤？此操作將直接終止對局。`
+            : undefined
+        }
+        confirmLabel="確認結束本局"
+        tone="danger"
+        onConfirm={() => {
+          if (pendingVictoryOverride) {
+            overrideVictory(pendingVictoryOverride.kind);
+            setPendingVictoryOverride(null);
+            onClose();
+          }
+        }}
+        onCancel={() => setPendingVictoryOverride(null)}
+      />
     </div>
   );
 }

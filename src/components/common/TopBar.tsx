@@ -57,19 +57,19 @@ export function TopBar({
 
   return (
     <header className="safe-pt shrink-0 border-b border-subtle bg-surface">
-      <div className="mx-auto flex h-[52px] max-w-lg items-center justify-between gap-2 px-2 md:max-w-2xl">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div className="mx-auto flex h-[52px] max-w-lg items-center justify-between gap-1.5 px-2 md:max-w-2xl">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
           <button
             type="button"
             onClick={onGoHome}
             aria-label="返回主頁"
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-[14px] font-semibold text-secondary transition hover:bg-elevated hover:text-primary active:bg-elevated"
+            className="flex min-h-11 min-w-10 shrink-0 items-center justify-center rounded-md text-[14px] font-semibold text-secondary transition hover:bg-elevated hover:text-primary active:bg-elevated sm:min-w-11"
           >
             ←
           </button>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <span className="truncate text-[14px] font-semibold leading-5 text-primary">
                 {viewTitle ?? (board ? board.name : '狼人殺法官')}
               </span>
@@ -88,21 +88,23 @@ export function TopBar({
         </div>
 
         {isGame && (
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
             {isActiveMatch && canUndoDayAction && onUndoDayAction && (
               <button
                 type="button"
                 onClick={onUndoDayAction}
-                className="min-h-11 rounded-md px-2 text-[12px] font-semibold text-sheriff transition hover:bg-sheriff-tint"
+                aria-label="撤銷上一步"
+                className="min-h-11 shrink-0 rounded-md border border-sheriff-border bg-sheriff-tint px-2 text-[12px] font-semibold text-sheriff transition hover:opacity-90 sm:px-2.5"
               >
-                撤銷上一步
+                <span className="sm:hidden">撤銷</span>
+                <span className="hidden sm:inline">撤銷上一步</span>
               </button>
             )}
             {showHistory && (
               <button
                 type="button"
                 onClick={onOpenHistory}
-                className="min-h-11 rounded-md px-2 text-[12px] font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                className="min-h-11 shrink-0 rounded-md px-1.5 text-[12px] font-medium text-secondary transition hover:bg-elevated hover:text-primary sm:px-2"
               >
                 紀錄
               </button>
@@ -111,7 +113,7 @@ export function TopBar({
               <button
                 type="button"
                 onClick={onOpenQA}
-                className="min-h-11 rounded-md px-2 text-[12px] font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                className="min-h-11 shrink-0 rounded-md px-1.5 text-[12px] font-medium text-secondary transition hover:bg-elevated hover:text-primary sm:px-2"
               >
                 規則
               </button>
@@ -120,7 +122,7 @@ export function TopBar({
               <button
                 type="button"
                 onClick={onOpenRestart}
-                className="min-h-11 rounded-md px-2 text-[12px] font-medium text-wolf transition hover:bg-wolf-tint"
+                className="min-h-11 shrink-0 rounded-md px-1.5 text-[12px] font-medium text-wolf transition hover:bg-wolf-tint sm:px-2"
               >
                 重開
               </button>

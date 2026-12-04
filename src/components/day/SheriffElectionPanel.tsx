@@ -30,6 +30,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
   const advanceSheriffPkToVoting = useGameStore((s) => s.advanceSheriffPkToVoting);
   const withdrawSheriffCandidate = useGameStore((s) => s.withdrawSheriffCandidate);
   const submitSheriffVotes = useGameStore((s) => s.submitSheriffVotes);
+  const setVoteInputMode = useGameStore((s) => s.setVoteInputMode);
 
   const [selectedSignupSeats, setSelectedSignupSeats] = useState<number[]>([]);
   const [votesDraft, setVotesDraft] = useState<Record<number, number | null>>({});
@@ -436,6 +437,36 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
           <span className="text-[14px] font-semibold text-primary">
             {isPk ? '警長 PK 投票' : '警下投票'}
           </span>
+        </div>
+        <div
+          role="group"
+          aria-label="計票方式切換"
+          className="flex shrink-0 items-center gap-0.5 rounded-md border border-subtle bg-canvas p-0.5"
+        >
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setVoteInputMode('by_candidate')}
+            className={`tap min-h-9 rounded px-2 text-[12px] font-semibold ${
+              voteInputMode === 'by_candidate'
+                ? 'bg-elevated text-sheriff'
+                : 'text-secondary hover:text-primary'
+            }`}
+          >
+            依候選人
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setVoteInputMode('by_voter')}
+            className={`tap min-h-9 rounded px-2 text-[12px] font-semibold ${
+              voteInputMode === 'by_voter'
+                ? 'bg-elevated text-sheriff'
+                : 'text-secondary hover:text-primary'
+            }`}
+          >
+            逐號填寫
+          </button>
         </div>
       </div>
 

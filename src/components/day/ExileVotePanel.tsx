@@ -42,6 +42,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
   const [selectedCandidateTab, setSelectedCandidateTab] = useState<number | null>(null);
   const [extraVotes, setExtraVotes] = useState<Record<number, number>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  const [quickExileDrawerOpen, setQuickExileDrawerOpen] = useState(false);
   const [confirmBallotOpen, setConfirmBallotOpen] = useState(false);
   const [quickExileSeat, setQuickExileSeat] = useState<number | null>(null);
   const [confirmQuickExileOpen, setConfirmQuickExileOpen] = useState(false);
@@ -374,13 +375,23 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          className="tap min-h-11 shrink-0 rounded-md border border-subtle bg-surface px-2.5 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
-        >
-          更多
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setQuickExileDrawerOpen(true)}
+            className="tap min-h-11 shrink-0 rounded-md border border-wolf-border bg-wolf-tint px-2.5 text-[12px] font-semibold text-wolf hover:opacity-90 disabled:opacity-40"
+          >
+            直接放逐
+          </button>
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            className="tap min-h-11 shrink-0 rounded-md border border-subtle bg-surface px-2.5 text-[12px] font-medium text-secondary hover:border-strong hover:text-primary"
+          >
+            更多
+          </button>
+        </div>
       </div>
 
       {activeModifierTags.length > 0 && (
@@ -650,36 +661,6 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
             </div>
           </div>
 
-          <div className="space-y-2 py-3">
-            <div className="text-[12px] font-semibold text-secondary">快速直接放逐</div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {aliveSeats.map((s) => (
-                <button
-                  key={s.seatNumber}
-                  type="button"
-                  onClick={() => setQuickExileSeat(s.seatNumber)}
-                  className={`tap-cell min-h-11 rounded-md text-[12px] font-semibold tabular-nums ${
-                    quickExileSeat === s.seatNumber
-                      ? 'border-selected-wolf bg-wolf-tint text-wolf'
-                      : 'border border-subtle bg-canvas text-secondary'
-                  }`}
-                >
-                  {formatSeatNum(s.seatNumber)}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              disabled={disabled || quickExileSeat === null}
-              onClick={() => setConfirmQuickExileOpen(true)}
-              className="tap min-h-12 w-full rounded-md bg-wolf text-[14px] font-semibold text-primary disabled:bg-elevated disabled:text-muted"
-            >
-              {quickExileSeat !== null
-                ? `直接放逐 ${formatSeatNum(quickExileSeat)} 號`
-                : '選擇直接放逐座位'}
-            </button>
-          </div>
-
           <div className="flex gap-2 py-3">
             <button
               type="button"
@@ -693,6 +674,42 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
               清空草稿
             </button>
           </div>
+        </div>
+      </SlideDrawer>
+
+      {/* 快速直接放逐抽屜 */}
+      <SlideDrawer
+        open={quickExileDrawerOpen}
+        onClose={() => setQuickExileDrawerOpen(false)}
+        title="快速直接放逐"
+      >
+        <div className="space-y-3 py-1">
+          <div className="grid grid-cols-4 gap-1.5">
+            {aliveSeats.map((s) => (
+              <button
+                key={s.seatNumber}
+                type="button"
+                onClick={() => setQuickExileSeat(s.seatNumber)}
+                className={`tap-cell min-h-12 rounded-md text-[14px] font-semibold tabular-nums ${
+                  quickExileSeat === s.seatNumber
+                    ? 'border-selected-wolf bg-wolf-tint text-wolf'
+                    : 'border border-subtle bg-canvas text-secondary hover:border-strong'
+                }`}
+              >
+                {formatSeatNum(s.seatNumber)}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={disabled || quickExileSeat === null}
+            onClick={() => setConfirmQuickExileOpen(true)}
+            className="tap min-h-12 w-full rounded-md bg-wolf text-[14px] font-semibold text-primary disabled:bg-elevated disabled:text-muted"
+          >
+            {quickExileSeat !== null
+              ? `直接放逐 ${formatSeatNum(quickExileSeat)} 號`
+              : '選擇直接放逐座位'}
+          </button>
         </div>
       </SlideDrawer>
 
@@ -726,6 +743,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
           if (quickExileSeat !== null) {
             exilePlayer(quickExileSeat);
             setQuickExileSeat(null);
+            setQuickExileDrawerOpen(false);
             setMenuOpen(false);
           }
           setConfirmQuickExileOpen(false);

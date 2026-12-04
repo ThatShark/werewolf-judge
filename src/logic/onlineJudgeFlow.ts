@@ -1,4 +1,11 @@
-import type { NightActionDraft, NightStepScript, PlayerSeat } from './types';
+import type {
+  GamePhase,
+  JudgeMode,
+  NightActionDraft,
+  NightActionType,
+  NightStepScript,
+  PlayerSeat,
+} from './types';
 
 export interface NightEndSpeechPlan {
   /** 開頭主台詞（不含三、二、一） */
@@ -281,4 +288,55 @@ export function getSeatTouchConfirmView(
         subline: '請於後續相認步驟睜眼相認',
       };
   }
+}
+
+/**
+ * 線上語音法官「狼隊名單橫條」顯示判定：
+ * 僅於夜間階段、當前步驟為狼隊共同睜眼步驟（wolf_kill）且處於互動操作態（非黑幕過渡）時顯示；
+ * 其他非狼人步驟、單獨睜眼狼步驟及整個白天階段一律隱藏，徹底避免公共畫面洩露狼隊底牌。
+ */
+export function shouldShowOnlineWolfRoster(params: {
+  phase: GamePhase;
+  judgeMode: JudgeMode;
+  actionType?: NightActionType | null;
+  isStepActive?: boolean;
+}): boolean {
+  return (
+    params.phase === 'night' &&
+    params.judgeMode === 'online_judge' &&
+    params.actionType === 'wolf_kill' &&
+    (params.isStepActive ?? true)
+  );
+}
+
+/**
+ * 歷史紀錄抽屜底牌與夜間行動隔離判定：
+ * 當本局為線上語音法官（且尚未進入復盤 game_over）或正處於傳閱發牌階段時，
+ * 必須隱藏座位身分對照表、遮罩所有角色註記與夜間執行者／死因細節，僅保留公開死訊與白天投票事件。
+ */
+export function shouldMaskHistoryRoles(params: {
+  phase: GamePhase;
+  judgeMode: JudgeMode;
+}): boolean {
+  if (params.phase === 'pass_and_reveal') return true;
+  return params.judgeMode === 'online_judge' && params.phase !== 'game_over';
+}
+
+/**
+ * 手動裁決抽屜底牌鎖定判定：
+ * 線上語音法官進行期間（非 game_over），強制鎖定 maskRoles=true 且不可切換顯示全場底牌。
+ */
+export function isSeatDrawerRoleMaskLocked(params: {
+  phase: GamePhase;
+  judgeMode: JudgeMode;
+}): boolean {
+  return params.judgeMode === 'online_judge' && params.phase !== 'game_over';
+}
+
+/**
+ * 投票／技能目標座位按鈕底牌隱藏判定（如開槍、警徽交接）：
+ * 線上語音法官模式下僅顯示座號與暱稱，隱藏目標角色名稱。
+ */
+export function shouldHideActionTargetRoles(params: { judgeMode: JudgeMode }): boolean {
+  return params.judgeMode === 'online_judge';
 }

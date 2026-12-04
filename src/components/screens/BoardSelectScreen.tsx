@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ALL_BOARDS, filterBoards } from '../../data/boards';
 import type { PlayerCountFilter } from '../../logic/types';
 import { useGameStore } from '../../store/gameStore';
-import { QADrawer } from '../common/QADrawer';
 import { formatBoardRoleList } from '../common/displayHelpers';
 
 const COUNT_FILTERS: Array<{ value: PlayerCountFilter | 'all'; label: string }> = [
@@ -16,9 +15,12 @@ const COUNT_FILTERS: Array<{ value: PlayerCountFilter | 'all'; label: string }> 
   { value: 'multi', label: '多人' },
 ];
 
-export function BoardSelectScreen() {
+interface BoardSelectScreenProps {
+  onPreviewBoardChange?: (boardId: string | null) => void;
+}
+
+export function BoardSelectScreen({ onPreviewBoardChange }: BoardSelectScreenProps) {
   const selectedBoardId = useGameStore((s) => s.selectedBoardId);
-  const ruleOverrides = useGameStore((s) => s.ruleOverrides);
   const selectBoard = useGameStore((s) => s.selectBoard);
   const goToHostSetup = useGameStore((s) => s.goToHostSetup);
 
@@ -27,7 +29,6 @@ export function BoardSelectScreen() {
   const [previewBoardId, setPreviewBoardId] = useState<string>(
     selectedBoardId ?? ALL_BOARDS[0]?.id ?? '',
   );
-  const [qaOpen, setQaOpen] = useState(false);
 
   const filteredBoards = useMemo(
     () => filterBoards(ALL_BOARDS, countFilter, query),
@@ -38,6 +39,10 @@ export function BoardSelectScreen() {
     const matched = filteredBoards.find((b) => b.id === previewBoardId);
     return matched ?? filteredBoards[0] ?? null;
   }, [filteredBoards, previewBoardId]);
+
+  useEffect(() => {
+    onPreviewBoardChange?.(activeBoard?.id ?? null);
+  }, [activeBoard?.id, onPreviewBoardChange]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
@@ -127,11 +132,18 @@ export function BoardSelectScreen() {
                     >
                       {board.name}
                     </span>
-                    {isSelected && (
-                      <span className="shrink-0 rounded-md border border-sheriff-border px-1.5 py-0.5 text-[12px] font-semibold text-sheriff">
-                        已選
-                      </span>
-                    )}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {board.automationLevel === 'partial_manual' && (
+                        <span className="rounded-md border border-subtle bg-canvas px-1.5 py-0.5 text-[12px] font-medium text-muted">
+                          部分手動
+                        </span>
+                      )}
+                      {isSelected && (
+                        <span className="rounded-md border border-sheriff-border px-1.5 py-0.5 text-[12px] font-semibold text-sheriff">
+                          已選
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="line-clamp-2 text-[12px] leading-4 text-secondary">
                     {formatBoardRoleList(board)}
@@ -143,7 +155,7 @@ export function BoardSelectScreen() {
         )}
       </section>
 
-      {/* 底部固定操作區：返回模式 ＋ 規則/Q&A 線框 ＋ 單一實心主按鈕 */}
+      {/* 底部固定操作區：返回模式 ＋ 單一實心主按鈕（規則統一由頂部 TopBar 開啟） */}
       {activeBoard && (
         <footer className="flex shrink-0 items-center gap-2 border-t border-subtle pt-2">
           <button
@@ -155,13 +167,6 @@ export function BoardSelectScreen() {
           </button>
           <button
             type="button"
-            onClick={() => setQaOpen(true)}
-            className="tap min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3.5 text-[14px] font-medium text-secondary hover:border-strong hover:text-primary"
-          >
-            規則/Q&amp;A
-          </button>
-          <button
-            type="button"
             onClick={() => selectBoard(activeBoard.id)}
             className="tap min-h-12 flex-1 truncate rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90"
           >
@@ -169,13 +174,6 @@ export function BoardSelectScreen() {
           </button>
         </footer>
       )}
-
-      <QADrawer
-        open={qaOpen}
-        board={activeBoard ?? undefined}
-        ruleOverrides={ruleOverrides}
-        onClose={() => setQaOpen(false)}
-      />
     </div>
   );
 }

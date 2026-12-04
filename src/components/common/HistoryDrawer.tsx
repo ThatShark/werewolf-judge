@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { getBoardById } from '../../data/boards';
 import { getRoleById } from '../../data/roles';
-import { formatChineseDay, formatChineseNight } from '../../logic';
+import { formatChineseDay, formatChineseNight, shouldMaskHistoryRoles } from '../../logic';
 import type {
   ConversionRuntimeState,
   DayHistoryEntry,
@@ -85,6 +85,8 @@ export function HistoryDrawer({
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const selectedBoardId = useGameStore((s) => s.selectedBoardId);
+  const phase = useGameStore((s) => s.phase);
+  const hostMode = useGameStore((s) => s.hostMode);
   const seats = useGameStore((s) => s.seats);
   const round = useGameStore((s) => s.round);
   const winner = useGameStore((s) => s.winner);
@@ -96,7 +98,9 @@ export function HistoryDrawer({
   const thirdPartySpecialState = useGameStore((s) => s.thirdPartySpecialState);
 
   const board = getBoardById(selectedBoardId);
-  const canExportImage = seats.length > 0 && (nightHistory.length > 0 || dayHistory.length > 0);
+  const isRoleMasked = shouldMaskHistoryRoles({ phase, judgeMode: hostMode.judgeMode });
+  const canExportImage =
+    !isRoleMasked && seats.length > 0 && (nightHistory.length > 0 || dayHistory.length > 0);
 
   const handleExportSummaryImage = async () => {
     if (exportingImage || !canExportImage) return;
@@ -147,6 +151,7 @@ export function HistoryDrawer({
   );
 
   const renderAnnotatedText = (text: string): ReactNode => {
+    if (isRoleMasked) return text;
     const parts = text.split(/(\b\d{1,2}\s*號)/g);
     if (parts.length <= 1) return text;
     return parts.map((part, idx) => {
@@ -166,13 +171,14 @@ export function HistoryDrawer({
     });
   };
 
-  const liveLines = inProgressNight
-    ? formatNightActionLogs(
-        inProgressNight.draft,
-        undefined,
-        inProgressNight.pendingSelfExplodeSeat,
-      )
-    : [];
+  const liveLines =
+    !isRoleMasked && inProgressNight
+      ? formatNightActionLogs(
+          inProgressNight.draft,
+          undefined,
+          inProgressNight.pendingSelfExplodeSeat,
+        )
+      : [];
 
   return (
     <>
@@ -189,8 +195,8 @@ export function HistoryDrawer({
             </button>
           )}
 
-          {/* 頂部座位身分總覽（直接標註每號具體角色與陣營色標） */}
-          {seats.length > 0 && (
+          {/* 頂部座位身分總覽（線上語音法官進行中或傳閱階段自動隱藏以防底牌外洩） */}
+          {!isRoleMasked && seats.length > 0 && (
             <section className="border-b border-subtle pb-3">
               <button
                 type="button"
@@ -270,7 +276,7 @@ export function HistoryDrawer({
         )}
 
         <div className="divide-y divide-subtle">
-          {inProgressNight && selectedRound === 'all' && (
+          {!isRoleMasked && inProgressNight && selectedRound === 'all' && (
             <section className="border-l-2 border-sheriff py-3 pl-3">
               <h3 className="text-[12px] font-semibold tabular-nums text-sheriff">
                 {formatChineseNight(inProgressNight.round)}（進行中）
@@ -287,13 +293,14 @@ export function HistoryDrawer({
             </section>
           )}
 
-          {maxRound === 0 && !inProgressNight ? (
+          {maxRound === 0 && (isRoleMasked || !inProgressNight) ? (
             <p className="py-6 text-center text-[14px] text-muted">尚無對局操作紀錄。</p>
           ) : (
             visibleRounds.map((round) => {
               const night = nightHistory.find((n) => n.round === round);
               const day = dayHistory.find((d) => d.round === round);
-              const nightSkillLines = night ? formatNightActionLogs(night.draft, night) : [];
+              const nightSkillLines =
+                !isRoleMasked && night ? formatNightActionLogs(night.draft, night) : [];
               return (
                 <section key={round} className="space-y-2 py-3">
                   <h3 className="text-[12px] font-semibold tabular-nums text-sheriff">
@@ -301,17 +308,23 @@ export function HistoryDrawer({
                   </h3>
                   {night && (
                     <div className="space-y-1.5">
-                      <div className="text-[12px] font-semibold text-secondary">
-                        {formatChineseNight(round)} · 技能對象與結果
-                      </div>
-                      {nightSkillLines.length > 0 && (
-                        <ul className="space-y-1 text-[14px] text-primary tabular-nums">
-                          {nightSkillLines.map((line, idx) => (
-                            <li key={idx}>• {renderAnnotatedText(line)}</li>
-                          ))}
-                        </ul>
+                      {!isRoleMasked && (
+                        <>
+                          <div className="text-[12px] font-semibold text-secondary">
+                            {formatChineseNight(round)} · 技能對象與結果
+                          </div>
+                          {nightSkillLines.length > 0 && (
+                            <ul className="space-y-1 text-[14px] text-primary tabular-nums">
+                              {nightSkillLines.map((line, idx) => (
+                                <li key={idx}>• {renderAnnotatedText(line)}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </>
                       )}
-                      <div className="pt-1 text-[12px] font-semibold text-secondary">天亮結果</div>
+                      <div className="pt-1 text-[12px] font-semibold text-secondary">
+                        {isRoleMasked ? `${formatChineseNight(round)} · 公開死訊` : '天亮結果'}
+                      </div>
                       {night.deaths.length === 0 ? (
                         <p className="text-[14px] text-good">平安夜</p>
                       ) : (
@@ -319,10 +332,12 @@ export function HistoryDrawer({
                           {[...night.deaths]
                             .sort((a, b) => a.seat - b.seat)
                             .map((d, i) => {
-                              const roleInfo = getSeatRoleAnnotation(
-                                seatByNumber.get(d.seat),
-                                conversionState,
-                              );
+                              const roleInfo = isRoleMasked
+                                ? null
+                                : getSeatRoleAnnotation(
+                                    seatByNumber.get(d.seat),
+                                    conversionState,
+                                  );
                               return (
                                 <li key={i}>
                                   • {formatSeatNum(d.seat)} 號
@@ -331,7 +346,9 @@ export function HistoryDrawer({
                                       （{roleInfo.label}）
                                     </span>
                                   )}
-                                  <span className="text-wolf"> · {DEATH_REASON_LABELS[d.reason]}</span>
+                                  {!isRoleMasked && (
+                                    <span className="text-wolf"> · {DEATH_REASON_LABELS[d.reason]}</span>
+                                  )}
                                 </li>
                               );
                             })}

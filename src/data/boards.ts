@@ -30693,6 +30693,50 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
+    "presetCompositions": {
+      "6": {
+        "wolf": [
+          {
+            "roleId": "wolf",
+            "count": 2
+          }
+        ],
+        "good": [
+          {
+            "roleId": "hunter",
+            "count": 4
+          }
+        ]
+      },
+      "10": {
+        "wolf": [
+          {
+            "roleId": "wolf",
+            "count": 3
+          }
+        ],
+        "good": [
+          {
+            "roleId": "hunter",
+            "count": 7
+          }
+        ]
+      },
+      "12": {
+        "wolf": [
+          {
+            "roleId": "wolf",
+            "count": 4
+          }
+        ],
+        "good": [
+          {
+            "roleId": "hunter",
+            "count": 8
+          }
+        ]
+      }
+    },
     "isFlexibleComposition": true,
     "compositionNote": "娛樂局支援 6 / 10 / 12 人配置（小狼與獵人比例依人數調整）。",
     "specialRules": [

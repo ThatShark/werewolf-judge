@@ -852,6 +852,7 @@ const LINKED_DEATH_REASONS = new Set([
   'cupid_lover_link',
   'ghost_bride_link',
   'scent_phantom_link',
+  'shadow_avenger_link',
   'twins_link',
   'socialite_link',
   'medusa_petrify_link',
@@ -901,6 +902,26 @@ function formatDaySkillGroups(
               evt.outcomeTag === 'shoot_survived'
                 ? `${evt.actorSeat}射${evt.targetSeat}(免)`
                 : `${evt.actorSeat}帶${evt.targetSeat}`;
+            if (!hasSeenExile) {
+              nightChainTags.push(tag);
+            } else {
+              exileChainTags.push(tag);
+            }
+          }
+          break;
+        case 'badge_transfer':
+          if (evt.actorSeat != null && evt.targetSeat != null) {
+            const tag = `${evt.actorSeat}交徽${evt.targetSeat}`;
+            if (!hasSeenExile) {
+              nightChainTags.push(tag);
+            } else {
+              exileChainTags.push(tag);
+            }
+          }
+          break;
+        case 'badge_destroy':
+          if (evt.actorSeat != null) {
+            const tag = `${evt.actorSeat}撕徽`;
             if (!hasSeenExile) {
               nightChainTags.push(tag);
             } else {
@@ -973,7 +994,7 @@ function formatDaySkillGroups(
   for (const seat of seats) {
     if (!seat.isAlive && seat.deathRound === round && seat.deathReason) {
       if (LINKED_DEATH_REASONS.has(seat.deathReason) && !recordedCharmSeats.has(seat.seatNumber)) {
-        if (nightDeadSet.has(seat.seatNumber)) {
+        if (nightDeadSet.has(seat.seatNumber) || !hasSeenExile) {
           nightChainTags.push(`${seat.seatNumber}殉情`);
         } else {
           exileChainTags.push(`${seat.seatNumber}殉情`);

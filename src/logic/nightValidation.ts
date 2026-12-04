@@ -10,6 +10,7 @@ import type {
   GargoyleRuntimeState,
   HiddenWolfRuntimeState,
   InterferenceRuntimeState,
+  MechWolfRuntimeState,
   NightActionDraft,
   NightActionType,
   NightStepScript,
@@ -39,9 +40,11 @@ export interface EvaluateNightStepLockInput {
   isClaimStage: boolean;
   witchAntidoteUsed: boolean;
   witchPoisonUsed: boolean;
+  poisonerPoisonUsed?: boolean;
   foxLostAbility: boolean;
   pumpkinGhostState: PumpkinGhostRuntimeState;
   combatState: CombatRuntimeState;
+  mechWolfState?: MechWolfRuntimeState;
   thirdPartySpecialState?: ThirdPartySpecialRuntimeState;
   firstNightNoWolfKill?: boolean;
   conversionState?: ConversionRuntimeState;
@@ -78,9 +81,11 @@ export function evaluateNightStepLockState(
     isClaimStage,
     witchAntidoteUsed,
     witchPoisonUsed,
+    poisonerPoisonUsed = false,
     foxLostAbility,
     pumpkinGhostState,
     combatState,
+    mechWolfState,
     thirdPartySpecialState,
     firstNightNoWolfKill = false,
     conversionState,
@@ -412,6 +417,92 @@ export function evaluateNightStepLockState(
     return {
       locked: true,
       reason: '女巫解藥與毒藥皆已耗盡：請照常唸詞，所有座位已鎖死。',
+    };
+  }
+  if (step.actionType === 'poisoner_poison' && poisonerPoisonUsed) {
+    return {
+      locked: true,
+      reason: '毒師毒藥已使用完畢：請照常唸詞，所有座位已鎖死。',
+    };
+  }
+  if (step.actionType === 'mech_wolf_learn' && round >= 2) {
+    return {
+      locked: true,
+      reason: '機械狼僅能於第一晚選擇學習對象：所有座位已鎖死。',
+    };
+  }
+  if (
+    step.actionType === 'mech_wolf_night_action' &&
+    mechWolfState &&
+    (mechWolfState.learnedRoleId === 'witch' || mechWolfState.learnedRoleId === 'hunter') &&
+    mechWolfState.usedLearnedOneShotSkill
+  ) {
+    return {
+      locked: true,
+      reason: '機械狼學得的一次性技能已耗盡：所有座位已鎖死。',
+    };
+  }
+  if (step.actionType === 'awakened_gargoyle_convert' && round >= 2) {
+    return {
+      locked: true,
+      reason: '覺醒石像鬼僅能於第一晚轉化玩家：所有座位已鎖死。',
+    };
+  }
+  if (step.actionType === 'awakened_lonely_girl_choose' && round >= 2) {
+    return {
+      locked: true,
+      reason: '覺醒孤獨少女僅能於第一晚選擇榜樣：所有座位已鎖死。',
+    };
+  }
+  if (
+    step.actionType === 'awakened_wolf_beauty_charm' &&
+    combatState.awakenedWolfBeautySubstituteUsed
+  ) {
+    return {
+      locked: true,
+      reason: '覺醒狼美人替死技能已觸發並失效：所有座位已鎖死。',
+    };
+  }
+  if (step.actionType === 'awakened_idiot_shield' && !combatState.awakenedIdiotSecretActive) {
+    return {
+      locked: true,
+      reason: '覺醒白痴的秘密之身已失效：所有座位已鎖死。',
+    };
+  }
+  if (
+    step.actionType === 'awakened_wolf_king_give_gun' &&
+    combatState.awakenedWolfKingGuns <= 0
+  ) {
+    return {
+      locked: true,
+      reason: '覺醒狼王已沒有剩餘的槍可分配：所有座位已鎖死。',
+    };
+  }
+  if (step.actionType === 'alchemy_witch_fog' && interferenceState?.alchemyFogUsed) {
+    return {
+      locked: true,
+      reason: '煉金魔女未明之霧整局僅限使用一次：所有座位已鎖死。',
+    };
+  }
+  if (step.actionType === 'perseus_execute' && combatState.perseusExecuteUsed) {
+    return {
+      locked: true,
+      reason: '珀爾修斯處決技能已使用過：所有座位已鎖死。',
+    };
+  }
+  if (step.actionType === 'big_grey_wolf_kill' && combatState.bigGreyWolfKillUsed) {
+    return {
+      locked: true,
+      reason: '大灰狼額外擊殺技能已使用過：所有座位已鎖死。',
+    };
+  }
+  if (
+    step.actionType === 'wolf_younger_brother_kill' &&
+    combatState.wolfYoungerBrotherAwakenedKillUsed
+  ) {
+    return {
+      locked: true,
+      reason: '狼弟覺醒額外擊殺已使用過：所有座位已鎖死。',
     };
   }
   if (

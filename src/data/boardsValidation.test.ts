@@ -163,8 +163,8 @@ function createSeededRng(seed: number): () => number {
 }
 
 describe('全板子 100% 自動化驗證與無頭模擬測試套件', () => {
-  it('1. 【基礎結構與唯一性檢查】：id 不可重複、name 不可為空、playerCount 與 playerCountFilter 完全對應', () => {
-    expect(ALL_BOARDS.length).toBeGreaterThan(0);
+  it('1. 【基礎結構與唯一性檢查】：總數須為 143、id 不可重複、name 不可為空、playerCount 與 playerCountFilter 完全對應', () => {
+    expect(ALL_BOARDS).toHaveLength(143);
     expect(Object.keys(BOARDS_BY_ID)).toHaveLength(ALL_BOARDS.length);
 
     const seenIds = new Set<string>();

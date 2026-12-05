@@ -821,6 +821,7 @@ export function dealBoardRolesWithBottomCards(
   seats: PlayerSeat[];
   thiefBottomCards: string[];
   treasureMasterBottomCards: string[];
+  maskedWolfBottomCards: string[];
 } {
   const activeComp = getBoardCompositionForPlayerCount(board, seats.length);
   const wolfPool: string[] = [];
@@ -847,6 +848,7 @@ export function dealBoardRolesWithBottomCards(
   let pool: string[] = [];
   let thiefBottomCards: string[] = [];
   let treasureMasterBottomCards: string[] = [];
+  let maskedWolfBottomCards: string[] = [];
 
   if (board.name.includes('獵殺潛狼')) {
     const wolfCount = seats.length === 12 ? 4 : seats.length === 10 ? 3 : 2;
@@ -878,6 +880,15 @@ export function dealBoardRolesWithBottomCards(
       thiefBottomCards = remaining.slice(seats.length - 1);
       pool = ['thief', ...remaining.slice(0, seats.length - 1)];
     }
+  } else if (board.id === '10p-masked-wolf') {
+    // 假面之夜（10 人局）：固定 3 狼 + 4 平民，從 5 張神職隨機抽出 2 張移入未上場蓋牌池，其餘 3 神上場
+    const villagers = otherPool.filter((id) => id === 'villager');
+    const gods = otherPool.filter((id) => id !== 'villager');
+    shuffle(gods);
+    const activeGodCount = Math.max(0, seats.length - wolfPool.length - villagers.length);
+    const activeGods = gods.slice(0, activeGodCount);
+    maskedWolfBottomCards = gods.slice(activeGodCount);
+    pool = [...wolfPool, ...villagers, ...activeGods];
   } else if (board.id === '12p-treasure-master') {
     const remaining = [...wolfPool, ...otherPool];
     const tmIdx = remaining.indexOf('treasure_master');
@@ -908,6 +919,7 @@ export function dealBoardRolesWithBottomCards(
     })),
     thiefBottomCards,
     treasureMasterBottomCards,
+    maskedWolfBottomCards,
   };
 }
 

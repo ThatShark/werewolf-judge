@@ -166,6 +166,7 @@ export type GameSnapshotData = Pick<
   | 'treasureMasterState'
   | 'wolfGirlState'
   | 'thiefBottomCards'
+  | 'absentRoleIds'
   | 'gargoyleState'
   | 'pumpkinGhostState'
   | 'superGravekeeperState'
@@ -236,6 +237,7 @@ export interface GameStore extends GameState {
   completePassAndReveal: () => { ok: boolean; reason?: string };
   returnToLobby: () => void;
   startGame: () => { ok: boolean; errors: string[] };
+  markRoleAbsent: (roleId: string) => void;
 
   updateNightDraft: (partial: Partial<NightActionDraft>) => void;
   nextNightStep: () => void;
@@ -498,6 +500,7 @@ function createInitialGameState(): GameState & {
     treasureMasterState: createInitialTreasureMasterState(),
     wolfGirlState: createInitialWolfGirlState(),
     thiefBottomCards: [],
+    absentRoleIds: [],
     nightStartSnapshot: null,
     preExileSnapshot: null,
     gargoyleState: createInitialGargoyleState(),
@@ -589,6 +592,7 @@ function captureGameSnapshot(state: GameStore): GameSnapshotData {
     treasureMasterState: state.treasureMasterState ?? createInitialTreasureMasterState(),
     wolfGirlState: state.wolfGirlState ?? createInitialWolfGirlState(),
     thiefBottomCards: state.thiefBottomCards ?? [],
+    absentRoleIds: state.absentRoleIds ?? [],
     gargoyleState: state.gargoyleState,
     pumpkinGhostState: state.pumpkinGhostState,
     superGravekeeperState: state.superGravekeeperState,
@@ -991,6 +995,7 @@ export const useGameStore = create<GameStore>()(
           seats: dealt.seats,
           passRevealConfirmedSeats: [],
           thiefBottomCards: dealt.thiefBottomCards,
+          absentRoleIds: dealt.maskedWolfBottomCards,
           treasureMasterState: {
             ...createInitialTreasureMasterState(),
             bottomCards: dealt.treasureMasterBottomCards,
@@ -1143,6 +1148,7 @@ export const useGameStore = create<GameStore>()(
             ...baseRuntimeReset,
             treasureMasterState: createInitialTreasureMasterState(),
             thiefBottomCards: [],
+            absentRoleIds: [],
             phase: 'night' as const,
           };
           set({
@@ -1166,6 +1172,9 @@ export const useGameStore = create<GameStore>()(
         const finalThiefBottomCards = dealtBundle
           ? dealtBundle.thiefBottomCards
           : (state.thiefBottomCards ?? []);
+        const finalAbsentRoleIds = dealtBundle
+          ? dealtBundle.maskedWolfBottomCards
+          : (state.absentRoleIds ?? []);
         const finalTreasureMasterState = dealtBundle
           ? {
               ...createInitialTreasureMasterState(),
@@ -1180,6 +1189,7 @@ export const useGameStore = create<GameStore>()(
           ...baseRuntimeReset,
           seats: finalSeats,
           thiefBottomCards: finalThiefBottomCards,
+          absentRoleIds: finalAbsentRoleIds,
           treasureMasterState: finalTreasureMasterState,
           conversionState: {
             ...createInitialConversionState(),
@@ -1188,6 +1198,15 @@ export const useGameStore = create<GameStore>()(
           phase: 'pass_and_reveal',
         });
         return { ok: true, errors: [] };
+      },
+
+      markRoleAbsent: (roleId) => {
+        if (!roleId) return;
+        set((state) => {
+          const prev = state.absentRoleIds ?? [];
+          if (prev.includes(roleId)) return state;
+          return { absentRoleIds: [...prev, roleId] };
+        });
       },
 
       updateNightDraft: (partial) => {

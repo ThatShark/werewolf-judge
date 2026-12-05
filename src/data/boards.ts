@@ -2487,7 +2487,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
     },
     "isFlexibleComposition": true,
     "compositionNote": "神職五選三：從預言家、女巫、獵人、守衛、白痴中選出 3 名上場。",
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -30759,7 +30759,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
       10,
       12
     ],
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {

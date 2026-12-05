@@ -1,9 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_BOARDS, BOARDS_BY_ID } from '../data/boards';
+import { createInitialCombatState } from './combatRoles';
 import { createInitialConversionState } from './conversionRoles';
+import {
+  createInitialPumpkinGhostState,
+} from './inspectionRoles';
 import { resolveNight } from './nightResolution';
-import { createEmptyNightDraft, createInitialMechWolfState, DEFAULT_RULE_OVERRIDES } from './setup';
+import { evaluateNightStepLockState } from './nightValidation';
+import {
+  computeAbsentStepAutoDelaySeconds,
+  shouldAutoAdvanceAbsentStep,
+} from './onlineJudgeFlow';
+import {
+  createEmptyNightDraft,
+  createInitialMechWolfState,
+  dealBoardRolesWithBottomCards,
+  DEFAULT_RULE_OVERRIDES,
+  getBoardCompositionForPlayerCount,
+} from './setup';
 import { createInitialThirdPartySpecialState } from './thirdPartySpecialRoles';
+import { checkVictory } from './victory';
 import type { NightActionDraft, PlayerSeat } from './types';
 
 function makeSeat(seatNumber: number, roleId: string, isAlive = true): PlayerSeat {
@@ -23,17 +39,14 @@ function emptyDraft(round: number, overrides: Partial<NightActionDraft> = {}): N
   };
 }
 
-describe('141 板全自動 / 2 板部分手動升級驗證', () => {
-  it('全站 143 板應為 141 板 full 與 2 板 partial_manual（假面之夜、獵殺潛狼）', () => {
+describe('全站 143 / 143 全自動升級驗證', () => {
+  it('全站 143 板應 100% 為 automationLevel === full（0 個 partial_manual）', () => {
     const fullBoards = ALL_BOARDS.filter((b) => b.automationLevel === 'full');
     const partialBoards = ALL_BOARDS.filter((b) => b.automationLevel === 'partial_manual');
 
     expect(ALL_BOARDS).toHaveLength(143);
-    expect(fullBoards).toHaveLength(141);
-    expect(partialBoards.map((b) => b.id).sort()).toEqual([
-      '10p-masked-wolf',
-      'multi-hunter',
-    ]);
+    expect(fullBoards).toHaveLength(143);
+    expect(partialBoards).toHaveLength(0);
   });
 
   it('9p-pandora：獲贈者發動技能步驟已改為 pandora_knife，且贈予魔盒刀後可擊殺目標並無視女巫解藥', () => {
@@ -251,5 +264,152 @@ describe('141 板全自動 / 2 板部分手動升級驗證', () => {
     expect(snBear).toBeDefined();
     expect(fnBear?.actionPrompt).not.toContain('魅惑');
     expect(snBear?.actionPrompt).not.toContain('魅惑');
+  });
+
+  it('10p-masked-wolf：線上發牌必為 3 狼 4 民 3 神上場＋2 神蓋牌，且屠邊僅統計實際上場 10 人', () => {
+    const board = BOARDS_BY_ID['10p-masked-wolf'];
+    expect(board.automationLevel).toBe('full');
+
+    const emptySeats: PlayerSeat[] = Array.from({ length: 10 }, (_, i) => ({
+      seatNumber: i + 1,
+      nickname: `玩家 ${i + 1}`,
+      roleId: null,
+      isAlive: true,
+      statuses: {},
+    }));
+
+    const dealt = dealBoardRolesWithBottomCards(board, emptySeats, () => 0.37);
+    const godRoleSet = new Set(['seer', 'witch', 'hunter', 'guard', 'idiot']);
+
+    expect(dealt.seats).toHaveLength(10);
+    expect(dealt.maskedWolfBottomCards).toHaveLength(2);
+    expect(dealt.maskedWolfBottomCards.every((r) => godRoleSet.has(r))).toBe(true);
+
+    const wolves = dealt.seats.filter((s) => s.roleId === 'wolf');
+    const villagers = dealt.seats.filter((s) => s.roleId === 'villager');
+    const activeGods = dealt.seats.filter((s) => s.roleId != null && godRoleSet.has(s.roleId));
+
+    expect(wolves).toHaveLength(3);
+    expect(villagers).toHaveLength(4);
+    expect(activeGods).toHaveLength(3);
+    // 2 張蓋牌神職不得重複出現在上場座位中
+    for (const absent of dealt.maskedWolfBottomCards) {
+      expect(activeGods.some((s) => s.roleId === absent)).toBe(false);
+    }
+
+    // 屠邊驗證：僅淘汰實際上場的 3 名神職即應判定狼人屠神勝利（不被未上場 2 神卡住）
+    const godsEliminatedSeats = dealt.seats.map((s) =>
+      s.roleId != null && godRoleSet.has(s.roleId) ? { ...s, isAlive: false } : s,
+    );
+    const victory = checkVictory(godsEliminatedSeats, DEFAULT_RULE_OVERRIDES);
+    expect(victory.winner).toBe('wolf');
+  });
+
+  it('10p-masked-wolf：實體發牌跳過不指認（absentRoleIds）自動鎖定，線上語音法官啟動防聽聲隨機空等', () => {
+    const board = BOARDS_BY_ID['10p-masked-wolf'];
+    const guardStep = board.nightSchedule.subsequentNights.find(
+      (s) => s.actionType === 'guard_protect',
+    )!;
+    const seats: PlayerSeat[] = Array.from({ length: 10 }, (_, i) =>
+      makeSeat(i + 1, i < 3 ? 'wolf' : i < 7 ? 'villager' : i === 7 ? 'seer' : i === 8 ? 'witch' : 'hunter'),
+    );
+
+    // 1. 實體發牌將守衛標記未上場後，後續夜晚自動鎖定略過
+    const lockEval = evaluateNightStepLockState({
+      step: guardStep,
+      round: 2,
+      seats,
+      draft: emptyDraft(2),
+      isClaimStage: false,
+      witchAntidoteUsed: false,
+      witchPoisonUsed: false,
+      foxLostAbility: false,
+      pumpkinGhostState: createInitialPumpkinGhostState(),
+      combatState: createInitialCombatState(),
+      boardId: '10p-masked-wolf',
+      absentRoleIds: ['guard', 'idiot'],
+    });
+    expect(lockEval.locked).toBe(true);
+    expect(lockEval.reason).toContain('未上場');
+
+    // 2. 線上語音法官：線上發牌蓋牌神職需自動空等推進
+    expect(
+      shouldAutoAdvanceAbsentStep({
+        boardId: '10p-masked-wolf',
+        step: guardStep,
+        round: 1,
+        dealMode: 'online_deal',
+        seats,
+        absentRoleIds: ['guard', 'idiot'],
+      }),
+    ).toBe(true);
+
+    // 3. 線上語音法官：實體發牌首夜尚未認領之假面神職亦啟動空等推進，若已認領則不自動跳過
+    const unclaimedSeats: PlayerSeat[] = Array.from({ length: 10 }, (_, i) => ({
+      seatNumber: i + 1,
+      nickname: `玩家 ${i + 1}`,
+      roleId: null,
+      isAlive: true,
+      statuses: {},
+    }));
+    expect(
+      shouldAutoAdvanceAbsentStep({
+        boardId: '10p-masked-wolf',
+        step: guardStep,
+        round: 1,
+        dealMode: 'physical_deal',
+        seats: unclaimedSeats,
+        absentRoleIds: [],
+      }),
+    ).toBe(true);
+
+    const claimedGuardSeats = unclaimedSeats.map((s) =>
+      s.seatNumber === 1 ? { ...s, roleId: 'guard' } : s,
+    );
+    expect(
+      shouldAutoAdvanceAbsentStep({
+        boardId: '10p-masked-wolf',
+        step: guardStep,
+        round: 1,
+        dealMode: 'physical_deal',
+        seats: claimedGuardSeats,
+        absentRoleIds: [],
+      }),
+    ).toBe(false);
+
+    // 4. 隨機空等秒數區間驗證
+    const minDelay = computeAbsentStepAutoDelaySeconds(8, () => 0);
+    const maxDelay = computeAbsentStepAutoDelaySeconds(8, () => 0.999);
+    expect(minDelay).toBeGreaterThanOrEqual(5);
+    expect(maxDelay).toBeGreaterThan(minDelay);
+  });
+
+  it('multi-hunter：嚴格依 boards-raw.md 僅提供 6 / 10 / 12 人切換並套用正確狼人與獵人配置', () => {
+    const board = BOARDS_BY_ID['multi-hunter'];
+    expect(board.automationLevel).toBe('full');
+    expect(board.presetPlayerCounts).toEqual([6, 10, 12]);
+
+    const cases: Array<{ total: number; wolves: number; hunters: number }> = [
+      { total: 6, wolves: 2, hunters: 4 },
+      { total: 10, wolves: 3, hunters: 7 },
+      { total: 12, wolves: 4, hunters: 8 },
+    ];
+
+    for (const c of cases) {
+      const comp = getBoardCompositionForPlayerCount(board, c.total);
+      expect(comp.wolf).toEqual([{ roleId: 'wolf', count: c.wolves }]);
+      expect(comp.good).toEqual([{ roleId: 'hunter', count: c.hunters }]);
+
+      const seats: PlayerSeat[] = Array.from({ length: c.total }, (_, i) => ({
+        seatNumber: i + 1,
+        nickname: `玩家 ${i + 1}`,
+        roleId: null,
+        isAlive: true,
+        statuses: {},
+      }));
+      const dealt = dealBoardRolesWithBottomCards(board, seats, () => 0.5);
+      expect(dealt.seats.filter((s) => s.roleId === 'wolf')).toHaveLength(c.wolves);
+      expect(dealt.seats.filter((s) => s.roleId === 'hunter')).toHaveLength(c.hunters);
+    }
   });
 });

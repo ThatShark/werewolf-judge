@@ -72,6 +72,7 @@ import {
   canThiefChooseCard,
   canTreasureMasterChooseCard,
   checkMandatoryNightTarget,
+  computeAbsentStepAutoDelaySeconds,
   createInitialCombatState,
   createInitialConversionState,
   createInitialFinalBatchState,
@@ -117,7 +118,9 @@ import {
   isJackSecondIdentityBoard,
   isLoneWolfJoinedTeam,
   isLoneWolfRole,
+  isMaskedWolfOptionalGodRole,
   isSeatWolfFaction,
+  shouldAutoAdvanceAbsentStep,
   resolveActiveLuckyActorForNight,
   resolveUnclaimedRoleFallback,
   shouldShowActorDeadBadge,
@@ -221,7 +224,10 @@ export function NightConsoleScreen() {
     (s) => s.thiefBottomCards ?? s.conversionState?.thiefBottomCards ?? EMPTY_STRING_ARRAY,
   );
 
+  const absentRoleIds = useGameStore((s) => s.absentRoleIds ?? EMPTY_STRING_ARRAY);
+
   const claimSeatRole = useGameStore((s) => s.claimSeatRole);
+  const markRoleAbsent = useGameStore((s) => s.markRoleAbsent);
   const updateOnlineJudgeSettings = useGameStore((s) => s.updateOnlineJudgeSettings);
   const updateNightDraft = useGameStore((s) => s.updateNightDraft);
   const nextNightStep = useGameStore((s) => s.nextNightStep);
@@ -370,8 +376,16 @@ export function NightConsoleScreen() {
     return getStepClaimSummary(board, seats, currentStep.actorRoleIds, currentStep.actionType);
   }, [board, currentStep, isPhysicalDealFirstNight, seats]);
 
+  const isStepMarkedAbsent = Boolean(
+    currentStep &&
+      currentStep.actorRoleIds.length > 0 &&
+      absentRoleIds.length > 0 &&
+      currentStep.actorRoleIds.every((id) => absentRoleIds.includes(id)),
+  );
+
   const isClaimStage = Boolean(
     isPhysicalDealFirstNight &&
+      !isStepMarkedAbsent &&
       claimSummary &&
       claimSummary.requiresClaiming &&
       (!claimSummary.isComplete || forceEditClaims),
@@ -684,6 +698,7 @@ export function NightConsoleScreen() {
       gargoyleState,
       treasureMasterState,
       boardId: board?.id,
+      absentRoleIds,
     });
   }, [
     currentStep,
@@ -706,9 +721,76 @@ export function NightConsoleScreen() {
     hiddenWolfState,
     gargoyleState,
     treasureMasterState,
+    absentRoleIds,
   ]);
 
   const isSkillLocked = !isClaimStage && stepLockEval.locked;
+
+  // 線上語音模式（防聽聲辨位）：未上場（蓋牌／實體未認領）之選用神職步驟於 blackout 畫面
+  // 自動以 Date.now() 時間戳基準倒數隨機秒數，若期間無人操作則自動無聲推進至下一步
+  useEffect(() => {
+    if (!isOnlineJudge || onlinePhase !== 'blackout' || !currentStep) return;
+    const autoAdvance = shouldAutoAdvanceAbsentStep({
+      boardId: board?.id,
+      step: currentStep,
+      round,
+      dealMode: hostMode.dealMode,
+      seats,
+      absentRoleIds,
+    });
+    if (!autoAdvance) return;
+
+    const delaySec = computeAbsentStepAutoDelaySeconds(onlineJudgeSettings.stepBufferSeconds);
+    const deadlineMs = Date.now() + delaySec * 1000;
+    let triggered = false;
+
+    const timer = window.setInterval(() => {
+      if (triggered || Date.now() < deadlineMs) return;
+      triggered = true;
+      window.clearInterval(timer);
+
+      if (
+        board?.id === '10p-masked-wolf' &&
+        hostMode.dealMode === 'physical_deal' &&
+        round === 1
+      ) {
+        for (const rId of currentStep.actorRoleIds) {
+          if (isMaskedWolfOptionalGodRole(board.id, rId)) {
+            markRoleAbsent(rId);
+          }
+        }
+      }
+
+      ttsEngine.speak(buildStepCloseSpeech(currentStep), {
+        enabled: onlineJudgeSettings.ttsEnabled,
+        rate: onlineJudgeSettings.ttsRate,
+      });
+      if (closeToOpenDelay <= 0) {
+        completeBufferTransition();
+      } else {
+        setBufferTarget('next_step');
+        setBufferRemaining(closeToOpenDelay);
+        setOnlinePhase('buffer');
+      }
+    }, 250);
+
+    return () => window.clearInterval(timer);
+  }, [
+    isOnlineJudge,
+    onlinePhase,
+    currentStep,
+    board?.id,
+    round,
+    hostMode.dealMode,
+    seats,
+    absentRoleIds,
+    onlineJudgeSettings.stepBufferSeconds,
+    onlineJudgeSettings.ttsEnabled,
+    onlineJudgeSettings.ttsRate,
+    closeToOpenDelay,
+    completeBufferTransition,
+    markRoleAbsent,
+  ]);
 
   // 線上語音模式：已出局神職或血月封印步驟，自動空等行動秒數後播報閉眼並進入靜音緩衝（防玩家聽出死訊）
   useEffect(() => {
@@ -5351,6 +5433,32 @@ export function NightConsoleScreen() {
           >
             ←
           </button>
+
+          {isClaimStage &&
+            activeClaimRoleId &&
+            isMaskedWolfOptionalGodRole(board.id, activeClaimRoleId) && (
+              <button
+                type="button"
+                onClick={() => {
+                  markRoleAbsent(activeClaimRoleId);
+                  setPendingClaimSeats([]);
+                  setClaimError(null);
+                  setForceEditClaims(false);
+                  if (isLastStep) {
+                    if (isOnlineJudge) {
+                      setOnlinePhase('dawn');
+                    } else {
+                      setConfirmFinishOpen(true);
+                    }
+                  } else {
+                    nextNightStep();
+                  }
+                }}
+                className="min-h-12 shrink-0 rounded-md border border-subtle bg-surface px-3 text-[13px] font-semibold text-secondary transition hover:border-strong hover:text-primary"
+              >
+                未上場 / 跳過不指認
+              </button>
+            )}
 
           <button
             type="button"

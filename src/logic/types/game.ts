@@ -211,6 +211,8 @@ export interface GameState {
   /** 夜間毒師用毒持久化狀態／盜賊剩餘兩張底牌／入夜快照（白夜使者專屬）與放逐前快照（定序王子專屬） */
   poisonerPoisonUsed?: boolean;
   thiefBottomCards?: string[];
+  /** 本局未上場（蓋牌／實體首夜跳過不指認）之角色 ID 清單 */
+  absentRoleIds?: string[];
   nightStartSnapshot?: unknown | null;
   preExileSnapshot?: unknown | null;
 

@@ -451,3 +451,70 @@ export function isSeatDrawerRoleMaskLocked(params: {
 export function shouldHideActionTargetRoles(params: { judgeMode: JudgeMode }): boolean {
   return params.judgeMode === 'online_judge';
 }
+
+const MASKED_WOLF_OPTIONAL_GOD_ROLES = new Set(['seer', 'witch', 'hunter', 'guard', 'idiot']);
+
+/**
+ * 判斷指定角色是否屬於《10 人局 - 假面之夜》五選三之選用神職。
+ */
+export function isMaskedWolfOptionalGodRole(
+  boardId: string | undefined,
+  roleId: string,
+): boolean {
+  return boardId === '10p-masked-wolf' && MASKED_WOLF_OPTIONAL_GOD_ROLES.has(roleId);
+}
+
+/**
+ * 線上語音法官防聽聲辨位：判斷當前夜間步驟於遮罩（blackout）狀態下是否應啟動隨機秒數倒數，
+ * 若期間無人點擊操作則自動無聲推進至下一步：
+ * 1. 該步驟所有角色皆已標記為本局未上場（absentRoleIds，含線上發牌蓋牌與實體發牌跳過不指認）。
+ * 2. 實體發牌首夜於《10 人局 - 假面之夜》，該選用神職步驟尚無人認領（若本局未上場，現場無人會點擊認領）。
+ */
+export function shouldAutoAdvanceAbsentStep(params: {
+  boardId?: string;
+  step: NightStepScript;
+  round: number;
+  dealMode: 'online_deal' | 'physical_deal';
+  seats: PlayerSeat[];
+  absentRoleIds: string[];
+}): boolean {
+  const { boardId, step, round, dealMode, seats, absentRoleIds } = params;
+  if (step.actorRoleIds.length === 0) return false;
+
+  if (
+    absentRoleIds.length > 0 &&
+    step.actorRoleIds.every((id) => absentRoleIds.includes(id))
+  ) {
+    return true;
+  }
+
+  if (
+    boardId === '10p-masked-wolf' &&
+    dealMode === 'physical_deal' &&
+    round === 1 &&
+    step.actorRoleIds.every((id) => isMaskedWolfOptionalGodRole(boardId, id))
+  ) {
+    const claimed = seats.some((s) => s.roleId != null && step.actorRoleIds.includes(s.roleId));
+    if (!claimed) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * 計算未上場神職步驟之防聽聲辨位隨機空等秒數（整數秒）：
+ * 以 baseSeconds 為基準於 [max(5, base - 2), max(8, base + 4)] 區間隨機取樣，避免固定秒數暴露蓋牌資訊。
+ */
+export function computeAbsentStepAutoDelaySeconds(
+  baseSeconds = 8,
+  rng: () => number = Math.random,
+): number {
+  const safeBase = Math.max(5, Math.round(baseSeconds));
+  const minSec = Math.max(5, safeBase - 2);
+  const maxSec = Math.max(minSec + 3, safeBase + 4);
+  const span = maxSec - minSec + 1;
+  const r = Math.min(0.999999, Math.max(0, rng()));
+  return minSec + Math.floor(r * span);
+}

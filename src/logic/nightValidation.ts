@@ -54,6 +54,8 @@ export interface EvaluateNightStepLockInput {
   gargoyleState?: GargoyleRuntimeState;
   treasureMasterState?: TreasureMasterRuntimeState;
   boardId?: string;
+  /** 本局未上場（蓋牌／實體跳過不指認）之角色 ID 清單 */
+  absentRoleIds?: string[];
 }
 
 /**
@@ -95,10 +97,23 @@ export function evaluateNightStepLockState(
     gargoyleState,
     treasureMasterState,
     boardId,
+    absentRoleIds = [],
   } = input;
 
   if (isClaimStage) {
     return { locked: false, reason: null };
+  }
+
+  // 本局未上場（蓋牌或實體首夜跳過不指認）之角色步驟：自動鎖定略過
+  if (
+    absentRoleIds.length > 0 &&
+    step.actorRoleIds.length > 0 &&
+    step.actorRoleIds.every((id) => absentRoleIds.includes(id))
+  ) {
+    return {
+      locked: true,
+      reason: '此神職本局未上場（蓋牌），已自動略過。',
+    };
   }
 
   const isJackSecondIdStep =

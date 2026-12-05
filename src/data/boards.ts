@@ -1913,7 +1913,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -1984,16 +1984,17 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "closePrompt": "潘朵拉請閉眼"
         },
         {
-          "stepId": "step_7",
+          "stepId": "pandora_knife",
           "actorLabel": "獲贈者",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
+          "actorRoleIds": [
+            "pandora"
+          ],
+          "actionType": "pandora_knife",
           "openPrompt": "獲贈者請睜眼",
           "actionPrompt": "你得到的技能為...，請問你要使用嗎？",
           "closePrompt": "獲贈者請閉眼",
           "judgeTips": [
-            "(法官走若干圈告知獲贈者是誰)",
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
+            "(法官走若干圈告知獲贈者是誰；若開出「刀」可直接選取襲擊目標)"
           ]
         }
       ],
@@ -2066,40 +2067,45 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "closePrompt": "潘朵拉請閉眼"
         },
         {
-          "stepId": "step_7",
+          "stepId": "pandora_knife",
           "actorLabel": "今晚的獲贈者",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
+          "actorRoleIds": [
+            "pandora"
+          ],
+          "actionType": "pandora_knife",
           "openPrompt": "今晚的獲贈者請睜眼",
           "actionPrompt": "你得到的技能為...，請問你要使用嗎？",
           "closePrompt": "今晚的獲贈者請閉眼",
           "judgeTips": [
-            "(法官走若干圈告知獲贈者是誰)",
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
+            "(法官走若干圈告知獲贈者是誰；若開出「刀」可直接選取襲擊目標)"
           ]
         },
         {
-          "stepId": "step_8",
+          "stepId": "pandora_knife_day_recipient",
           "actorLabel": "第一個白天的獲贈者",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
+          "actorRoleIds": [
+            "pandora"
+          ],
+          "actionType": "pandora_knife",
           "openPrompt": "第一個白天的獲贈者請睜眼",
           "actionPrompt": "請問你要使用技能嗎？",
           "closePrompt": "第一個白天的獲贈者請閉眼",
           "judgeTips": [
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
+            "(若白天獲贈者持有未使用之「刀」，可於此選取襲擊目標；否則直接跳過)"
           ]
         },
         {
-          "stepId": "step_9",
+          "stepId": "pandora_knife_night1_recipient",
           "actorLabel": "第一晚的獲贈者",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
+          "actorRoleIds": [
+            "pandora"
+          ],
+          "actionType": "pandora_knife",
           "openPrompt": "第一晚的獲贈者請睜眼",
           "actionPrompt": "請問你要使用技能嗎？",
           "closePrompt": "第一晚的獲贈者請閉眼",
           "judgeTips": [
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
+            "(若第一晚獲贈者持有未使用之「刀」，可於此選取襲擊目標；否則直接跳過)"
           ]
         }
       ]
@@ -7135,7 +7141,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -7465,7 +7471,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -7956,7 +7962,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -8283,7 +8289,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -8469,7 +8475,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -8646,7 +8652,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
       "如果蝕日侍女偷到許仙尋香魅影的綁定技能，並剛好綁定到白蛇預言家和許仙尋香魅影兩人，則第三方陣營直接獲勝。",
       "如果許仙尋香魅影的綁定技能綁定自己白蛇預言家，並且透過綁定導致雙方一起死亡，第三方陣營也會直接獲勝。"
     ],
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -8909,7 +8915,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -15574,7 +15580,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
     },
     "isFlexibleComposition": true,
     "compositionNote": "含選用／替代角色（百變狼王）。",
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -15630,11 +15636,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "confirm_only",
           "openPrompt": "熊請睜眼",
-          "actionPrompt": "百變狼王手勢為...\n請選擇要魅惑的玩家",
-          "closePrompt": "熊請閉眼",
-          "judgeTips": [
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
-          ]
+          "actionPrompt": "百變狼王手勢為...\n(確認熊是誰)",
+          "closePrompt": "熊請閉眼"
         },
         {
           "stepId": "hunter_gesture",
@@ -15713,11 +15716,8 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "confirm_only",
           "openPrompt": "熊請睜眼",
-          "actionPrompt": "請選擇要魅惑的玩家",
-          "closePrompt": "熊請閉眼",
-          "judgeTips": [
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
-          ]
+          "actionPrompt": "(確認熊存活狀態，天亮後自動結算熊是否咆哮)",
+          "closePrompt": "熊請閉眼"
         },
         {
           "stepId": "hunter_gesture",
@@ -21489,7 +21489,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
     },
     "isFlexibleComposition": true,
     "compositionNote": "含選用／替代角色（傀儡）。",
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -21504,6 +21504,19 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "closePrompt": "守衛請閉眼"
         },
         {
+          "stepId": "puppet_wolf_choose",
+          "actorLabel": "狼人（選擇傀儡）",
+          "actorRoleIds": [
+            "wolf",
+            "wolf_king",
+            "puppet_wolf"
+          ],
+          "actionType": "puppet_wolf_choose",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇與狼人相鄰的一位玩家作為傀儡",
+          "closePrompt": "狼人請確認傀儡目標"
+        },
+        {
           "stepId": "wolf_kill",
           "actorLabel": "狼人",
           "actorRoleIds": [
@@ -21513,7 +21526,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "wolf_kill",
           "openPrompt": "狼人請睜眼",
-          "actionPrompt": "請選擇一位傀儡\n請選擇要擊殺的目標",
+          "actionPrompt": "請選擇要擊殺的目標",
           "closePrompt": "狼人請閉眼"
         },
         {
@@ -22454,7 +22467,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -26412,7 +26425,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -26619,13 +26632,10 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "stepId": "step_1",
           "actorLabel": "開膛手傑克",
           "actorRoleIds": [],
-          "actionType": "confirm_only",
+          "actionType": "jack_ripper_action",
           "openPrompt": "開膛手傑克請睜眼",
-          "actionPrompt": "請選擇要擊殺的目標",
-          "closePrompt": "開膛手傑克請閉眼",
-          "judgeTips": [
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
-          ]
+          "actionPrompt": "請選擇一名偵探成為狂熱粉",
+          "closePrompt": "開膛手傑克請閉眼"
         },
         {
           "stepId": "step_2",
@@ -26845,7 +26855,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
     },
     "isFlexibleComposition": true,
     "compositionNote": "含特殊額外身分（睡美人），可依實際發牌調整。",
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -27051,7 +27061,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
     },
     "isFlexibleComposition": true,
     "compositionNote": "牌池共 14 張牌（含盜賊／額外底牌），從中發出 12 張上場。",
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -27310,7 +27320,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -27686,7 +27696,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -27879,7 +27889,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -28101,7 +28111,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -28515,7 +28525,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -28927,7 +28937,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -29284,7 +29294,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -29497,7 +29507,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -29711,7 +29721,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
       "如果蝕日侍女偷到許仙尋香魅影的綁定技能，並剛好綁定到白蛇預言家和許仙尋香魅影兩人，則第三方陣營直接獲勝。",
       "如果許仙尋香魅影的綁定技能綁定自己白蛇預言家，並且透過綁定導致雙方一起死亡，第三方陣營也會直接獲勝。"
     ],
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -30003,7 +30013,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -30114,15 +30124,17 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "closePrompt": "鬼魂新娘和新郎請閉眼"
         },
         {
-          "stepId": "step_2",
+          "stepId": "ghost_bride_witness_kill",
           "actorLabel": "證婚人",
-          "actorRoleIds": [],
-          "actionType": "confirm_only",
+          "actorRoleIds": [
+            "ghost_bride"
+          ],
+          "actionType": "ghost_bride_link",
           "openPrompt": "證婚人請睜眼",
           "actionPrompt": "今晚的帶刀手勢為...\n請選擇擊殺的目標",
           "closePrompt": "證婚人請閉眼",
           "judgeTips": [
-            "此步驟由法官口頭引導；若產生出局或狀態變化，可點「座位總覽／手動標記」即時同步。"
+            "(若所有狼人已出局且鬼魂新娘與新郎皆出局，由證婚人繼承帶刀並選取擊殺目標)"
           ]
         },
         {
@@ -30260,7 +30272,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ]
     },
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {
@@ -30503,7 +30515,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "specialRules": [
       "此板子第一夜狼人無刀。"
     ],
-    "automationLevel": "partial_manual",
+    "automationLevel": "full",
     "nightSchedule": {
       "firstNight": [
         {

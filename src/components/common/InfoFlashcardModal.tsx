@@ -64,21 +64,23 @@ export function InfoFlashcardModal({ data, onClose }: InfoFlashcardModalProps) {
       </div>
 
       <div
-        className={`mx-auto w-full max-w-md border-l-4 bg-surface px-6 py-8 text-left ${TONE_BORDER[tone]}`}
+        className={`mx-auto max-h-[72dvh] w-full max-w-md overflow-y-auto border-l-4 bg-surface px-6 py-8 text-left ${TONE_BORDER[tone]}`}
       >
         <div className="text-[14px] font-semibold text-secondary">{data.eyebrow}</div>
         {data.subject && (
-          <div className="mt-3 text-[32px] font-bold leading-tight tracking-tight tabular-nums text-primary sm:text-[38px]">
+          <div className="mt-3 text-[28px] font-bold leading-tight tracking-tight tabular-nums text-primary sm:text-[36px]">
             {data.subject}
           </div>
         )}
         <div
-          className={`${data.subject ? 'mt-1.5' : 'mt-3'} break-keep whitespace-pre-line text-[32px] font-bold leading-snug tracking-tight tabular-nums sm:text-[40px] ${TONE_TEXT[tone]}`}
+          className={`${data.subject ? 'mt-1.5' : 'mt-3'} break-keep whitespace-pre-line text-[30px] font-bold leading-snug tracking-tight tabular-nums sm:text-[38px] ${TONE_TEXT[tone]}`}
         >
           {data.headline}
         </div>
         {data.detail && (
-          <p className="mt-4 text-[18px] font-medium leading-7 text-primary">{data.detail}</p>
+          <p className="mt-4 whitespace-pre-line text-[16px] font-medium leading-6 tabular-nums text-primary sm:text-[18px] sm:leading-7">
+            {data.detail}
+          </p>
         )}
       </div>
 

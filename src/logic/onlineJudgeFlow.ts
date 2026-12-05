@@ -1,3 +1,4 @@
+import { isSeatEffectiveWolf } from './factionHelpers';
 import type {
   GamePhase,
   JudgeMode,
@@ -58,7 +59,12 @@ export type TouchConfirmKind =
   | 'ghost_bride_link'
   | 'scent_phantom_link'
   | 'infected_or_converted'
-  | 'jack_fanatic';
+  | 'jack_fanatic'
+  | 'pandora_recipient'
+  | 'awakened_witch_helper'
+  | 'wolf_girl_confessed'
+  | 'warden_trade'
+  | 'medium_heir';
 
 export interface TouchConfirmEvent {
   kind: TouchConfirmKind;
@@ -88,18 +94,28 @@ export function getTouchConfirmSeatOrder(seats: PlayerSeat[]): number[] {
  * 僅在該步驟實際指派了需法官碰頭告知的附加身分／狀態時回傳事件物件，否則回傳 null。
  */
 export function getTouchConfirmEventAfterStep(
-  step: Pick<NightStepScript, 'actionType'>,
+  step: Pick<NightStepScript, 'actionType'> & { stepId?: string },
   draft: NightActionDraft,
   round: number,
   boardId?: string | null,
+  seats?: PlayerSeat[],
 ): TouchConfirmEvent | null {
+  const isTargetWolf = (targetSeat: number): boolean => {
+    if (!seats) return false;
+    const seat = seats.find((s) => s.seatNumber === targetSeat);
+    return seat ? isSeatEffectiveWolf(seat) : false;
+  };
+
   switch (step.actionType) {
     case 'miracle_merchant_gift':
       if (draft.miracleMerchantTarget != null) {
+        // 若奇蹟商人選中狼人：依規則狼人不會被告知成為幸運兒，但仍執行 1..N 號無異常空輪詢避免洩密
         return {
           kind: 'lucky_player',
           title: '幸運兒身分確認',
-          affectedSeats: [draft.miracleMerchantTarget],
+          affectedSeats: isTargetWolf(draft.miracleMerchantTarget)
+            ? []
+            : [draft.miracleMerchantTarget],
         };
       }
       return null;
@@ -108,25 +124,27 @@ export function getTouchConfirmEventAfterStep(
         return {
           kind: 'lucky_player',
           title: '幸運兒身分確認',
-          affectedSeats: [draft.blackMarketTarget],
+          affectedSeats: isTargetWolf(draft.blackMarketTarget)
+            ? []
+            : [draft.blackMarketTarget],
         };
       }
       return null;
     case 'super_black_market_gift': {
       const targets = draft.superBlackMarketTargets;
       if (!targets) return null;
-      const seats = Array.from(
+      const luckySeats = Array.from(
         new Set(
           [targets.seer_check, targets.witch_poison, targets.hunter_gun].filter(
             (n): n is number => n != null,
           ),
         ),
       ).sort((a, b) => a - b);
-      if (seats.length > 0) {
+      if (luckySeats.length > 0) {
         return {
           kind: 'lucky_player',
           title: '幸運兒身分確認',
-          affectedSeats: seats,
+          affectedSeats: luckySeats,
         };
       }
       return null;
@@ -137,6 +155,57 @@ export function getTouchConfirmEventAfterStep(
           kind: 'lucky_player',
           title: '幸運兒身分確認',
           affectedSeats: [draft.evilMerchantTarget],
+        };
+      }
+      return null;
+    case 'pandora_gift':
+      if (draft.pandoraGiftTarget != null) {
+        return {
+          kind: 'pandora_recipient',
+          title: '魔盒獲贈確認',
+          affectedSeats: [draft.pandoraGiftTarget],
+        };
+      }
+      return null;
+    case 'awakened_witch_action':
+      if (
+        draft.awakenedWitchPoisonTarget != null &&
+        draft.awakenedWitchHelpers &&
+        draft.awakenedWitchHelpers.length > 0
+      ) {
+        return {
+          kind: 'awakened_witch_helper',
+          title: '協助者身分確認',
+          affectedSeats: Array.from(new Set(draft.awakenedWitchHelpers)).sort((a, b) => a - b),
+        };
+      }
+      return null;
+    case 'wolf_girl_confess':
+      if (round === 1 && draft.wolfGirlConfessTarget != null) {
+        return {
+          kind: 'wolf_girl_confessed',
+          title: '表白對象確認',
+          affectedSeats: [draft.wolfGirlConfessTarget],
+        };
+      }
+      return null;
+    case 'warden_wolf_trade': {
+      const pair = draft.wardenTradePair;
+      if (pair && pair[0] != null && pair[1] != null) {
+        return {
+          kind: 'warden_trade',
+          title: '交易對象確認',
+          affectedSeats: Array.from(new Set([pair[0], pair[1]])).sort((a, b) => a - b),
+        };
+      }
+      return null;
+    }
+    case 'medium_channel':
+      if (draft.mediumHeirSeat != null) {
+        return {
+          kind: 'medium_heir',
+          title: '繼承者身分確認',
+          affectedSeats: [draft.mediumHeirSeat],
         };
       }
       return null;
@@ -152,11 +221,23 @@ export function getTouchConfirmEventAfterStep(
       return null;
     }
     case 'ghost_bride_link': {
-      if (
-        round === 1 &&
-        draft.ghostBrideGroomTarget != null &&
-        draft.ghostBrideWitnessTarget != null
-      ) {
+      if (round !== 1) return null;
+      // 分段確認：步驟 1（選新郎）後即通知新郎；步驟 2（選證婚人）後即通知證婚人
+      if (step.stepId === 'ghost_bride_link' && draft.ghostBrideGroomTarget != null) {
+        return {
+          kind: 'ghost_bride_link',
+          title: '新郎身分確認',
+          affectedSeats: [draft.ghostBrideGroomTarget],
+        };
+      }
+      if (step.stepId === 'ghost_bride_link_2' && draft.ghostBrideWitnessTarget != null) {
+        return {
+          kind: 'ghost_bride_link',
+          title: '證婚人身分確認',
+          affectedSeats: [draft.ghostBrideWitnessTarget],
+        };
+      }
+      if (draft.ghostBrideGroomTarget != null && draft.ghostBrideWitnessTarget != null) {
         return {
           kind: 'ghost_bride_link',
           title: '連線身分確認',
@@ -196,24 +277,24 @@ export function getTouchConfirmEventAfterStep(
         };
       }
       return null;
-    case 'awakened_gargoyle_convert':
-      if (draft.awakenedGargoyleConvertTarget != null) {
+    case 'awakened_gargoyle_convert': {
+      const converted = Array.from(
+        new Set(
+          [
+            ...(draft.awakenedGargoyleConvertTargets ?? []),
+            draft.awakenedGargoyleConvertTarget,
+          ].filter((n): n is number => n != null),
+        ),
+      ).sort((a, b) => a - b);
+      if (converted.length > 0) {
         return {
           kind: 'infected_or_converted',
           title: '附加狀態確認',
-          affectedSeats: [draft.awakenedGargoyleConvertTarget],
+          affectedSeats: converted,
         };
       }
       return null;
-    case 'puppet_wolf_choose':
-      if (draft.puppetTarget != null) {
-        return {
-          kind: 'infected_or_converted',
-          title: '附加狀態確認',
-          affectedSeats: [draft.puppetTarget],
-        };
-      }
-      return null;
+    }
     case 'jack_ripper_action':
       if (
         round === 1 &&
@@ -286,6 +367,36 @@ export function getSeatTouchConfirmView(
         hasStatus: true,
         headline: '你成為了狂熱粉',
         subline: '請於後續相認步驟睜眼相認',
+      };
+    case 'pandora_recipient':
+      return {
+        hasStatus: true,
+        headline: '你獲贈了魔盒',
+        subline: '請於後續獲贈者專屬步驟睜眼查看道具',
+      };
+    case 'awakened_witch_helper':
+      return {
+        hasStatus: true,
+        headline: '你被選為協助者',
+        subline: '請於後續協助者步驟睜眼決定是否同意投毒',
+      };
+    case 'wolf_girl_confessed':
+      return {
+        hasStatus: true,
+        headline: '你成為了被表白者',
+        subline: '請於後續被表白者專屬步驟睜眼確認',
+      };
+    case 'warden_trade':
+      return {
+        hasStatus: true,
+        headline: '你被選中進行交易',
+        subline: '請於後續交易步驟睜眼確認並做決定',
+      };
+    case 'medium_heir':
+      return {
+        hasStatus: true,
+        headline: '你成為了通靈繼承者',
+        subline: '請於後續繼承者步驟睜眼查看技能',
       };
   }
 }

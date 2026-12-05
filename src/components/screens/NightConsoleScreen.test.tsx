@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { getBoardById } from '../../data/boards';
+import { QADrawer } from '../common/QADrawer';
 import { NightConsoleScreen } from './NightConsoleScreen';
+import { RulesAtlasScreen } from './RulesAtlasScreen';
 import { useGameStore } from '../../store/gameStore';
 
 const CLASSIC_ROLES = [
@@ -130,5 +133,60 @@ describe('NightConsoleScreen 互動防呆驗證', () => {
     fireEvent.click(lastStepBtn);
     expect(screen.getByText('結束第 1 晚並結算')).toBeTruthy();
     expect(useGameStore.getState().phase).toBe('night');
+  });
+
+  it('規則圖鑑（RulesAtlasScreen）與規則抽屜（QADrawer）皆徹底移除「夜間睜眼順序」顯示', () => {
+    const classic12 = getBoardById('12p-classic')!;
+    const { unmount } = render(
+      <QADrawer open={true} board={classic12} onClose={() => {}} />,
+    );
+    expect(screen.queryByText('夜間睜眼順序')).toBeNull();
+    expect(screen.getByText('本局身分配置與技能說明')).toBeTruthy();
+    unmount();
+
+    render(<RulesAtlasScreen />);
+    const boardBtn = screen.getByRole('button', { name: /6 人局 - 奇蹟商人/ });
+    fireEvent.click(boardBtn);
+    expect(screen.getByText('本板角色配置')).toBeTruthy();
+    expect(screen.queryByText('夜間睜眼順序')).toBeNull();
+  });
+
+  it('6 人局奇蹟商人首夜：先走一圈拍肩（04 號），下一步幸運兒睜眼明確顯示獲得物品並支援一鍵防窺大字卡', () => {
+    const store = useGameStore.getState();
+    store.selectBoard('6p-miracle-merchant');
+    useGameStore.getState().updateHostMode({
+      dealMode: 'physical_deal',
+      judgeMode: 'physical_judge',
+    });
+    const roles = ['wolf', 'wolf', 'miracle_merchant', 'villager', 'villager', 'seer'];
+    roles.forEach((roleId, idx) => {
+      useGameStore.getState().assignRole(idx + 1, roleId);
+    });
+    expect(useGameStore.getState().startGame().ok).toBe(true);
+
+    // 推進至奇蹟商人（index 2）並記錄贈禮：4 號獲得女巫毒藥
+    useGameStore.getState().updateNightDraft({
+      miracleMerchantTarget: 4,
+      miracleMerchantItem: 'witch_poison',
+    });
+    // 0:狼人, 1:預言家, 2:奇蹟商人, 3:走一圈（幸運兒）, 4:幸運兒
+    while (useGameStore.getState().currentStepIndex < 3) {
+      useGameStore.getState().nextNightStep();
+    }
+
+    const { unmount } = render(<NightConsoleScreen />);
+    expect(screen.getByText(/請走一圈拍肩告知：04 號/)).toBeTruthy();
+    unmount();
+
+    // 推進到下一步（index 4：幸運兒睜眼）
+    useGameStore.getState().nextNightStep();
+    render(<NightConsoleScreen />);
+    expect(screen.getByText('獲得：女巫毒藥')).toBeTruthy();
+
+    // 點擊「放大展示給玩家看」開啟純黑防窺大字卡
+    fireEvent.click(screen.getByRole('button', { name: '放大展示給玩家看' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('04 號（幸運兒）');
+    expect(dialog.textContent).toContain('獲得：女巫毒藥');
   });
 });

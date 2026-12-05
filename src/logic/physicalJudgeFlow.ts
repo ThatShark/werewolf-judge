@@ -1,8 +1,13 @@
+import { isSeatEffectiveWolf } from './factionHelpers';
 import type {
+  CombatRuntimeState,
   ConversionRuntimeState,
   NightActionDraft,
   NightStepScript,
   PlayerSeat,
+  SuperGravekeeperRuntimeState,
+  ThirdPartySpecialRuntimeState,
+  WolfGirlRuntimeState,
 } from './types';
 
 export type PhysicalJudgeStageKind = 'walk_around' | 'eye_confirm';
@@ -36,9 +41,31 @@ function extractWalkTargetLabel(tip: string): string {
   return '目標玩家';
 }
 
-function isPreStepWalkTarget(step: NightStepScript): boolean {
-  if (step.actionType === 'confirm_only') return true;
-  if (step.stepId === 'ghost_bride_link_2') return true;
+/**
+ * 判斷附掛於步驟 `judgeTips` 的「法官走一圈」提示應排於該步驟「之前」或「之後」：
+ * - 接收者／確認型步驟（confirm_only、幸運兒行動、超級守墓人繼承者、鬼魂新娘與新郎相認）：
+ *   必先走一圈拍肩通知，再叫該接收者睜眼。
+ * - 種狼感染通知（掛於緊接在狼刀後的女巫／狼美人步驟前）：
+ *   必先走一圈拍肩告知感染者（使其立即得知當晚失去原技能），再輪到女巫／狼美人睜眼。
+ * - 賦予者步驟（超級黑市商人、典獄長、尋香魅影）或首夜最末段轉化通知（覺醒石像鬼）：
+ *   維持於該步驟之後執行走一圈。
+ */
+function isPreStepWalkTarget(step: NightStepScript, walkTip: string): boolean {
+  if (
+    step.actionType === 'confirm_only' ||
+    step.actionType === 'lucky_item_action' ||
+    step.actionType === 'pandora_knife' ||
+    step.actionType === 'super_gravekeeper_heir_check' ||
+    step.stepId === 'ghost_bride_link_2'
+  ) {
+    return true;
+  }
+  if (
+    walkTip.includes('感染者') &&
+    (step.actionType === 'witch_action' || step.actionType === 'wolf_beauty_charm')
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -100,21 +127,20 @@ export function expandPhysicalJudgeWalkSteps(
           }
         : step;
 
-    if (walkTips.length > 0 && isPreStepWalkTarget(step)) {
-      walkTips.forEach((tip, idx) => {
-        expanded.push(buildWalkAroundStep(step, tip, idx));
-      });
-      expanded.push(cleanedStep);
-      continue;
-    }
+    const preWalkTips = walkTips.filter((tip) => isPreStepWalkTarget(step, tip));
+    const postWalkTips = walkTips.filter((tip) => !isPreStepWalkTarget(step, tip));
+
+    preWalkTips.forEach((tip, idx) => {
+      expanded.push(buildWalkAroundStep(step, tip, idx));
+    });
 
     expanded.push(cleanedStep);
 
-    if (walkTips.length > 0) {
-      walkTips.forEach((tip, idx) => {
-        expanded.push(buildWalkAroundStep(step, tip, idx));
+    if (postWalkTips.length > 0) {
+      postWalkTips.forEach((tip, idx) => {
+        expanded.push(buildWalkAroundStep(step, tip, preWalkTips.length + idx));
       });
-    } else if (round === 1 && step.actionType === 'scent_phantom_link') {
+    } else if (walkTips.length === 0 && round === 1 && step.actionType === 'scent_phantom_link') {
       expanded.push(
         buildWalkAroundStep(step, '(法官走若干圈告知被連線的兩位玩家是誰)', 0),
       );
@@ -129,115 +155,196 @@ export interface PhysicalJudgeGuidanceContext {
   seats: PlayerSeat[];
   draft: NightActionDraft;
   conversionState?: ConversionRuntimeState;
+  thirdPartySpecialState?: ThirdPartySpecialRuntimeState;
+  superGravekeeperState?: SuperGravekeeperRuntimeState;
+  wolfGirlState?: WolfGirlRuntimeState;
+  combatState?: CombatRuntimeState;
+}
+
+interface WalkTargetResolution {
+  targetSeats: number[];
+  overrideSummary?: string;
 }
 
 function resolveWalkTargets(
   text: string,
   ctx: PhysicalJudgeGuidanceContext,
-): number[] {
-  const { draft, seats, conversionState } = ctx;
+): WalkTargetResolution {
+  const {
+    draft,
+    seats,
+    conversionState,
+    thirdPartySpecialState,
+    superGravekeeperState,
+    wolfGirlState,
+  } = ctx;
 
   if (text.includes('轉化者')) {
     const fromDraft = uniqueSortedSeats([
       ...(draft.awakenedGargoyleConvertTargets ?? []),
       draft.awakenedGargoyleConvertTarget,
     ]);
-    if (fromDraft.length > 0) return fromDraft;
+    if (fromDraft.length > 0) return { targetSeats: fromDraft };
     const fromState = uniqueSortedSeats([
       ...(conversionState?.awakenedGargoyleConvertedSeats ?? []),
       conversionState?.awakenedGargoyleConvertedSeat,
     ]);
-    if (fromState.length > 0) return fromState;
-    return uniqueSortedSeats(
-      seats.filter((s) => s.statuses.convertedByAwakenedGargoyle).map((s) => s.seatNumber),
-    );
+    if (fromState.length > 0) return { targetSeats: fromState };
+    return {
+      targetSeats: uniqueSortedSeats(
+        seats.filter((s) => s.statuses.convertedByAwakenedGargoyle).map((s) => s.seatNumber),
+      ),
+    };
   }
 
   if (text.includes('情侶')) {
-    return uniqueSortedSeats([
-      draft.cupidLoversPair?.[0],
-      draft.cupidLoversPair?.[1],
-      conversionState?.cupidLovers?.[0],
-      conversionState?.cupidLovers?.[1],
-    ]);
+    return {
+      targetSeats: uniqueSortedSeats([
+        draft.cupidLoversPair?.[0],
+        draft.cupidLoversPair?.[1],
+        conversionState?.cupidLovers?.[0],
+        conversionState?.cupidLovers?.[1],
+      ]),
+    };
   }
 
   if (text.includes('新郎')) {
-    return uniqueSortedSeats([
-      draft.ghostBrideGroomTarget,
-      conversionState?.ghostBrideGroomSeat,
-    ]);
+    return {
+      targetSeats: uniqueSortedSeats([
+        draft.ghostBrideGroomTarget,
+        conversionState?.ghostBrideGroomSeat,
+      ]),
+    };
   }
 
   if (text.includes('證婚人')) {
-    return uniqueSortedSeats([
-      draft.ghostBrideWitnessTarget,
-      conversionState?.ghostBrideWitnessSeat,
-    ]);
+    return {
+      targetSeats: uniqueSortedSeats([
+        draft.ghostBrideWitnessTarget,
+        conversionState?.ghostBrideWitnessSeat,
+      ]),
+    };
   }
 
   if (text.includes('感染者')) {
     const zombieNew = uniqueSortedSeats(draft.zombieInfectTargets ?? []);
-    if (zombieNew.length > 0) return zombieNew;
-    return uniqueSortedSeats([draft.seedWolfInfectTarget]);
+    if (zombieNew.length > 0) return { targetSeats: zombieNew };
+    return { targetSeats: uniqueSortedSeats([draft.seedWolfInfectTarget]) };
   }
 
-  if (text.includes('幸運兒') || text.includes('獲贈者')) {
+  if (text.includes('獲贈者')) {
+    return {
+      targetSeats: uniqueSortedSeats([draft.pandoraGiftTarget]),
+    };
+  }
+
+  if (text.includes('幸運兒')) {
+    // 奇蹟商人／黑市商人：若選中狼人，依規則不拍肩、不告知、不發道具（商人次日死亡）
+    const singleMerchantTarget = draft.miracleMerchantTarget ?? draft.blackMarketTarget ?? null;
+    if (singleMerchantTarget != null) {
+      const targetSeatObj = seats.find((s) => s.seatNumber === singleMerchantTarget);
+      if (targetSeatObj && isSeatEffectiveWolf(targetSeatObj, { conversionState, thirdPartySpecialState })) {
+        return {
+          targetSeats: [],
+          overrideSummary: `目標 ${formatSeat2(singleMerchantTarget)} 號為狼人：照常走圈但不拍肩、不發道具（商人次日死亡）`,
+        };
+      }
+      return { targetSeats: [singleMerchantTarget] };
+    }
+
     const sbm = draft.superBlackMarketTargets;
-    return uniqueSortedSeats([
-      draft.miracleMerchantTarget,
-      draft.blackMarketTarget,
-      draft.evilMerchantTarget,
-      sbm?.seer_check,
-      sbm?.witch_poison,
-      sbm?.hunter_gun,
-      draft.pandoraGiftTarget,
-    ]);
+    return {
+      targetSeats: uniqueSortedSeats([
+        draft.evilMerchantTarget,
+        sbm?.seer_check,
+        sbm?.witch_poison,
+        sbm?.hunter_gun,
+        thirdPartySpecialState?.miracleLuckySeat,
+        thirdPartySpecialState?.blackMarketLuckySeat,
+        ...(thirdPartySpecialState?.superBlackMarketGifts.map((g) => g.seat) ?? []),
+      ]),
+    };
   }
 
   if (text.includes('協助者')) {
-    return uniqueSortedSeats(draft.awakenedWitchHelpers ?? []);
+    return { targetSeats: uniqueSortedSeats(draft.awakenedWitchHelpers ?? []) };
   }
 
   if (text.includes('狂熱粉')) {
-    return uniqueSortedSeats([
-      draft.jackRipperFanaticTarget,
-      conversionState?.jackRipperFanaticSeat,
-    ]);
+    return {
+      targetSeats: uniqueSortedSeats([
+        draft.jackRipperFanaticTarget,
+        conversionState?.jackRipperFanaticSeat,
+      ]),
+    };
   }
 
   if (text.includes('交易玩家')) {
-    return uniqueSortedSeats([
-      draft.wardenTradePair?.[0],
-      draft.wardenTradePair?.[1],
-    ]);
+    return {
+      targetSeats: uniqueSortedSeats([
+        draft.wardenTradePair?.[0],
+        draft.wardenTradePair?.[1],
+      ]),
+    };
   }
 
   if (text.includes('被表白者')) {
-    return uniqueSortedSeats([draft.wolfGirlConfessTarget]);
+    return {
+      targetSeats: uniqueSortedSeats([
+        draft.wolfGirlConfessTarget,
+        wolfGirlState?.confessedSeat,
+      ]),
+    };
   }
 
   if (text.includes('繼承者')) {
-    return uniqueSortedSeats([draft.superGravekeeperHeirTarget]);
+    // 同時支援「通靈者繼承者（draft.mediumHeirSeat）」與「超級守墓人繼承者（draft.superGravekeeperHeirTarget）」
+    if (draft.mediumHeirSeat != null) {
+      return { targetSeats: [draft.mediumHeirSeat] };
+    }
+    const latestMediumHeir = thirdPartySpecialState?.mediumInheritedHeirs.find(
+      (h) => h.receivedRound === ctx.round,
+    );
+    if (latestMediumHeir) {
+      return { targetSeats: [latestMediumHeir.heirSeat] };
+    }
+    if (superGravekeeperState?.heirInherited && superGravekeeperState.heirSeat != null) {
+      return { targetSeats: [superGravekeeperState.heirSeat] };
+    }
+    return {
+      targetSeats: uniqueSortedSeats([
+        draft.superGravekeeperHeirTarget,
+        superGravekeeperState?.heirSeat,
+      ]),
+    };
   }
 
   if (text.includes('連線')) {
-    return uniqueSortedSeats([
-      draft.scentPhantomChainPair?.[0],
-      draft.scentPhantomChainPair?.[1],
-      conversionState?.scentPhantomChain?.[0],
-      conversionState?.scentPhantomChain?.[1],
-    ]);
+    return {
+      targetSeats: uniqueSortedSeats([
+        draft.scentPhantomChainPair?.[0],
+        draft.scentPhantomChainPair?.[1],
+        conversionState?.scentPhantomChain?.[0],
+        conversionState?.scentPhantomChain?.[1],
+      ]),
+    };
   }
 
-  return [];
+  return { targetSeats: [] };
 }
 
 function resolveEyeConfirmTargets(
   step: NightStepScript,
   ctx: PhysicalJudgeGuidanceContext,
 ): number[] {
-  const { draft, seats, conversionState } = ctx;
+  const {
+    draft,
+    seats,
+    conversionState,
+    thirdPartySpecialState,
+    superGravekeeperState,
+    wolfGirlState,
+  } = ctx;
   const label = step.actorLabel;
 
   if (label.includes('轉化者')) {
@@ -297,10 +404,90 @@ function resolveEyeConfirmTargets(
     ]);
   }
 
+  if (label.includes('交易的兩位玩家')) {
+    return uniqueSortedSeats([draft.wardenTradePair?.[0], draft.wardenTradePair?.[1]]);
+  }
+
+  if (label.includes('第一位交易玩家')) {
+    return draft.wardenTradePair?.[0] != null ? [draft.wardenTradePair[0]] : [];
+  }
+
+  if (label.includes('第二位交易玩家')) {
+    return draft.wardenTradePair?.[1] != null ? [draft.wardenTradePair[1]] : [];
+  }
+
+  if (label.includes('協助者')) {
+    return uniqueSortedSeats(draft.awakenedWitchHelpers ?? []);
+  }
+
+  if (label.includes('被表白者')) {
+    return uniqueSortedSeats([draft.wolfGirlConfessTarget, wolfGirlState?.confessedSeat]);
+  }
+
+  if (label.includes('獲贈者')) {
+    if (draft.pandoraGiftTarget != null) {
+      return [draft.pandoraGiftTarget];
+    }
+    const lastEntry =
+      thirdPartySpecialState?.pandoraGiftHistory[
+        thirdPartySpecialState.pandoraGiftHistory.length - 1
+      ];
+    return lastEntry ? [lastEntry.seat] : [];
+  }
+
+  if (label.includes('幸運兒')) {
+    if (label.includes('查驗')) {
+      const seat =
+        thirdPartySpecialState?.superBlackMarketGifts.find((g) => g.item === 'seer_check')?.seat ??
+        draft.superBlackMarketTargets?.seer_check;
+      return seat != null ? [seat] : [];
+    }
+    if (label.includes('毒藥')) {
+      const seat =
+        thirdPartySpecialState?.superBlackMarketGifts.find((g) => g.item === 'witch_poison')?.seat ??
+        draft.superBlackMarketTargets?.witch_poison;
+      return seat != null ? [seat] : [];
+    }
+    if (label.includes('獵槍')) {
+      const seat =
+        thirdPartySpecialState?.superBlackMarketGifts.find((g) => g.item === 'hunter_gun')?.seat ??
+        draft.superBlackMarketTargets?.hunter_gun;
+      return seat != null ? [seat] : [];
+    }
+    const miracleTarget =
+      thirdPartySpecialState?.miracleLuckySeat ?? draft.miracleMerchantTarget ?? null;
+    const blackMarketTarget =
+      thirdPartySpecialState?.blackMarketLuckySeat ?? draft.blackMarketTarget ?? null;
+    const target = miracleTarget ?? blackMarketTarget;
+    if (target != null) {
+      const seatObj = seats.find((s) => s.seatNumber === target);
+      if (seatObj && isSeatEffectiveWolf(seatObj, { conversionState, thirdPartySpecialState })) {
+        return [];
+      }
+      return [target];
+    }
+    return [];
+  }
+
+  if (label.includes('繼承者')) {
+    if (step.actionType === 'super_gravekeeper_heir_check') {
+      return uniqueSortedSeats([
+        superGravekeeperState?.heirSeat,
+        draft.superGravekeeperHeirTarget,
+      ]);
+    }
+    if (draft.mediumHeirSeat != null) {
+      return [draft.mediumHeirSeat];
+    }
+    return uniqueSortedSeats(
+      (thirdPartySpecialState?.mediumInheritedHeirs ?? []).map((h) => h.heirSeat),
+    );
+  }
+
   if (step.actionPrompt.includes('狼兄、狼弟') || label.includes('狼兄')) {
     return uniqueSortedSeats(
       seats
-        .filter((s) => s.roleId === 'wolf_elder_brother' || s.roleId === 'wolf_younger_brother')
+        .filter((s) => s.roleId === 'wolf_brother' || s.roleId === 'wolf_younger_brother')
         .map((s) => s.seatNumber),
     );
   }
@@ -328,11 +515,13 @@ export function getPhysicalJudgeStepGuidance(
 
   if (isWalkStep) {
     const combinedText = `${step.actorLabel} ${step.actionPrompt} ${(step.judgeTips ?? []).join(' ')}`;
-    const targetSeats = resolveWalkTargets(combinedText, ctx);
+    const resolved = resolveWalkTargets(combinedText, ctx);
+    const targetSeats = resolved.targetSeats;
     const targetSummary =
-      targetSeats.length > 0
+      resolved.overrideSummary ??
+      (targetSeats.length > 0
         ? `請走一圈拍肩告知：${targetSeats.map((n) => `${formatSeat2(n)} 號`).join('、')}`
-        : '本晚未指定走圈目標（或無新增對象），可直接進入下一步';
+        : '本晚未指定走圈目標（或無新增對象），可直接進入下一步');
     return {
       stageKind: 'walk_around',
       badgeLabel: '🚶 法官走一圈階段',
@@ -349,13 +538,20 @@ export function getPhysicalJudgeStepGuidance(
     step.actorLabel.includes('雙子') ||
     step.actorLabel.includes('狼兄') ||
     step.actorLabel.includes('狂熱粉') ||
-    step.actorLabel.includes('鬼魂新娘和新郎');
+    step.actorLabel.includes('鬼魂新娘和新郎') ||
+    step.actorLabel.includes('交易的兩位玩家');
 
   const isEyeConfirm =
     isMutualRecognition ||
     step.actorLabel.includes('轉化者') ||
     step.actorLabel.includes('所有感染者') ||
     step.actorLabel.includes('證婚人') ||
+    step.actorLabel.includes('協助者') ||
+    step.actorLabel.includes('被表白者') ||
+    step.actorLabel.includes('獲贈者') ||
+    step.actorLabel.includes('繼承者') ||
+    step.actorLabel.includes('交易玩家') ||
+    step.actorLabel.includes('幸運兒') ||
     step.stepId === 'awakened_gargoyle_team_confirm';
 
   if (isEyeConfirm) {

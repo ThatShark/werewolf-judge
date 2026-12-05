@@ -3492,6 +3492,18 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
 
   if (draft.ghostBrideKillTarget != null) {
     const aliveBride = updatedSeats.find((s) => s.roleId === 'ghost_bride' && s.isAlive);
+    const aliveGroom =
+      nextConversionState.ghostBrideGroomSeat != null
+        ? updatedSeats.find(
+            (s) => s.seatNumber === nextConversionState.ghostBrideGroomSeat && s.isAlive,
+          )
+        : undefined;
+    const aliveWitness =
+      nextConversionState.ghostBrideWitnessSeat != null
+        ? updatedSeats.find(
+            (s) => s.seatNumber === nextConversionState.ghostBrideWitnessSeat && s.isAlive,
+          )
+        : undefined;
     const hasAliveWolf = updatedSeats.some(
       (s) =>
         s.isAlive &&
@@ -3500,7 +3512,9 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
           thirdPartySpecialState: nextThirdPartySpecialState,
         }),
     );
-    if (aliveBride && !hasAliveWolf) {
+    // 狼人全滅時：新娘存活由新娘／新郎帶刀；若新娘與新郎皆出局則由存活證婚人繼承帶刀
+    const witnessCanKill = !aliveBride && !aliveGroom && Boolean(aliveWitness);
+    if ((aliveBride || witnessCanKill) && !hasAliveWolf) {
       doKill(draft.ghostBrideKillTarget, 'ghost_bride_kill');
     }
   }
@@ -4216,6 +4230,22 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
             roleId: res.perceivedRoleId ?? targetRoleObj?.roleId ?? null,
           };
         }
+      }
+    } else if (
+      eclipseDevouredRoleId === 'xu_xian_phantom' &&
+      draft.eclipseMaidDevourDualTargets &&
+      draft.eclipseMaidDevourDualTargets[0] != null &&
+      draft.eclipseMaidDevourDualTargets[1] != null
+    ) {
+      // 千年之戀特例：蝕日侍女偷到許仙綁定技能，並剛好綁定白蛇預言家與許仙尋香魅影兩人，第三方直接獲勝
+      const [bindA, bindB] = draft.eclipseMaidDevourDualTargets;
+      const roleA = initialSeats.find((s) => s.seatNumber === bindA)?.roleId;
+      const roleB = initialSeats.find((s) => s.seatNumber === bindB)?.roleId;
+      if (
+        (roleA === 'white_snake_seer' && roleB === 'xu_xian_phantom') ||
+        (roleA === 'xu_xian_phantom' && roleB === 'white_snake_seer')
+      ) {
+        nextConversionState.xuXianThirdPartyInstantWin = true;
       }
     }
   }

@@ -774,4 +774,26 @@ describe('Zustand GameStore 與 Persist 持久化', () => {
     expect(fallback.round).toBe(1);
     expect(fallback.seats).toEqual([]);
   });
+
+  it('對局進行中修改座位暱稱會即時同步 seats、savedNicknames 並寫入 localStorage 持久化', () => {
+    const store = useGameStore.getState();
+    store.selectBoard('6p-classic');
+    ['wolf', 'wolf', 'villager', 'villager', 'seer', 'hunter'].forEach((roleId, idx) => {
+      useGameStore.getState().assignRole(idx + 1, roleId);
+    });
+    expect(useGameStore.getState().startGame().ok).toBe(true);
+    expect(useGameStore.getState().phase).toBe('night');
+
+    // 對局中修改 2 號玩家暱稱
+    useGameStore.getState().setSeatNickname(2, '阿華');
+    expect(useGameStore.getState().seats.find((s) => s.seatNumber === 2)?.nickname).toBe('阿華');
+    expect(useGameStore.getState().savedNicknames[2]).toBe('阿華');
+
+    // 確認已寫入 localStorage 持久化
+    const persistedRaw = localStorage.getItem(GAME_STORAGE_KEY);
+    expect(persistedRaw).not.toBeNull();
+    const persisted = JSON.parse(persistedRaw!);
+    expect(persisted.state.seats.find((s: { seatNumber: number }) => s.seatNumber === 2).nickname).toBe('阿華');
+    expect(persisted.state.savedNicknames['2']).toBe('阿華');
+  });
 });

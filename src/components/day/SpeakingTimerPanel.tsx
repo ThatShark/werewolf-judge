@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { resumeSharedAudioContext } from '../../audio/sharedAudioContext';
+import { unlockSharedAudioContext } from '../../audio/sharedAudioContext';
 import { playSoftTimerChime } from '../../audio/timerChime';
 import {
   SHERIFF_SPEAK_DURATION_SEC,
@@ -223,6 +223,7 @@ export function SpeakingTimerPanel() {
   };
 
   const handleAdjustSpeakerTime = (delta: number) => {
+    unlockSharedAudioContext();
     const next = Math.max(0, remainingSeconds + delta);
     if (next > 0) {
       chimedRef.current = false;
@@ -235,7 +236,7 @@ export function SpeakingTimerPanel() {
 
   const handleToggleStartPause = () => {
     if (!timerRunning) {
-      resumeSharedAudioContext();
+      unlockSharedAudioContext();
       chimedRef.current = false;
       let startSec = remainingSeconds;
       if (remainingSeconds === 0) {
@@ -380,6 +381,7 @@ export function SpeakingTimerPanel() {
               key={sec}
               type="button"
               onClick={() => {
+                unlockSharedAudioContext();
                 setTimerRunning(false);
                 setManualPresetSec(sec);
                 setDefaultSpeakDuration(sec);
@@ -400,6 +402,7 @@ export function SpeakingTimerPanel() {
             type="button"
             disabled={speakingQueue.length === 0 || currentSpeakerIndex <= 0}
             onClick={() => {
+              unlockSharedAudioContext();
               setTimerRunning(false);
               prevSpeaker();
             }}
@@ -413,6 +416,7 @@ export function SpeakingTimerPanel() {
               speakingQueue.length === 0 || currentSpeakerIndex >= speakingQueue.length
             }
             onClick={() => {
+              unlockSharedAudioContext();
               setTimerRunning(false);
               nextSpeaker();
             }}

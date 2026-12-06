@@ -66,3 +66,42 @@ export function resumeSharedAudioContext(): AudioContext | null {
   tryResume(ctx);
   return ctx;
 }
+
+/**
+ * 於使用者手勢事件（點擊開始計時、切換發言者、重設等）內同步呼叫：
+ * 除呼叫 ctx.resume() 外，亦播放極短（1 sample）靜音緩衝區以喚醒 Android Chrome / iOS Safari 音訊管線。
+ */
+export function unlockSharedAudioContext(): AudioContext | null {
+  const ctx = getSharedAudioContext();
+  if (!ctx) return null;
+  tryResume(ctx);
+  try {
+    if (typeof ctx.createBuffer === 'function' && typeof ctx.createBufferSource === 'function') {
+      const silentBuffer = ctx.createBuffer(1, 1, 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = silentBuffer;
+      source.connect(ctx.destination);
+      source.start(0);
+    }
+  } catch {
+    // 測試環境或不支援 BufferSource 時安全降級
+  }
+  return ctx;
+}
+
+/**
+ * 播放音效前確保 AudioContext 已從 suspended / interrupted 狀態喚醒（特別針對 Android Chrome 倒數閒置休眠）。
+ */
+export async function ensureSharedAudioContextRunning(): Promise<AudioContext | null> {
+  const ctx = getSharedAudioContext();
+  if (!ctx) return null;
+  const state = ctx.state as ExtendedAudioContextState;
+  if (state === 'suspended' || state === 'interrupted') {
+    try {
+      await ctx.resume();
+    } catch {
+      // 忽略自動播放政策拒絕
+    }
+  }
+  return ctx;
+}

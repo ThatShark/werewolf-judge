@@ -138,6 +138,8 @@ export interface NightActionDraft {
   shadowMasterTarget?: number | null;
   /** 影子與復仇者連為情侶鏈後，第二晚起共同睜眼帶刀目標 */
   shadowAvengerKillTarget?: number | null;
+  /** 復仇者死亡後於第二晚起復仇刀階段之刺殺目標 */
+  avengerRevengeKillTarget?: number | null;
   puppetTarget?: number | null;
   zombieInfectTargets?: number[];
   chameleonWolfTarget?: number | null;

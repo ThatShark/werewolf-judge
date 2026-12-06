@@ -50,6 +50,7 @@ import {
   createInitialConversionState,
   evaluateCupidAffiliation,
   isJackSecondIdentityBoard,
+  resolveAvengerAssassinate,
   syncConversionOnDeaths,
 } from './conversionRoles';
 import {
@@ -3549,6 +3550,30 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     if (aliveShadow && aliveAvenger) {
       // 影子＋復仇者第三方情侶鏈帶刀：女巫救不了、守衛守不住
       doKill(draft.shadowAvengerKillTarget, 'shadow_avenger_kill');
+    }
+  }
+
+  if (
+    round >= 2 &&
+    draft.avengerRevengeKillTarget != null &&
+    !nextConversionState.shadowAvengerThirdParty &&
+    !nextConversionState.avengerAssassinateUsed &&
+    !nextConversionState.avengerInstantWin
+  ) {
+    const deadAvenger = updatedSeats.find((s) => s.roleId === 'avenger' && !s.isAlive);
+    if (deadAvenger) {
+      const avRes = resolveAvengerAssassinate(
+        updatedSeats,
+        nextConversionState,
+        draft.avengerRevengeKillTarget,
+        round,
+      );
+      if (avRes.allowed) {
+        nextConversionState = avRes.state;
+        if (avRes.killedSeat != null) {
+          doKill(avRes.killedSeat, 'avenger_assassinate');
+        }
+      }
     }
   }
 

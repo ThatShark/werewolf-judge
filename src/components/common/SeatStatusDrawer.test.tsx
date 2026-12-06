@@ -82,4 +82,24 @@ describe('SeatStatusDrawer 手動宣判勝負防誤觸與視角隔離驗證', ()
     expect(container.textContent).not.toContain('預言家');
     expect(container.textContent).not.toContain('獵人');
   });
+
+  it('對局中可在座位抽屜即時修改玩家暱稱，且輸入框具 text-base（16px）防縮放並同步持久化', () => {
+    setupRunningClassicGame('physical_judge');
+    const board = getBoardById('6p-classic');
+
+    render(<SeatStatusDrawer open={true} board={board} onClose={vi.fn()} />);
+
+    // 點擊 1 號座位的「改名」按鈕
+    fireEvent.click(screen.getByRole('button', { name: '修改 1 號暱稱' }));
+    const input = screen.getByLabelText('1 號玩家暱稱') as HTMLInputElement;
+    expect(input.className).toContain('text-base');
+
+    fireEvent.change(input, { target: { value: '  小明  ' } });
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }));
+
+    // 驗證即時更新至畫面與 store（前後空白已修剪）
+    expect(screen.getByText('小明')).toBeTruthy();
+    expect(useGameStore.getState().seats.find((s) => s.seatNumber === 1)?.nickname).toBe('小明');
+    expect(useGameStore.getState().savedNicknames[1]).toBe('小明');
+  });
 });

@@ -2004,6 +2004,14 @@ export function NightConsoleScreen() {
           onSelect: toggleTarget,
         };
       }
+      case 'avenger_revenge_kill': {
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive,
+          reason: !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
       case 'wild_child_choose': {
         const isSelf = seat?.roleId === 'wild_child';
         return {
@@ -2652,6 +2660,9 @@ export function NightConsoleScreen() {
         } else {
           updateNightDraft({ shadowAvengerKillTarget: pendingTarget });
         }
+        break;
+      case 'avenger_revenge_kill':
+        updateNightDraft({ avengerRevengeKillTarget: pendingTarget });
         break;
       case 'puppet_wolf_choose':
         updateNightDraft({ puppetTarget: pendingTarget });
@@ -3498,6 +3509,28 @@ export function NightConsoleScreen() {
             ? '與影子的主人對立，計入神職陣營'
             : '與影子的主人對立，不與狼隊見面且查驗為好人',
         tone: isThirdParty ? 'third' : isGood ? 'good' : 'wolf',
+      };
+    }
+
+    // 復仇者第 2 晚起復仇刀手勢告知閃卡
+    if (round >= 2 && currentStep.actionType === 'avenger_revenge_kill') {
+      const avengerSeatObj = seats.find((s) => s.roleId === 'avenger');
+      const canRevengeKill =
+        Boolean(avengerSeatObj && !avengerSeatObj.isAlive) &&
+        !conversionState.shadowAvengerThirdParty &&
+        !conversionState.avengerAssassinateUsed &&
+        !conversionState.avengerInstantWin;
+      return {
+        eyebrow: '復仇者復仇刀手勢',
+        headline: canRevengeKill ? '可發動復仇刀' : '不可出刀',
+        detail: canRevengeKill
+          ? '已出局且未用技能，可指定一名存活玩家刺殺（刺中未變身影子獨勝）'
+          : conversionState.shadowAvengerThirdParty
+            ? '已連第三方情侶鏈，失去原有復仇刀技能'
+            : conversionState.avengerAssassinateUsed || conversionState.avengerInstantWin
+              ? '復仇刀已使用完畢'
+              : '復仇者尚未出局，今晚無法使用復仇刀',
+        tone: canRevengeKill ? 'third' : 'neutral',
       };
     }
 
@@ -4907,6 +4940,7 @@ export function NightConsoleScreen() {
               currentStep.actionType === 'awakened_lonely_girl_choose' ||
               currentStep.actionType === 'wild_child_choose' ||
               currentStep.actionType === 'shadow_choose' ||
+              currentStep.actionType === 'avenger_revenge_kill' ||
               currentStep.actionType === 'puppet_wolf_choose' ||
               currentStep.actionType === 'chameleon_wolf_choose' ||
               currentStep.actionType === 'jack_ripper_action' ||

@@ -21,6 +21,7 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
   const conversionState = useGameStore((s) => s.conversionState);
   const thirdPartySpecialState = useGameStore((s) => s.thirdPartySpecialState);
   const toggleSeatAlive = useGameStore((s) => s.toggleSeatAlive);
+  const setSeatNickname = useGameStore((s) => s.setSeatNickname);
   const declareWinner = useGameStore((s) => s.declareWinner);
   const overrideVictory = useGameStore((s) => s.overrideVictory);
 
@@ -30,6 +31,8 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
   });
   const [maskRoles, setMaskRoles] = useState(isRoleMaskLocked);
   const [confirmSeat, setConfirmSeat] = useState<number | null>(null);
+  const [editingNicknameSeat, setEditingNicknameSeat] = useState<number | null>(null);
+  const [nicknameDraft, setNicknameDraft] = useState('');
   const [showVictoryPanel, setShowVictoryPanel] = useState(false);
   const [pendingVictoryOverride, setPendingVictoryOverride] = useState<{
     kind: ManualVictoryOverrideKind;
@@ -116,78 +119,149 @@ export function SeatStatusDrawer({ open, board, onClose }: SeatStatusDrawerProps
             {seats.map((seat) => {
               const role = getRoleById(seat.roleId);
               const isConfirming = confirmSeat === seat.seatNumber;
+              const isEditingNickname = editingNicknameSeat === seat.seatNumber;
+
+              const commitNickname = () => {
+                setSeatNickname(seat.seatNumber, nicknameDraft.trim());
+                setEditingNicknameSeat(null);
+              };
 
               return (
-                <div key={seat.seatNumber} className="flex items-center justify-between gap-2 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`shrink-0 text-[14px] font-semibold tabular-nums ${
-                          seat.isAlive ? 'text-primary' : 'text-muted'
-                        }`}
-                      >
-                        {seat.seatNumber}號
-                      </span>
-                      {seat.nickname.trim() && (
+                <div key={seat.seatNumber} className="space-y-2 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
                         <span
-                          className={`truncate text-[14px] ${
+                          className={`shrink-0 text-[14px] font-semibold tabular-nums ${
                             seat.isAlive ? 'text-primary' : 'text-muted'
                           }`}
                         >
-                          {seat.nickname.trim()}
+                          {seat.seatNumber}號
                         </span>
-                      )}
-                      {!effectiveMaskRoles && role && (
-                        <span
-                          className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[12px] font-medium ${getRoleBadgeClasses(role.id)}`}
+                        {seat.nickname.trim() && (
+                          <span
+                            className={`truncate text-[14px] ${
+                              seat.isAlive ? 'text-primary' : 'text-muted'
+                            }`}
+                          >
+                            {seat.nickname.trim()}
+                          </span>
+                        )}
+                        {!effectiveMaskRoles && role && (
+                          <span
+                            className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[12px] font-medium ${getRoleBadgeClasses(role.id)}`}
+                          >
+                            {role.name}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[12px] text-muted tabular-nums">
+                        {seat.isAlive
+                          ? seat.statuses.idiotRevealed
+                            ? '存活 · 白痴已翻牌'
+                            : '存活'
+                          : isRoleMaskLocked
+                            ? `第 ${seat.deathRound ?? '?'} 輪 · 已出局`
+                            : `第 ${seat.deathRound ?? '?'} 輪 · ${formatDeathReason(seat.deathReason)}`}
+                      </div>
+                    </div>
+
+                    {!isConfirming ? (
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label={`修改 ${seat.seatNumber} 號暱稱`}
+                          onClick={() => {
+                            if (isEditingNickname) {
+                              setEditingNicknameSeat(null);
+                            } else {
+                              setConfirmSeat(null);
+                              setEditingNicknameSeat(seat.seatNumber);
+                              setNicknameDraft(seat.nickname);
+                            }
+                          }}
+                          className={`min-h-11 shrink-0 rounded-md border px-2.5 text-[12px] font-medium transition ${
+                            isEditingNickname
+                              ? 'border-sheriff-border bg-sheriff-tint text-sheriff'
+                              : 'border-subtle bg-canvas text-secondary hover:border-strong hover:text-primary'
+                          }`}
                         >
-                          {role.name}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 text-[12px] text-muted tabular-nums">
-                      {seat.isAlive
-                        ? seat.statuses.idiotRevealed
-                          ? '存活 · 白痴已翻牌'
-                          : '存活'
-                        : isRoleMaskLocked
-                          ? `第 ${seat.deathRound ?? '?'} 輪 · 已出局`
-                          : `第 ${seat.deathRound ?? '?'} 輪 · ${formatDeathReason(seat.deathReason)}`}
-                    </div>
+                          改名
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingNicknameSeat(null);
+                            setConfirmSeat(seat.seatNumber);
+                          }}
+                          className={`min-h-11 shrink-0 rounded-md border px-3 text-[12px] font-semibold transition ${
+                            seat.isAlive
+                              ? 'border-wolf-border bg-wolf-tint text-wolf'
+                              : 'border-good-border bg-good-tint text-good'
+                          }`}
+                        >
+                          {seat.isAlive ? '標記出局' : '改回存活'}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            toggleSeatAlive(seat.seatNumber);
+                            setConfirmSeat(null);
+                          }}
+                          className={`min-h-11 rounded-md px-3 text-[12px] font-semibold ${
+                            confirmTarget?.isAlive
+                              ? 'bg-wolf text-primary'
+                              : 'bg-good text-inverse'
+                          }`}
+                        >
+                          確定
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmSeat(null)}
+                          className="min-h-11 rounded-md border border-subtle bg-canvas px-2.5 text-[12px] text-secondary"
+                        >
+                          取消
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  {!isConfirming ? (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmSeat(seat.seatNumber)}
-                      className={`min-h-11 shrink-0 rounded-md border px-3 text-[12px] font-semibold transition ${
-                        seat.isAlive
-                          ? 'border-wolf-border bg-wolf-tint text-wolf'
-                          : 'border-good-border bg-good-tint text-good'
-                      }`}
-                    >
-                      {seat.isAlive ? '標記出局' : '改回存活'}
-                    </button>
-                  ) : (
-                    <div className="flex shrink-0 items-center gap-1.5">
+                  {isEditingNickname && (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={nicknameDraft}
+                        onChange={(e) => setNicknameDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            commitNickname();
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            setEditingNicknameSeat(null);
+                          }
+                        }}
+                        maxLength={20}
+                        placeholder="輸入玩家暱稱"
+                        aria-label={`${seat.seatNumber} 號玩家暱稱`}
+                        autoFocus
+                        className="min-h-11 min-w-0 flex-1 rounded-md border border-strong bg-elevated px-3 text-base text-primary placeholder:text-muted focus:border-sheriff focus:outline-none"
+                      />
                       <button
                         type="button"
-                        onClick={() => {
-                          toggleSeatAlive(seat.seatNumber);
-                          setConfirmSeat(null);
-                        }}
-                        className={`min-h-11 rounded-md px-3 text-[12px] font-semibold ${
-                          confirmTarget?.isAlive
-                            ? 'bg-wolf text-primary'
-                            : 'bg-good text-inverse'
-                        }`}
+                        onClick={commitNickname}
+                        className="min-h-11 shrink-0 rounded-md bg-sheriff px-3 text-[12px] font-semibold text-inverse hover:opacity-90"
                       >
-                        確定
+                        儲存
                       </button>
                       <button
                         type="button"
-                        onClick={() => setConfirmSeat(null)}
-                        className="min-h-11 rounded-md border border-subtle bg-canvas px-2.5 text-[12px] text-secondary"
+                        onClick={() => setEditingNicknameSeat(null)}
+                        className="min-h-11 shrink-0 rounded-md border border-subtle bg-canvas px-2.5 text-[12px] text-secondary hover:border-strong hover:text-primary"
                       >
                         取消
                       </button>

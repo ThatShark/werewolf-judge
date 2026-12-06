@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { resumeSharedAudioContext } from '../../audio/sharedAudioContext';
+import { unlockSharedAudioContext } from '../../audio/sharedAudioContext';
 import { playSoftTimerChime } from '../../audio/timerChime';
 import { computeRemainingSeconds, shiftDeadlineMs } from '../../utils/countdownMath';
 
@@ -78,7 +78,7 @@ export function InlineCountdownTimer({
 
   const handleToggle = () => {
     if (!running) {
-      resumeSharedAudioContext();
+      unlockSharedAudioContext();
       chimedRef.current = false;
       const startSec = remaining === 0 ? duration : remaining;
       if (remaining === 0) {
@@ -93,6 +93,7 @@ export function InlineCountdownTimer({
   };
 
   const handleAdjust = (delta: number) => {
+    unlockSharedAudioContext();
     if (running && deadlineMsRef.current !== null) {
       deadlineMsRef.current = shiftDeadlineMs(deadlineMsRef.current, delta, Date.now());
     }
@@ -104,6 +105,7 @@ export function InlineCountdownTimer({
   };
 
   const handleSelectPreset = (sec: number) => {
+    unlockSharedAudioContext();
     deadlineMsRef.current = null;
     setRunning(false);
     setDuration(sec);
@@ -112,6 +114,7 @@ export function InlineCountdownTimer({
   };
 
   const resetTimer = () => {
+    unlockSharedAudioContext();
     deadlineMsRef.current = null;
     setRunning(false);
     setRemaining(duration);

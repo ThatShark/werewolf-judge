@@ -189,6 +189,8 @@ export function clearNightStepDraftFields(
       return { ...draft, wildChildIdolTarget: null };
     case 'shadow_choose':
       return { ...draft, shadowMasterTarget: null, shadowAvengerKillTarget: null };
+    case 'avenger_revenge_kill':
+      return { ...draft, avengerRevengeKillTarget: null };
     case 'puppet_wolf_choose':
       return { ...draft, puppetTarget: null };
     case 'zombie_infect':

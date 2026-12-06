@@ -5,10 +5,13 @@ import {
   canEclipseMaidDevour,
   checkVictory,
   createEmptyNightDraft,
+  createInitialCombatState,
   createInitialConversionState,
   createInitialFinalBatchState,
   createInitialMechWolfState,
+  createInitialPumpkinGhostState,
   createInitialSeats,
+  evaluateNightStepLockState,
   getBoardCompositionForPlayerCount,
   getBoardExpectedRoleCounts,
   getDefaultRuleOverridesForBoard,
@@ -288,24 +291,164 @@ describe('6. 《影子 & 復仇者》11～16 人完整配置與 5 條特殊規�
       expect(total).toBe(count);
     }
 
-    // 11 人不含混血兒／守衛／白痴
+    // 11 人含守衛、不含混血兒／獵人／白痴
+    expect(getBoardExpectedRoleCounts(board, 11).guard).toBe(1);
+    expect(getBoardExpectedRoleCounts(board, 11).hunter).toBeUndefined();
     expect(getBoardExpectedRoleCounts(board, 11).hybrid).toBeUndefined();
-    expect(getBoardExpectedRoleCounts(board, 11).guard).toBeUndefined();
     expect(getBoardExpectedRoleCounts(board, 11).idiot).toBeUndefined();
-    const steps11 = getNightSteps(board, 1, 'physical_deal', 11);
-    expect(steps11.some((s) => s.actorRoleIds.includes('hybrid'))).toBe(false);
-    expect(steps11.some((s) => s.actorRoleIds.includes('guard'))).toBe(false);
+    const steps11N1 = getNightSteps(board, 1, 'physical_deal', 11);
+    expect(steps11N1.some((s) => s.actorRoleIds.includes('guard'))).toBe(true);
+    expect(steps11N1.some((s) => s.actorRoleIds.includes('hybrid'))).toBe(false);
+    expect(steps11N1.some((s) => s.actorRoleIds.includes('hunter'))).toBe(false);
 
-    // 15 人含混血兒與守衛、不含白痴
+    // 12 人含守衛與混血兒、不含獵人／白痴
+    expect(getBoardExpectedRoleCounts(board, 12).guard).toBe(1);
+    expect(getBoardExpectedRoleCounts(board, 12).hybrid).toBe(1);
+    expect(getBoardExpectedRoleCounts(board, 12).hunter).toBeUndefined();
+
+    // 13 人含守衛與白痴、不含獵人／混血兒
+    expect(getBoardExpectedRoleCounts(board, 13).guard).toBe(1);
+    expect(getBoardExpectedRoleCounts(board, 13).idiot).toBe(1);
+    expect(getBoardExpectedRoleCounts(board, 13).hunter).toBeUndefined();
+
+    // 14 人含守衛與獵人、不含混血兒／白痴
+    expect(getBoardExpectedRoleCounts(board, 14).guard).toBe(1);
+    expect(getBoardExpectedRoleCounts(board, 14).hunter).toBe(1);
+    expect(getBoardExpectedRoleCounts(board, 14).hybrid).toBeUndefined();
+    expect(getBoardExpectedRoleCounts(board, 14).idiot).toBeUndefined();
+    const steps14N2 = getNightSteps(board, 2, 'physical_deal', 14);
+    expect(steps14N2[0].actionType).toBe('avenger_revenge_kill');
+    expect(steps14N2.some((s) => s.actorRoleIds.includes('guard'))).toBe(true);
+    expect(steps14N2.some((s) => s.actorRoleIds.includes('hunter'))).toBe(true);
+
+    // 15 人含混血兒、守衛與獵人、不含白痴
     expect(getBoardExpectedRoleCounts(board, 15).hybrid).toBe(1);
     expect(getBoardExpectedRoleCounts(board, 15).guard).toBe(1);
+    expect(getBoardExpectedRoleCounts(board, 15).hunter).toBe(1);
     expect(getBoardExpectedRoleCounts(board, 15).idiot).toBeUndefined();
 
-    // 16 人為 5 小狼、含守衛與白痴、不含混血兒
+    // 16 人為 5 小狼、含守衛、獵人與白痴、不含混血兒
     expect(getBoardExpectedRoleCounts(board, 16).wolf).toBe(5);
     expect(getBoardExpectedRoleCounts(board, 16).guard).toBe(1);
+    expect(getBoardExpectedRoleCounts(board, 16).hunter).toBe(1);
     expect(getBoardExpectedRoleCounts(board, 16).idiot).toBe(1);
     expect(getBoardExpectedRoleCounts(board, 16).hybrid).toBeUndefined();
+  });
+
+  it('第二晚起復仇者復仇刀階段：鎖定條件與夜間結算完整串接', () => {
+    const board = getBoardById('multi-avenger-shadow')!;
+    const revengeStep = getNightSteps(board, 2, 'physical_deal', 11).find(
+      (s) => s.actionType === 'avenger_revenge_kill',
+    )!;
+    expect(revengeStep).toBeTruthy();
+
+    // 1: wolf, 2: villager, 3: shadow, 4: avenger, 5: guard, 6: seer
+    const seats = makeSeats(['wolf', 'villager', 'shadow', 'avenger', 'guard', 'seer']);
+    const baseInput = {
+      witchAntidoteUsed: false,
+      witchPoisonUsed: false,
+      lastGuardedSeat: null,
+      mechWolfState: createInitialMechWolfState(),
+      pendingSelfExplodeSeat: null,
+    };
+
+    // 首夜影子選 1 號小狼為主 → 復仇者站好人陣營
+    const r1 = resolveNight({
+      ...baseInput,
+      seats,
+      draft: { ...createEmptyNightDraft(1), shadowMasterTarget: 1 },
+      ruleOverrides: getDefaultRuleOverridesForBoard('multi-avenger-shadow'),
+      round: 1,
+      boardId: 'multi-avenger-shadow',
+    });
+    expect(r1.conversionState?.avengerAlignedFaction).toBe('good');
+
+    // 復仇者仍存活 → 第二晚復仇刀步驟鎖定
+    const lockAlive = evaluateNightStepLockState({
+      step: revengeStep,
+      round: 2,
+      seats: r1.seats,
+      draft: createEmptyNightDraft(2),
+      isClaimStage: false,
+      witchAntidoteUsed: false,
+      witchPoisonUsed: false,
+      foxLostAbility: false,
+      pumpkinGhostState: createInitialPumpkinGhostState(),
+      combatState: createInitialCombatState(),
+      conversionState: r1.conversionState,
+      boardId: 'multi-avenger-shadow',
+    });
+    expect(lockAlive.locked).toBe(true);
+
+    // 復仇者（4 號）於第一天白天出局 → 第二晚復仇刀步驟解鎖
+    const seatsWithDeadAvenger = r1.seats.map((s) =>
+      s.seatNumber === 4 ? { ...s, isAlive: false, deathReason: 'exiled' as const } : s,
+    );
+    const lockDead = evaluateNightStepLockState({
+      step: revengeStep,
+      round: 2,
+      seats: seatsWithDeadAvenger,
+      draft: createEmptyNightDraft(2),
+      isClaimStage: false,
+      witchAntidoteUsed: false,
+      witchPoisonUsed: false,
+      foxLostAbility: false,
+      pumpkinGhostState: createInitialPumpkinGhostState(),
+      combatState: createInitialCombatState(),
+      conversionState: r1.conversionState,
+      boardId: 'multi-avenger-shadow',
+    });
+    expect(lockDead.locked).toBe(false);
+
+    // 第二晚復仇刀刺殺對立陣營 1 號小狼 → 1 號倒牌且標記復仇刀已用完
+    const r2KillWolf = resolveNight({
+      ...baseInput,
+      seats: seatsWithDeadAvenger,
+      draft: { ...createEmptyNightDraft(2), avengerRevengeKillTarget: 1 },
+      ruleOverrides: getDefaultRuleOverridesForBoard('multi-avenger-shadow'),
+      round: 2,
+      boardId: 'multi-avenger-shadow',
+      conversionState: r1.conversionState,
+    });
+    expect(r2KillWolf.seats.find((s) => s.seatNumber === 1)?.isAlive).toBe(false);
+    expect(r2KillWolf.deaths).toContainEqual({ seat: 1, reason: 'avenger_assassinate' });
+    expect(r2KillWolf.conversionState?.avengerAssassinateUsed).toBe(true);
+
+    // 已使用復仇刀 → 第三晚鎖定
+    const lockUsed = evaluateNightStepLockState({
+      step: revengeStep,
+      round: 3,
+      seats: r2KillWolf.seats,
+      draft: createEmptyNightDraft(3),
+      isClaimStage: false,
+      witchAntidoteUsed: false,
+      witchPoisonUsed: false,
+      foxLostAbility: false,
+      pumpkinGhostState: createInitialPumpkinGhostState(),
+      combatState: createInitialCombatState(),
+      conversionState: r2KillWolf.conversionState,
+      boardId: 'multi-avenger-shadow',
+    });
+    expect(lockUsed.locked).toBe(true);
+
+    // 另一分支：第二晚復仇刀刺中未變身的影子（3 號）→ 復仇者第三方獨自勝利
+    const r2HitShadow = resolveNight({
+      ...baseInput,
+      seats: seatsWithDeadAvenger,
+      draft: { ...createEmptyNightDraft(2), avengerRevengeKillTarget: 3 },
+      ruleOverrides: getDefaultRuleOverridesForBoard('multi-avenger-shadow'),
+      round: 2,
+      boardId: 'multi-avenger-shadow',
+      conversionState: r1.conversionState,
+    });
+    expect(r2HitShadow.conversionState?.avengerInstantWin).toBe(true);
+    const victory = checkVictory(
+      r2HitShadow.seats,
+      getDefaultRuleOverridesForBoard('multi-avenger-shadow'),
+      undefined,
+      { conversionState: r2HitShadow.conversionState, boardId: 'multi-avenger-shadow' },
+    );
+    expect(victory.winner).toBe('third_party');
   });
 
   it('規則 1：影子選復仇者成為第三方情侶鏈（同生共死、第 2 晚帶刀無視守護、屠城勝且禁刺殺）', () => {

@@ -9163,7 +9163,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
             "count": 1
           },
           {
-            "roleId": "hunter",
+            "roleId": "guard",
             "count": 1
           }
         ],
@@ -9199,7 +9199,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
             "count": 1
           },
           {
-            "roleId": "hunter",
+            "roleId": "guard",
             "count": 1
           }
         ],
@@ -9239,7 +9239,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
             "count": 1
           },
           {
-            "roleId": "hunter",
+            "roleId": "guard",
             "count": 1
           },
           {
@@ -9512,6 +9512,20 @@ export const ALL_BOARDS: BoardDefinition[] = [
         }
       ],
       "subsequentNights": [
+        {
+          "stepId": "avenger_revenge_kill",
+          "actorLabel": "復仇者",
+          "actorRoleIds": [
+            "avenger"
+          ],
+          "actionType": "avenger_revenge_kill",
+          "openPrompt": "復仇者請睜眼",
+          "actionPrompt": "今晚的復仇刀手勢是...請選擇要擊殺的目標",
+          "closePrompt": "復仇者請閉眼",
+          "judgeTips": [
+            "復仇者出局且未成第三方、尚未使用復仇刀時可刺殺一名存活玩家；刺中未變身影子直接獨自勝利，對立陣營倒牌、同陣營不倒牌。"
+          ]
+        },
         {
           "stepId": "shadow_choose",
           "actorLabel": "影子",

@@ -126,7 +126,11 @@ export function getInitialTargetForStep(
     case 'wild_child_choose':
       return draft.wildChildIdolTarget ?? null;
     case 'shadow_choose':
-      return draft.shadowMasterTarget ?? null;
+      return draft.round === 1
+        ? (draft.shadowMasterTarget ?? null)
+        : (draft.shadowAvengerKillTarget ?? null);
+    case 'avenger_revenge_kill':
+      return draft.avengerRevengeKillTarget ?? null;
     case 'puppet_wolf_choose':
       return draft.puppetTarget ?? null;
     case 'chameleon_wolf_choose':

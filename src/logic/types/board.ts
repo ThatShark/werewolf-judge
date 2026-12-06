@@ -81,6 +81,7 @@ export type NightActionType =
   | 'awakened_lonely_girl_choose'
   | 'wild_child_choose'
   | 'shadow_choose'
+  | 'avenger_revenge_kill'
   | 'puppet_wolf_choose'
   | 'zombie_infect'
   | 'chameleon_wolf_choose'

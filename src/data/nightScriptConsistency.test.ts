@@ -132,7 +132,7 @@ const SKILL_KEYWORD_RULES: Array<{
   { keyword: '未明之霧', validRoleIds: ['alchemy_witch'] },
   { keyword: '耍寶', validRoleIds: ['troublemaker_wolf'] },
   { keyword: '防盜', validRoleIds: ['happy_sheep'] },
-  { keyword: '復仇刀', validRoleIds: ['wolf_younger_brother'] },
+  { keyword: '復仇刀', validRoleIds: ['wolf_younger_brother', 'avenger'] },
   { keyword: '表白', validRoleIds: ['wolf_girl'] },
   { keyword: '傀儡', validRoleIds: ['puppet_wolf'] },
   { keyword: '情侶', validRoleIds: ['cupid', 'ghost_bride', 'shadow'] },

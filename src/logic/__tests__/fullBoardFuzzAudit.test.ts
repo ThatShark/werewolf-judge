@@ -1839,6 +1839,7 @@ function simulateFullGame(
         step.actorRoleIds.length > 0 &&
         step.actionType !== 'wolf_kill' &&
         step.actionType !== 'confirm_only' &&
+        step.actionType !== 'avenger_revenge_kill' &&
         !(step.actionType === 'jack_ripper_action' && board.id === '12p-jack-the-ripper-2')
       ) {
         const matchingSeats = state.seats.filter(

@@ -168,6 +168,35 @@ export function evaluateNightStepLockState(
         })
       : [];
 
+  // 0. 復仇者第二晚起復仇刀階段（屬「死亡後發動」技能，不可被預設已出局規則誤鎖）
+  if (step.actionType === 'avenger_revenge_kill') {
+    if (matchingActorSeats.length === 0) {
+      return {
+        locked: true,
+        reason: '場上無此角色（位於底牌或未進場）：請照常唸詞並停頓防暴露，技能操作已鎖死。',
+      };
+    }
+    if (conversionState?.shadowAvengerThirdParty) {
+      return {
+        locked: true,
+        reason: '已連第三方情侶鏈失去原復仇刀技能：請照常唸詞，所有座位已鎖死。',
+      };
+    }
+    if (conversionState?.avengerAssassinateUsed || conversionState?.avengerInstantWin) {
+      return {
+        locked: true,
+        reason: '復仇刀已使用完畢：請照常唸詞，所有座位已鎖死。',
+      };
+    }
+    if (aliveActors.length > 0) {
+      return {
+        locked: true,
+        reason: '復仇者尚未出局：請比不可出刀手勢，所有座位已鎖死。',
+      };
+    }
+    return { locked: false, reason: null };
+  }
+
   // 1. 角色已出局或位於底牌未進場（狼人落刀改以有效可執刀狼人判定，避免隱狼/感染狼/覺醒狼已接刀卻被誤鎖）
   if (step.actionType === 'wolf_kill') {
     if (matchingActorSeats.length > 0 && aliveKnifeWolves.length === 0) {

@@ -47,7 +47,7 @@ function extractWalkTargetLabel(tip: string): string {
  *   必先走一圈拍肩通知，再叫該接收者睜眼。
  * - 種狼感染通知（掛於緊接在狼刀後的女巫／狼美人步驟前）：
  *   必先走一圈拍肩告知感染者（使其立即得知當晚失去原技能），再輪到女巫／狼美人睜眼。
- * - 賦予者步驟（超級黑市商人、典獄長、尋香魅影）或首夜最末段轉化通知（覺醒石像鬼）：
+ * - 賦予者步驟（超級黑市商人、典獄長）或首夜最末段轉化通知（覺醒石像鬼）：
  *   維持於該步驟之後執行走一圈。
  */
 function isPreStepWalkTarget(step: NightStepScript, walkTip: string): boolean {
@@ -95,7 +95,7 @@ function buildWalkAroundStep(
  */
 export function expandPhysicalJudgeWalkSteps(
   steps: NightStepScript[],
-  round: number,
+  _round?: number,
 ): NightStepScript[] {
   const expanded: NightStepScript[] = [];
 
@@ -140,10 +140,6 @@ export function expandPhysicalJudgeWalkSteps(
       postWalkTips.forEach((tip, idx) => {
         expanded.push(buildWalkAroundStep(step, tip, preWalkTips.length + idx));
       });
-    } else if (walkTips.length === 0 && round === 1 && step.actionType === 'scent_phantom_link') {
-      expanded.push(
-        buildWalkAroundStep(step, '(法官走若干圈告知被連線的兩位玩家是誰)', 0),
-      );
     }
   }
 
@@ -255,7 +251,6 @@ function resolveWalkTargets(
     const sbm = draft.superBlackMarketTargets;
     return {
       targetSeats: uniqueSortedSeats([
-        draft.evilMerchantTarget,
         sbm?.seer_check,
         sbm?.witch_poison,
         sbm?.hunter_gun,
@@ -311,21 +306,15 @@ function resolveWalkTargets(
     if (superGravekeeperState?.heirInherited && superGravekeeperState.heirSeat != null) {
       return { targetSeats: [superGravekeeperState.heirSeat] };
     }
+    if (superGravekeeperState && !superGravekeeperState.heirInherited) {
+      return {
+        targetSeats: [],
+        overrideSummary: '超級守墓人尚未出局（尚未觸發繼承），空走一圈不拍肩即可',
+      };
+    }
     return {
       targetSeats: uniqueSortedSeats([
         draft.superGravekeeperHeirTarget,
-        superGravekeeperState?.heirSeat,
-      ]),
-    };
-  }
-
-  if (text.includes('連線')) {
-    return {
-      targetSeats: uniqueSortedSeats([
-        draft.scentPhantomChainPair?.[0],
-        draft.scentPhantomChainPair?.[1],
-        conversionState?.scentPhantomChain?.[0],
-        conversionState?.scentPhantomChain?.[1],
       ]),
     };
   }

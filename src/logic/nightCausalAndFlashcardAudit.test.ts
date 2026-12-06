@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_BOARDS, getBoardById } from '../data/boards';
+import { getRoleById } from '../data/roles';
 import {
   DEFAULT_RULE_OVERRIDES,
   buildNightInfoFlashcard,
@@ -509,5 +510,183 @@ describe('全角色防窺大字閃卡與實體法官走圈指引（buildNightInf
     expect(teaCard?.headline).toContain('被上茶了');
     expect(teaCard?.headline).not.toContain('管家');
     expect(teaCard?.headline).not.toContain('狼僕');
+  });
+});
+
+describe('全 143 板走一圈／輪流確認深度稽核與 130 角色敘述回歸守衛', () => {
+  it('尋香魅影 3 板（10/12 人尋香識命、連連看）：實體法官不插入走一圈、線上法官不觸發 1→N 輪流確認', () => {
+    for (const boardId of ['10p-board-yjr1j3', '12p-board-1a55af5', 'multi-lianliankan']) {
+      const board = getBoardById(boardId)!;
+      expect(board).toBeDefined();
+      for (const round of [1, 2]) {
+        const physSteps = getNightSteps(board, round, 'physical_deal', board.playerCount, 'physical_judge');
+        expect(physSteps.some((s) => s.stepId.startsWith('walk_around_'))).toBe(false);
+      }
+    }
+
+    const scentEvt = getTouchConfirmEventAfterStep(
+      { actionType: 'scent_phantom_link' },
+      { ...createEmptyNightDraft(1), scentPhantomChainPair: [3, 8] },
+      1,
+      '12p-board-1a55af5',
+    );
+    expect(scentEvt).toBeNull();
+  });
+
+  it('邪惡商人（12p-evil-merchant）：原規則由小狼直接睜眼確認，不觸發走一圈或幸運兒 1→N 輪流確認', () => {
+    const board = getBoardById('12p-evil-merchant')!;
+    for (const round of [1, 2]) {
+      const physSteps = getNightSteps(board, round, 'physical_deal', 12, 'physical_judge');
+      expect(physSteps.some((s) => s.stepId.startsWith('walk_around_'))).toBe(false);
+
+      const evt = getTouchConfirmEventAfterStep(
+        { actionType: 'evil_merchant_gift' },
+        { ...createEmptyNightDraft(round), evilMerchantTarget: 2 },
+        round,
+        '12p-evil-merchant',
+      );
+      expect(evt).toBeNull();
+    }
+  });
+
+  it('南瓜鬼（12p-pumpkin-ghost）：超級守墓人繼承者於第 2 晚起僅在已繼承時觸發線上輪流確認與實體拍肩', () => {
+    const board = getBoardById('12p-pumpkin-ghost')!;
+    const seats = makeSeats([
+      'wolf', 'wolf', 'gargoyle', 'pumpkin_ghost', 'villager', 'villager',
+      'villager', 'villager', 'seer', 'witch', 'hunter', 'super_gravekeeper',
+    ]);
+    const physN2 = getNightSteps(board, 2, 'online_deal', 12, 'physical_judge');
+    const walkHeirStep = physN2.find(
+      (s) => s.stepId.startsWith('walk_around_') && s.actorLabel.includes('繼承者'),
+    )!;
+    expect(walkHeirStep).toBeDefined();
+
+    // 尚活著未觸發繼承：第 1 晚與第 2 晚線上皆不觸發；實體法官空走不拍肩
+    const notInheritedState = {
+      ...createInitialSuperGravekeeperState(),
+      heirSeat: 5,
+      heirInherited: false,
+      superGravekeeperSeat: 12,
+    };
+    expect(
+      getTouchConfirmEventAfterStep(
+        { actionType: 'super_gravekeeper_action' },
+        { ...createEmptyNightDraft(1), superGravekeeperHeirTarget: 5 },
+        1,
+        '12p-pumpkin-ghost',
+        seats,
+        notInheritedState,
+      ),
+    ).toBeNull();
+    expect(
+      getTouchConfirmEventAfterStep(
+        { actionType: 'super_gravekeeper_action' },
+        { ...createEmptyNightDraft(2), superGravekeeperHeirTarget: 5 },
+        2,
+        '12p-pumpkin-ghost',
+        seats,
+        notInheritedState,
+      ),
+    ).toBeNull();
+    const emptyWalkGuide = getPhysicalJudgeStepGuidance(walkHeirStep, {
+      round: 2,
+      seats,
+      draft: createEmptyNightDraft(2),
+      superGravekeeperState: notInheritedState,
+    });
+    expect(emptyWalkGuide?.targetSeats).toEqual([]);
+    expect(emptyWalkGuide?.targetSummary).toContain('不拍肩');
+
+    // 超級守墓人已出局且繼承生效：線上觸發 1→N 確認通知 5 號、實體拍肩指向 5 號
+    const inheritedState = {
+      ...createInitialSuperGravekeeperState(),
+      heirSeat: 5,
+      heirInherited: true,
+      superGravekeeperSeat: 12,
+    };
+    const touchEvt = getTouchConfirmEventAfterStep(
+      { actionType: 'super_gravekeeper_action' },
+      createEmptyNightDraft(2),
+      2,
+      '12p-pumpkin-ghost',
+      seats,
+      inheritedState,
+    );
+    expect(touchEvt).not.toBeNull();
+    expect(touchEvt?.kind).toBe('super_gravekeeper_heir');
+    expect(touchEvt?.affectedSeats).toEqual([5]);
+    expect(getSeatTouchConfirmView(5, touchEvt!).hasStatus).toBe(true);
+    expect(getSeatTouchConfirmView(5, touchEvt!).headline).toContain('繼承者');
+    expect(getSeatTouchConfirmView(6, touchEvt!).hasStatus).toBe(false);
+
+    const activeWalkGuide = getPhysicalJudgeStepGuidance(walkHeirStep, {
+      round: 2,
+      seats,
+      draft: createEmptyNightDraft(2),
+      superGravekeeperState: inheritedState,
+    });
+    expect(activeWalkGuide?.targetSeats).toEqual([5]);
+  });
+
+  it('超級黑市商人僅於第一晚觸發三位幸運兒輪流確認，次夜確認陣營步驟不誤觸發', () => {
+    const draft = {
+      ...createEmptyNightDraft(1),
+      superBlackMarketTargets: { seer_check: 4, witch_poison: 5, hunter_gun: 6 },
+    };
+    const n1Evt = getTouchConfirmEventAfterStep(
+      { actionType: 'super_black_market_gift' },
+      draft,
+      1,
+      '12p-super-black-market-merchant-black-market-merchant',
+    );
+    expect(n1Evt?.affectedSeats).toEqual([4, 5, 6]);
+
+    const n2Evt = getTouchConfirmEventAfterStep(
+      { actionType: 'super_black_market_gift' },
+      draft,
+      2,
+      '12p-super-black-market-merchant-black-market-merchant',
+    );
+    expect(n2Evt).toBeNull();
+  });
+
+  it('130 角色技能敘述修正守衛：尋香魅影、狼美人、混血兒、白貓、梅杜莎、白澤、喜羊羊及無槍狼人無誤植', () => {
+    const scentPhantom = getRoleById('scent_phantom')!;
+    expect(scentPhantom.description).toContain('首夜隨機得知一名狼隊友位置');
+    expect(scentPhantom.description).not.toContain('其他尋香魅影');
+
+    const wolfBeauty = getRoleById('wolf_beauty')!;
+    expect(wolfBeauty.description).toContain('- 狼刀：每晚與狼隊一同睜眼');
+    expect(wolfBeauty.description).not.toContain('第二晚後每晚');
+
+    const hybrid = getRoleById('hybrid')!;
+    expect(hybrid.description).not.toContain('則二人連為情侶鏈');
+
+    const whiteCat = getRoleById('white_cat')!;
+    expect(whiteCat.description).not.toContain('::: info');
+
+    for (const noGunWolfId of [
+      'seed_wolf',
+      'time_eclipse_consort',
+      'trickster_wolf',
+      'wolf_warlock',
+      'warden_wolf',
+      'black_bat',
+    ]) {
+      const role = getRoleById(noGunWolfId)!;
+      expect(role.description).not.toContain('自爆不能發動開槍技能');
+    }
+
+    const medusa = getRoleById('medusa')!;
+    expect(medusa.description).toContain('不能連續兩晚石化同一個人');
+    expect(medusa.description).not.toContain('恐懼');
+
+    const baiZe = getRoleById('bai_ze')!;
+    expect(baiZe.description).toContain('不再有「清除」技能');
+    expect(baiZe.description).not.toContain('清醒');
+
+    const happySheep = getRoleById('happy_sheep')!;
+    const matches = happySheep.description.match(/不能連續兩晚對同一個玩家使用相同技能/g) ?? [];
+    expect(matches).toHaveLength(1);
   });
 });

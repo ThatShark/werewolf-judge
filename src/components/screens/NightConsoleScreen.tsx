@@ -797,10 +797,31 @@ export function NightConsoleScreen() {
     if (!isOnlineJudge || !isSkillLocked || onlinePhase !== 'active' || !currentStep) return;
     const waitMs = Math.max(1, onlineJudgeSettings.stepBufferSeconds) * 1000;
     const timer = window.setTimeout(() => {
+      const latestDraft = useGameStore.getState().currentNightDraft;
+      const touchEvt = getTouchConfirmEventAfterStep(
+        currentStep,
+        latestDraft,
+        round,
+        board?.id,
+        seats,
+        superGravekeeperState,
+      );
       ttsEngine.speak(buildStepCloseSpeech(currentStep), {
         enabled: onlineJudgeSettings.ttsEnabled,
         rate: onlineJudgeSettings.ttsRate,
       });
+      if (touchEvt && touchConfirmSeats.length > 0) {
+        setTouchConfirmEvent(touchEvt);
+        setTouchConfirmIdx(0);
+        setBufferTarget('touch_confirm');
+        if (closeToOpenDelay <= 0) {
+          setOnlinePhase('touch_confirm_blackout');
+        } else {
+          setBufferRemaining(closeToOpenDelay);
+          setOnlinePhase('buffer');
+        }
+        return;
+      }
       if (closeToOpenDelay <= 0) {
         completeBufferTransition();
       } else {
@@ -814,6 +835,11 @@ export function NightConsoleScreen() {
     isSkillLocked,
     onlinePhase,
     currentStep,
+    round,
+    board?.id,
+    seats,
+    superGravekeeperState,
+    touchConfirmSeats.length,
     onlineJudgeSettings.stepBufferSeconds,
     onlineJudgeSettings.ttsEnabled,
     onlineJudgeSettings.ttsRate,
@@ -2795,6 +2821,7 @@ export function NightConsoleScreen() {
         round,
         board.id,
         seats,
+        superGravekeeperState,
       );
       ttsEngine.speakFromGesture(buildStepCloseSpeech(currentStep), {
         enabled: onlineJudgeSettings.ttsEnabled,

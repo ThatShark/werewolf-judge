@@ -6,6 +6,7 @@ import type {
   NightActionType,
   NightStepScript,
   PlayerSeat,
+  SuperGravekeeperRuntimeState,
 } from './types';
 
 export interface NightEndSpeechPlan {
@@ -57,14 +58,14 @@ export type TouchConfirmKind =
   | 'lucky_player'
   | 'cupid_lovers'
   | 'ghost_bride_link'
-  | 'scent_phantom_link'
   | 'infected_or_converted'
   | 'jack_fanatic'
   | 'pandora_recipient'
   | 'awakened_witch_helper'
   | 'wolf_girl_confessed'
   | 'warden_trade'
-  | 'medium_heir';
+  | 'medium_heir'
+  | 'super_gravekeeper_heir';
 
 export interface TouchConfirmEvent {
   kind: TouchConfirmKind;
@@ -99,6 +100,7 @@ export function getTouchConfirmEventAfterStep(
   round: number,
   boardId?: string | null,
   seats?: PlayerSeat[],
+  superGravekeeperState?: SuperGravekeeperRuntimeState,
 ): TouchConfirmEvent | null {
   const isTargetWolf = (targetSeat: number): boolean => {
     if (!seats) return false;
@@ -131,6 +133,7 @@ export function getTouchConfirmEventAfterStep(
       }
       return null;
     case 'super_black_market_gift': {
+      if (round !== 1) return null;
       const targets = draft.superBlackMarketTargets;
       if (!targets) return null;
       const luckySeats = Array.from(
@@ -149,12 +152,16 @@ export function getTouchConfirmEventAfterStep(
       }
       return null;
     }
-    case 'evil_merchant_gift':
-      if (draft.evilMerchantTarget != null) {
+    case 'super_gravekeeper_action':
+      if (
+        round >= 2 &&
+        superGravekeeperState?.heirInherited &&
+        superGravekeeperState.heirSeat != null
+      ) {
         return {
-          kind: 'lucky_player',
-          title: '幸運兒身分確認',
-          affectedSeats: [draft.evilMerchantTarget],
+          kind: 'super_gravekeeper_heir',
+          title: '繼承者身分確認',
+          affectedSeats: [superGravekeeperState.heirSeat],
         };
       }
       return null;
@@ -244,17 +251,6 @@ export function getTouchConfirmEventAfterStep(
           affectedSeats: Array.from(
             new Set([draft.ghostBrideGroomTarget, draft.ghostBrideWitnessTarget]),
           ).sort((a, b) => a - b),
-        };
-      }
-      return null;
-    }
-    case 'scent_phantom_link': {
-      const pair = draft.scentPhantomChainPair;
-      if (round === 1 && pair && pair[0] != null && pair[1] != null) {
-        return {
-          kind: 'scent_phantom_link',
-          title: '連線身分確認',
-          affectedSeats: Array.from(new Set([pair[0], pair[1]])).sort((a, b) => a - b),
         };
       }
       return null;
@@ -350,12 +346,6 @@ export function getSeatTouchConfirmView(
         headline: '你成為了連線對象',
         subline: '請於後續專屬步驟睜眼確認',
       };
-    case 'scent_phantom_link':
-      return {
-        hasStatus: true,
-        headline: '你已被連線',
-        subline: '請於後續專屬步驟睜眼確認',
-      };
     case 'infected_or_converted':
       return {
         hasStatus: true,
@@ -397,6 +387,12 @@ export function getSeatTouchConfirmView(
         hasStatus: true,
         headline: '你成為了通靈繼承者',
         subline: '請於後續繼承者步驟睜眼查看技能',
+      };
+    case 'super_gravekeeper_heir':
+      return {
+        hasStatus: true,
+        headline: '你成為了超級守墓人繼承者',
+        subline: '請於後續繼承者步驟睜眼查看放逐紀錄',
       };
   }
 }

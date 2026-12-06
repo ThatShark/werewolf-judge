@@ -27,7 +27,12 @@ vi.hoisted(() => {
 });
 
 import { ALL_BOARDS } from '../data/boards';
-import { GAME_STORAGE_KEY, useGameStore } from './gameStore';
+import {
+  GAME_STORAGE_KEY,
+  GAME_STORAGE_VERSION,
+  migratePersistedGameState,
+  useGameStore,
+} from './gameStore';
 import {
   buildGameReplayText,
   splitSeatsIntoSymmetricColumns,
@@ -672,5 +677,101 @@ describe('Zustand GameStore 與 Persist 持久化', () => {
     expect(rehydratedSeats[1].statuses.infectedBySeedWolf).toBe(true);
     expect(rehydratedSeats[1].statuses.baiZeDualFaction).toBe(true);
     expect('infectedBySeedWolf' in rehydratedSeats[1]).toBe(false);
+  });
+
+  it('持久化寫入明確版本號 version: 1，且 v0 舊版缺少新欄位的存檔可平滑 migrate 補齊', async () => {
+    useGameStore.getState().selectBoard('12p-classic');
+    const savedRaw = localStorage.getItem(GAME_STORAGE_KEY);
+    expect(savedRaw).not.toBeNull();
+    const savedParsed = JSON.parse(savedRaw!);
+    expect(savedParsed.version).toBe(GAME_STORAGE_VERSION);
+    expect(GAME_STORAGE_VERSION).toBe(1);
+
+    // 模擬極簡 v0 舊存檔：缺少大量新版欄位（各陣營 runtime 狀態、exilePkSpeakingOrder、onlineJudgeSettings 等）
+    localStorage.setItem(
+      GAME_STORAGE_KEY,
+      JSON.stringify({
+        version: 0,
+        state: {
+          activeView: 'join_room',
+          phase: 'night',
+          round: 2,
+          selectedBoardId: '12p-classic',
+          currentStepIndex: 99,
+          hostMode: { dealMode: 'online_deal', judgeMode: 'online_judge', controlMode: 'multi_device' },
+          seats: [
+            { seatNumber: 1, nickname: '老玩家', roleId: 'wolf', isAlive: true },
+          ],
+        },
+      }),
+    );
+
+    await useGameStore.persist.rehydrate();
+    const migrated = useGameStore.getState();
+    expect(migrated.activeView).toBe('home');
+    expect(migrated.phase).toBe('night');
+    expect(migrated.round).toBe(2);
+    expect(migrated.hostMode.controlMode).toBe('central_control');
+    expect(migrated.seats[0].nickname).toBe('老玩家');
+    expect(migrated.seats[0].statuses).toBeDefined();
+    // 確認超界步驟索引已被安全夾緊，且缺少的陣列／巢狀物件欄位皆已平滑補齊
+    expect(migrated.currentStepIndex).toBeLessThan(99);
+    expect(Array.isArray(migrated.exilePkSpeakingOrder)).toBe(true);
+    expect(Array.isArray(migrated.passRevealConfirmedSeats)).toBe(true);
+    expect(Array.isArray(migrated.nightHistory)).toBe(true);
+    expect(Array.isArray(migrated.dayHistory)).toBe(true);
+    expect(migrated.sheriffState).toBeDefined();
+    expect(migrated.interferenceState).toBeDefined();
+    expect(migrated.combatState).toBeDefined();
+    expect(migrated.conversionState).toBeDefined();
+    expect(migrated.thirdPartySpecialState).toBeDefined();
+    expect(migrated.finalBatchState).toBeDefined();
+    expect(migrated.onlineJudgeSettings.stepBufferSeconds).toBeGreaterThanOrEqual(0);
+    expect(migrated.ruleOverrides.witchSelfSave).toBeDefined();
+  });
+
+  it('面對殘缺、損毀或欄位型別異常的 JSON 存檔時，rehydrate 與 migrate 皆不拋錯崩潰', async () => {
+    const malformedPayloads = [
+      '{truncated-json',
+      '',
+      'null',
+      '[]',
+      '"plain-string"',
+      JSON.stringify({ version: 0, state: null }),
+      JSON.stringify({ version: 1 }),
+      JSON.stringify({
+        version: 1,
+        state: {
+          activeView: 'invalid_view',
+          phase: 'corrupted_phase',
+          round: -99,
+          defaultSpeakDurationSec: -10,
+          seats: 'not-an-array',
+          nightHistory: { broken: true },
+          dayHistory: 12345,
+          hostMode: 'invalid',
+          ruleOverrides: null,
+          sheriffState: [],
+        },
+      }),
+    ];
+
+    for (const payload of malformedPayloads) {
+      localStorage.setItem(GAME_STORAGE_KEY, payload);
+      await expect(useGameStore.persist.rehydrate()).resolves.toBeUndefined();
+      const state = useGameStore.getState();
+      expect(Array.isArray(state.seats)).toBe(true);
+      expect(Array.isArray(state.nightHistory)).toBe(true);
+      expect(Array.isArray(state.dayHistory)).toBe(true);
+      expect(state.round).toBeGreaterThanOrEqual(1);
+      expect(state.defaultSpeakDurationSec).toBeGreaterThan(0);
+      expect(state.hostMode.controlMode).toBe('central_control');
+    }
+
+    // 直接測試 migratePersistedGameState 收到非物件輸入也能安全回傳初始狀態
+    const fallback = migratePersistedGameState(null, 0);
+    expect(fallback.phase).toBe('host_setup');
+    expect(fallback.round).toBe(1);
+    expect(fallback.seats).toEqual([]);
   });
 });

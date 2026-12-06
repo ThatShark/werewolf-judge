@@ -119,6 +119,37 @@ describe('NightConsoleScreen 互動防呆驗證', () => {
     expect(useGameStore.getState().currentStepIndex).toBe(2);
   });
 
+  it('點擊底部「←」返回上一步必先彈出 ConfirmModal 防清空確認，點取消不回退、點確認返回才清空草稿並回退', () => {
+    // 停在女巫步驟（Step 1），上一步狼人已記錄狼刀 5 號
+    startClassicNightAtStep(1, 5);
+
+    render(<NightConsoleScreen />);
+
+    const prevBtn = screen.getByRole('button', { name: '上一步' });
+    expect(prevBtn.textContent?.trim()).toBe('←');
+
+    // 點擊 ←：必須先跳出 ConfirmModal，尚未回退也尚未清除狼刀草稿
+    fireEvent.click(prevBtn);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByText('返回上一步')).toBeTruthy();
+    expect(screen.getByText(/清除本步驟與上一步的夜間操作草稿/)).toBeTruthy();
+    expect(useGameStore.getState().currentStepIndex).toBe(1);
+    expect(useGameStore.getState().currentNightDraft.wolfTarget).toBe(5);
+
+    // 點「取消」：關閉彈窗、維持步驟 1 與原本狼刀紀錄
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByText('返回上一步')).toBeNull();
+    expect(useGameStore.getState().currentStepIndex).toBe(1);
+    expect(useGameStore.getState().currentNightDraft.wolfTarget).toBe(5);
+
+    // 再次點擊 ← 並按「確認返回」：回退至 Step 0 並清除上一步草稿
+    fireEvent.click(screen.getByRole('button', { name: '上一步' }));
+    fireEvent.click(screen.getByRole('button', { name: '確認返回' }));
+    expect(screen.queryByText('返回上一步')).toBeNull();
+    expect(useGameStore.getState().currentStepIndex).toBe(0);
+    expect(useGameStore.getState().currentNightDraft.wolfTarget).toBeNull();
+  });
+
   it('夜間最後一步按鈕文案嚴格為「下一步」，且點擊後跳出結算確認彈窗不直接跳轉天亮', () => {
     // 12p-classic N1 最後一步是 index 4（idiot_confirm）
     startClassicNightAtStep(4, 5);

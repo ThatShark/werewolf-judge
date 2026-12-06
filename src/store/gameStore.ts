@@ -126,6 +126,7 @@ import type {
 } from '../logic/types';
 
 export const GAME_STORAGE_KEY = 'werewolf-judge-storage';
+export const GAME_STORAGE_VERSION = 1;
 
 export type AppView = 'home' | 'join_room' | 'rules_atlas' | 'about' | 'game';
 
@@ -632,7 +633,14 @@ function captureGameSnapshot(state: GameStore): GameSnapshotData {
 const safeLocalStorage = {
   getItem: (name: string): string | null => {
     try {
-      return localStorage.getItem(name);
+      const raw = localStorage.getItem(name);
+      if (raw === null) return null;
+      // 防呆：若 localStorage 存檔 JSON 殘缺或非物件結構，視為無效存檔以避免 rehydrate 拋錯崩潰
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return null;
+      }
+      return raw;
     } catch {
       return null;
     }
@@ -652,6 +660,287 @@ const safeLocalStorage = {
     }
   },
 };
+
+const VALID_APP_VIEWS: ReadonlySet<AppView> = new Set([
+  'home',
+  'rules_atlas',
+  'about',
+  'game',
+]);
+
+const VALID_GAME_PHASES: ReadonlySet<GameState['phase']> = new Set([
+  'host_setup',
+  'board_select',
+  'seat_setup',
+  'pass_and_reveal',
+  'night',
+  'day_announcement',
+  'day_vote',
+  'game_over',
+]);
+
+const VALID_DAY_STAGES: ReadonlySet<DayStage> = new Set([
+  'sheriff_election',
+  'death_announcement',
+  'speaking',
+  'exile_vote',
+]);
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function normalizeSnapshotSeats(snap: unknown): GameSnapshotData | null {
+  if (!isPlainRecord(snap)) return null;
+  if (!Array.isArray(snap.seats)) return snap as unknown as GameSnapshotData;
+  return {
+    ...snap,
+    seats: normalizePlayerSeats(snap.seats),
+  } as unknown as GameSnapshotData;
+}
+
+/**
+ * Zustand persist 版本遷移與防禦性補齊（v0 -> v1）：
+ * 處理舊存檔缺少新欄位、或殘缺／型別異常 JSON 欄位，平滑回填預設值且絕不拋錯。
+ */
+export function migratePersistedGameState(
+  persistedState: unknown,
+  _version: number,
+): ReturnType<typeof createInitialGameState> {
+  const defaults = createInitialGameState();
+  if (!isPlainRecord(persistedState)) {
+    return defaults;
+  }
+
+  const raw = persistedState as Partial<GameStore> & Record<string, unknown>;
+
+  const mergedPhase: GameState['phase'] =
+    typeof raw.phase === 'string' && VALID_GAME_PHASES.has(raw.phase as GameState['phase'])
+      ? (raw.phase as GameState['phase'])
+      : defaults.phase;
+
+  const mergedActiveView: AppView =
+    raw.activeView === 'join_room'
+      ? 'home'
+      : typeof raw.activeView === 'string' && VALID_APP_VIEWS.has(raw.activeView as AppView)
+        ? (raw.activeView as AppView)
+        : defaults.activeView;
+
+  const mergedRound =
+    typeof raw.round === 'number' && Number.isFinite(raw.round) && raw.round >= 1
+      ? Math.floor(raw.round)
+      : defaults.round;
+
+  const mergedSeats = Array.isArray(raw.seats) ? normalizePlayerSeats(raw.seats) : defaults.seats;
+
+  const mergedHostMode: HostModeConfig = {
+    ...DEFAULT_HOST_MODE,
+    ...(isPlainRecord(raw.hostMode) ? (raw.hostMode as Partial<HostModeConfig>) : {}),
+    controlMode: 'central_control',
+  };
+
+  const mergedBoardId =
+    typeof raw.selectedBoardId === 'string' ? raw.selectedBoardId : defaults.selectedBoardId;
+  const mergedBoard = getBoardById(mergedBoardId);
+
+  const rawStepIndex =
+    typeof raw.currentStepIndex === 'number' && Number.isFinite(raw.currentStepIndex)
+      ? Math.floor(raw.currentStepIndex)
+      : defaults.currentStepIndex;
+  let clampedStepIndex = Math.max(0, rawStepIndex);
+  if (mergedBoard && mergedPhase === 'night') {
+    const steps = getNightSteps(
+      mergedBoard,
+      mergedRound,
+      mergedHostMode.dealMode,
+      mergedSeats.length,
+      mergedHostMode.judgeMode,
+    );
+    if (steps.length > 0) {
+      clampedStepIndex = Math.min(clampedStepIndex, steps.length - 1);
+    }
+  }
+
+  const mergedDayStage: DayStage =
+    typeof raw.dayStage === 'string' && VALID_DAY_STAGES.has(raw.dayStage as DayStage)
+      ? (raw.dayStage as DayStage)
+      : mergedPhase === 'day_vote'
+        ? 'exile_vote'
+        : 'death_announcement';
+
+  const mergedDefaultSpeakDurationSec =
+    typeof raw.defaultSpeakDurationSec === 'number' &&
+    Number.isFinite(raw.defaultSpeakDurationSec) &&
+    raw.defaultSpeakDurationSec > 0
+      ? raw.defaultSpeakDurationSec
+      : defaults.defaultSpeakDurationSec;
+
+  const mergedRemainingSeconds =
+    typeof raw.remainingSeconds === 'number' &&
+    Number.isFinite(raw.remainingSeconds) &&
+    raw.remainingSeconds >= 0
+      ? raw.remainingSeconds
+      : mergedDefaultSpeakDurationSec;
+
+  const mergedPendingNightAnnouncement = isPlainRecord(raw.pendingNightAnnouncement)
+    ? ({
+        ...raw.pendingNightAnnouncement,
+        seats: Array.isArray(raw.pendingNightAnnouncement.seats)
+          ? normalizePlayerSeats(raw.pendingNightAnnouncement.seats)
+          : [],
+      } as unknown as GameState['pendingNightAnnouncement'])
+    : null;
+
+  return {
+    ...defaults,
+    ...(raw as Partial<ReturnType<typeof createInitialGameState>>),
+    activeView: mergedActiveView,
+    phase: mergedPhase,
+    dayStage: mergedDayStage,
+    round: mergedRound,
+    selectedBoardId: mergedBoardId,
+    seats: mergedSeats,
+    savedNicknames: isPlainRecord(raw.savedNicknames)
+      ? (raw.savedNicknames as Record<number, string>)
+      : defaults.savedNicknames,
+    passRevealConfirmedSeats: Array.isArray(raw.passRevealConfirmedSeats)
+      ? raw.passRevealConfirmedSeats
+      : defaults.passRevealConfirmedSeats,
+    currentStepIndex: clampedStepIndex,
+    currentNightDraft: {
+      ...createEmptyNightDraft(mergedRound),
+      ...(isPlainRecord(raw.currentNightDraft)
+        ? (raw.currentNightDraft as Partial<NightActionDraft>)
+        : {}),
+    },
+    hostMode: mergedHostMode,
+    onlineJudgeSettings: clampOnlineJudgeSettings(
+      DEFAULT_ONLINE_JUDGE_SETTINGS,
+      isPlainRecord(raw.onlineJudgeSettings)
+        ? (raw.onlineJudgeSettings as Partial<OnlineJudgeSettings>)
+        : {},
+    ),
+    ambientAudio: {
+      ...DEFAULT_AMBIENT_AUDIO_SETTINGS,
+      ...(isPlainRecord(raw.ambientAudio)
+        ? (raw.ambientAudio as Partial<AmbientAudioSettings>)
+        : {}),
+    },
+    ruleOverrides: mergeRuleOverrides(
+      DEFAULT_RULE_OVERRIDES,
+      isPlainRecord(raw.ruleOverrides) ? (raw.ruleOverrides as Partial<RuleOverrides>) : undefined,
+    ),
+    mechWolfState: {
+      ...createInitialMechWolfState(),
+      ...(isPlainRecord(raw.mechWolfState) ? raw.mechWolfState : {}),
+    },
+    hybridState: {
+      ...createInitialHybridState(),
+      ...(isPlainRecord(raw.hybridState) ? raw.hybridState : {}),
+    },
+    seedWolfState: {
+      ...createInitialSeedWolfState(),
+      ...(isPlainRecord(raw.seedWolfState) ? raw.seedWolfState : {}),
+    },
+    hiddenWolfState: {
+      ...createInitialHiddenWolfState(),
+      ...(isPlainRecord(raw.hiddenWolfState) ? raw.hiddenWolfState : {}),
+    },
+    treasureMasterState: {
+      ...createInitialTreasureMasterState(),
+      ...(isPlainRecord(raw.treasureMasterState) ? raw.treasureMasterState : {}),
+    },
+    wolfGirlState: {
+      ...createInitialWolfGirlState(),
+      ...(isPlainRecord(raw.wolfGirlState) ? raw.wolfGirlState : {}),
+    },
+    gargoyleState: {
+      ...createInitialGargoyleState(),
+      ...(isPlainRecord(raw.gargoyleState) ? raw.gargoyleState : {}),
+    },
+    pumpkinGhostState: {
+      ...createInitialPumpkinGhostState(),
+      ...(isPlainRecord(raw.pumpkinGhostState) ? raw.pumpkinGhostState : {}),
+    },
+    superGravekeeperState: {
+      ...createInitialSuperGravekeeperState(),
+      ...(isPlainRecord(raw.superGravekeeperState) ? raw.superGravekeeperState : {}),
+    },
+    interferenceState: {
+      ...createInitialInterferenceState(),
+      ...(isPlainRecord(raw.interferenceState) ? raw.interferenceState : {}),
+    },
+    combatState: {
+      ...createInitialCombatState(),
+      ...(isPlainRecord(raw.combatState) ? raw.combatState : {}),
+    },
+    conversionState: {
+      ...createInitialConversionState(),
+      ...(isPlainRecord(raw.conversionState) ? raw.conversionState : {}),
+    },
+    thirdPartySpecialState: {
+      ...createInitialThirdPartySpecialState(),
+      ...(isPlainRecord(raw.thirdPartySpecialState) ? raw.thirdPartySpecialState : {}),
+    },
+    finalBatchState: {
+      ...createInitialFinalBatchState(),
+      ...(isPlainRecord(raw.finalBatchState) ? raw.finalBatchState : {}),
+    },
+    sheriffState: {
+      ...createInitialSheriffState(),
+      ...(isPlainRecord(raw.sheriffState) ? (raw.sheriffState as Partial<SheriffState>) : {}),
+    },
+    thiefBottomCards: Array.isArray(raw.thiefBottomCards)
+      ? raw.thiefBottomCards
+      : defaults.thiefBottomCards,
+    absentRoleIds: Array.isArray(raw.absentRoleIds)
+      ? raw.absentRoleIds
+      : defaults.absentRoleIds,
+    exiledHistory: Array.isArray(raw.exiledHistory)
+      ? raw.exiledHistory
+      : defaults.exiledHistory,
+    speakingQueue: Array.isArray(raw.speakingQueue)
+      ? raw.speakingQueue
+      : defaults.speakingQueue,
+    currentSpeakerIndex:
+      typeof raw.currentSpeakerIndex === 'number' && Number.isFinite(raw.currentSpeakerIndex)
+        ? Math.max(0, Math.floor(raw.currentSpeakerIndex))
+        : defaults.currentSpeakerIndex,
+    defaultSpeakDurationSec: mergedDefaultSpeakDurationSec,
+    remainingSeconds: mergedRemainingSeconds,
+    dailyRandomDirection:
+      raw.dailyRandomDirection === 'counterclockwise' ? 'counterclockwise' : 'clockwise',
+    voteInputMode: raw.voteInputMode === 'by_voter' ? 'by_voter' : 'by_candidate',
+    exilePkCandidates: Array.isArray(raw.exilePkCandidates)
+      ? raw.exilePkCandidates
+      : defaults.exilePkCandidates,
+    exilePkStage:
+      raw.exilePkStage === 'pk_speaking' || raw.exilePkStage === 'pk_voting'
+        ? raw.exilePkStage
+        : 'none',
+    exilePkSpeakingOrder: Array.isArray(raw.exilePkSpeakingOrder)
+      ? raw.exilePkSpeakingOrder
+      : defaults.exilePkSpeakingOrder,
+    pendingNightAnnouncement: mergedPendingNightAnnouncement,
+    nightStartSnapshot: normalizeSnapshotSeats(raw.nightStartSnapshot),
+    preExileSnapshot: normalizeSnapshotSeats(raw.preExileSnapshot),
+    exileResolvedToday: isPlainRecord(raw.exileResolvedToday)
+      ? (raw.exileResolvedToday as GameState['exileResolvedToday'])
+      : null,
+    nightHistory: Array.isArray(raw.nightHistory) ? raw.nightHistory : defaults.nightHistory,
+    dayHistory: Array.isArray(raw.dayHistory) ? raw.dayHistory : defaults.dayHistory,
+    pendingShooters: Array.isArray(raw.pendingShooters)
+      ? (raw.pendingShooters as PendingShooter[])
+      : defaults.pendingShooters,
+    enterNightAfterPendingShooters: Boolean(raw.enterNightAfterPendingShooters),
+    forceContinueAfterVictory: Boolean(raw.forceContinueAfterVictory),
+    preGameOverPhase:
+      raw.preGameOverPhase === 'day_announcement' || raw.preGameOverPhase === 'day_vote'
+        ? raw.preGameOverPhase
+        : null,
+    lastDayActionSnapshot: null,
+  };
+}
 
 function mergePendingNightDeaths(
   seats: GameState['seats'],
@@ -4200,7 +4489,9 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: GAME_STORAGE_KEY,
+      version: GAME_STORAGE_VERSION,
       storage: createJSONStorage(() => safeLocalStorage),
+      migrate: (persistedState, version) => migratePersistedGameState(persistedState, version),
       partialize: (state) => {
         const {
           lastDayActionSnapshot: _skipDaySnap,
@@ -4215,83 +4506,10 @@ export const useGameStore = create<GameStore>()(
         };
       },
       merge: (persistedState, currentState) => {
-        const persisted = (persistedState ?? {}) as Partial<GameStore>;
-        const normalizeSnapshotSeats = (snap: unknown): unknown => {
-          if (!snap || typeof snap !== 'object') return snap ?? null;
-          const record = snap as Record<string, unknown>;
-          if (!Array.isArray(record.seats)) return snap;
-          return { ...record, seats: normalizePlayerSeats(record.seats) };
-        };
-        const mergedSeats = normalizePlayerSeats(persisted.seats ?? currentState.seats);
-        const mergedHostMode: HostModeConfig = {
-          ...DEFAULT_HOST_MODE,
-          ...(persisted.hostMode ?? {}),
-          controlMode: 'central_control',
-        };
-        const mergedRound = persisted.round ?? currentState.round;
-        const mergedBoard = getBoardById(persisted.selectedBoardId ?? currentState.selectedBoardId);
-        const rawStepIndex = persisted.currentStepIndex ?? currentState.currentStepIndex;
-        let clampedStepIndex = Math.max(0, rawStepIndex);
-        if (mergedBoard && (persisted.phase ?? currentState.phase) === 'night') {
-          const steps = getNightSteps(
-            mergedBoard,
-            mergedRound,
-            mergedHostMode.dealMode,
-            mergedSeats.length,
-            mergedHostMode.judgeMode,
-          );
-          if (steps.length > 0) {
-            clampedStepIndex = Math.min(clampedStepIndex, steps.length - 1);
-          }
-        }
+        const migrated = migratePersistedGameState(persistedState, GAME_STORAGE_VERSION);
         return {
           ...currentState,
-          ...persisted,
-          activeView:
-            persisted.activeView === 'join_room'
-              ? 'home'
-              : (persisted.activeView ?? currentState.activeView),
-          seats: mergedSeats,
-          currentStepIndex: clampedStepIndex,
-          currentNightDraft: {
-            ...createEmptyNightDraft(mergedRound),
-            ...(persisted.currentNightDraft ?? {}),
-          },
-          hostMode: mergedHostMode,
-          onlineJudgeSettings: clampOnlineJudgeSettings(
-            DEFAULT_ONLINE_JUDGE_SETTINGS,
-            persisted.onlineJudgeSettings ?? {},
-          ),
-          ambientAudio: {
-            ...DEFAULT_AMBIENT_AUDIO_SETTINGS,
-            ...(persisted.ambientAudio ?? {}),
-          },
-          ruleOverrides: mergeRuleOverrides(DEFAULT_RULE_OVERRIDES, persisted.ruleOverrides),
-          dailyRandomDirection: persisted.dailyRandomDirection ?? 'clockwise',
-          dayStage:
-            persisted.dayStage ??
-            (persisted.phase === 'day_vote' ? 'exile_vote' : 'death_announcement'),
-          enterNightAfterPendingShooters: persisted.enterNightAfterPendingShooters ?? false,
-          sheriffState: {
-            ...createInitialSheriffState(),
-            ...(persisted.sheriffState ?? {}),
-          },
-          voteInputMode: persisted.voteInputMode ?? 'by_candidate',
-          pendingNightAnnouncement: persisted.pendingNightAnnouncement
-            ? {
-                ...persisted.pendingNightAnnouncement,
-                seats: normalizePlayerSeats(persisted.pendingNightAnnouncement.seats),
-              }
-            : null,
-          nightStartSnapshot: normalizeSnapshotSeats(persisted.nightStartSnapshot),
-          preExileSnapshot: normalizeSnapshotSeats(persisted.preExileSnapshot),
-          exilePkCandidates: persisted.exilePkCandidates ?? [],
-          exilePkStage: persisted.exilePkStage ?? 'none',
-          exilePkSpeakingOrder: persisted.exilePkSpeakingOrder ?? [],
-          exileResolvedToday: persisted.exileResolvedToday ?? null,
-          forceContinueAfterVictory: persisted.forceContinueAfterVictory ?? false,
-          preGameOverPhase: persisted.preGameOverPhase ?? null,
-          passRevealConfirmedSeats: persisted.passRevealConfirmedSeats ?? [],
+          ...migrated,
         };
       },
     },

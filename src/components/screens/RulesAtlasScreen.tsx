@@ -1,60 +1,16 @@
 import { useMemo, useState } from 'react';
 import { ALL_BOARDS, filterBoards } from '../../data/boards';
-import { ROLE_LIST, getRoleById } from '../../data/roles';
+import { ROLE_LIST } from '../../data/roles';
 import type {
   BoardDefinition,
   PlayerCountFilter,
   RoleCategory,
-  RoleDefinition,
 } from '../../logic/types';
 import { SlideDrawer } from '../common/SlideDrawer';
 import { formatBoardRoleList, getRoleBadgeClasses } from '../common/displayHelpers';
+import { BoardRoleBreakdown, ROLE_CATEGORY_LABELS } from '../shared/BoardRoleBreakdown';
 
 type AtlasTab = 'boards' | 'roles';
-
-interface BoardCampRoleEntry {
-  role: RoleDefinition;
-  count: number;
-  timingLabel: string;
-}
-
-interface BoardCampGroup {
-  category: RoleCategory;
-  label: string;
-  accentClass: string;
-  totalCount: number;
-  entries: BoardCampRoleEntry[];
-}
-
-const CAMP_META: Array<{ category: RoleCategory; label: string; accentClass: string }> = [
-  { category: 'wolf', label: '狼人陣營', accentClass: 'text-wolf' },
-  { category: 'god', label: '神職陣營', accentClass: 'text-good' },
-  { category: 'villager', label: '平民陣營', accentClass: 'text-primary' },
-  { category: 'third_party', label: '第三方陣營', accentClass: 'text-third' },
-];
-
-function getRoleActionTimingLabel(board: BoardDefinition, role: RoleDefinition): string {
-  const inFirstNight = board.nightSchedule.firstNight.some((step) =>
-    step.actorRoleIds.includes(role.id),
-  );
-  const inSubsequentNights = board.nightSchedule.subsequentNights.some((step) =>
-    step.actorRoleIds.includes(role.id),
-  );
-
-  if (inFirstNight && inSubsequentNights) {
-    return '每晚睜眼行動';
-  }
-  if (inFirstNight && !inSubsequentNights) {
-    return '僅首夜睜眼';
-  }
-  if (!inFirstNight && inSubsequentNights) {
-    return '次夜起睜眼行動';
-  }
-  if (role.category === 'villager') {
-    return '夜間閉眼 · 白天發言與投票';
-  }
-  return '被動觸發／白天主動技能';
-}
 
 const COUNT_FILTERS: Array<{ value: PlayerCountFilter | 'all'; label: string }> = [
   { value: 'all', label: '全部' },
@@ -74,13 +30,6 @@ const ROLE_FILTERS: Array<{ value: RoleCategory | 'all'; label: string }> = [
   { value: 'villager', label: '平民' },
   { value: 'third_party', label: '第三方' },
 ];
-
-const CATEGORY_LABELS: Record<RoleCategory, string> = {
-  wolf: '狼人',
-  god: '神職',
-  villager: '平民',
-  third_party: '第三方',
-};
 
 export function RulesAtlasScreen() {
   const [tab, setTab] = useState<AtlasTab>('boards');
@@ -107,8 +56,6 @@ export function RulesAtlasScreen() {
       return {
         presetCounts: [] as number[],
         activePlayerCount: 0,
-        campGroups: [] as BoardCampGroup[],
-        totalRoleCount: 0,
       };
     }
 
@@ -126,58 +73,9 @@ export function RulesAtlasScreen() {
           ? presetCounts[0]
           : selectedBoard.playerCount;
 
-    const activeComposition =
-      selectedBoard.presetCompositions?.[activePlayerCount] ?? selectedBoard.composition;
-
-    const allSlots = [
-      ...activeComposition.wolf,
-      ...activeComposition.good,
-      ...(activeComposition.thirdParty ?? []),
-    ];
-
-    const countByRoleId = new Map<string, number>();
-    const orderedRoleIds: string[] = [];
-    for (const slot of allSlots) {
-      if (!countByRoleId.has(slot.roleId)) {
-        orderedRoleIds.push(slot.roleId);
-      }
-      countByRoleId.set(slot.roleId, (countByRoleId.get(slot.roleId) ?? 0) + slot.count);
-    }
-
-    const groupedMap: Record<RoleCategory, BoardCampRoleEntry[]> = {
-      wolf: [],
-      god: [],
-      villager: [],
-      third_party: [],
-    };
-    let totalRoleCount = 0;
-
-    for (const roleId of orderedRoleIds) {
-      const role = getRoleById(roleId);
-      if (!role) continue;
-      const count = countByRoleId.get(roleId) ?? 0;
-      totalRoleCount += count;
-      groupedMap[role.category].push({
-        role,
-        count,
-        timingLabel: getRoleActionTimingLabel(selectedBoard, role),
-      });
-    }
-
-    const campGroups: BoardCampGroup[] = CAMP_META.map((meta) => {
-      const entries = groupedMap[meta.category];
-      return {
-        ...meta,
-        totalCount: entries.reduce((sum, entry) => sum + entry.count, 0),
-        entries,
-      };
-    }).filter((group) => group.entries.length > 0);
-
     return {
       presetCounts,
       activePlayerCount,
-      campGroups,
-      totalRoleCount,
     };
   }, [selectedBoard, selectedPlayerCount]);
 
@@ -312,7 +210,7 @@ export function RulesAtlasScreen() {
                     >
                       {role.name}
                     </span>
-                    <span className="text-[12px] text-muted">{CATEGORY_LABELS[role.category]}</span>
+                    <span className="text-[12px] text-muted">{ROLE_CATEGORY_LABELS[role.category]}</span>
                   </div>
                   <span className="text-[12px] text-secondary">{isFlipped ? '收合' : '展開'}</span>
                 </div>
@@ -352,123 +250,17 @@ export function RulesAtlasScreen() {
       >
         {selectedBoard && (
           <div className="space-y-4">
-            {/* 1. 本板角色配置（依陣營分組，支援多人數配置切換） */}
-            <section className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[12px] font-semibold uppercase tracking-wider text-secondary">
-                  本板角色配置
-                </h3>
-                <span className="text-[12px] font-medium tabular-nums text-muted">
-                  共 {selectedBoardDetails.totalRoleCount} 張牌
-                </span>
-              </div>
-
-              {selectedBoardDetails.presetCounts.length > 1 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedBoardDetails.presetCounts.map((count) => {
-                    const active = selectedBoardDetails.activePlayerCount === count;
-                    return (
-                      <button
-                        key={count}
-                        type="button"
-                        onClick={() => setSelectedPlayerCount(count)}
-                        className={`min-h-9 rounded-md px-3 text-[12px] font-semibold tabular-nums transition ${
-                          active
-                            ? 'bg-sheriff text-inverse'
-                            : 'border border-subtle bg-canvas text-secondary hover:border-strong'
-                        }`}
-                      >
-                        {count} 人局
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="divide-y divide-subtle border-y border-subtle">
-                {selectedBoardDetails.campGroups.map((group) => (
-                  <div key={group.category} className="flex flex-wrap items-center gap-1.5 py-2">
-                    <span
-                      className={`w-24 shrink-0 text-[12px] font-semibold tabular-nums ${group.accentClass}`}
-                    >
-                      {group.label} ({group.totalCount})
-                    </span>
-                    <div className="flex flex-1 flex-wrap gap-1.5">
-                      {group.entries.map(({ role, count }) => (
-                        <span
-                          key={role.id}
-                          className={`rounded-md border px-2 py-0.5 text-[12px] font-semibold tabular-nums ${getRoleBadgeClasses(role.id)}`}
-                        >
-                          {role.name} ×{count}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {selectedBoard.compositionNote && (
-              <div className="border-l-2 border-sheriff pl-3 text-[12px] text-secondary">
-                {selectedBoard.compositionNote}
-              </div>
-            )}
-
-            {/* 2. 本板角色技能一覽（直讀 src/data/roles.ts，與角色圖鑑共用資料源） */}
-            <section className="space-y-3 border-t border-subtle pt-3">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wider text-secondary">
-                本板角色技能一覽
-              </h3>
-              <div className="space-y-3">
-                {selectedBoardDetails.campGroups.map((group) => (
-                  <div key={group.category} className="space-y-1">
-                    <h4 className={`text-[12px] font-semibold tabular-nums ${group.accentClass}`}>
-                      {group.label} · {group.totalCount} 人
-                    </h4>
-                    <div className="divide-y divide-subtle">
-                      {group.entries.map(({ role, count, timingLabel }) => (
-                        <div key={role.id} className="py-2.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span
-                                className={`rounded-md border px-2 py-0.5 text-[12px] font-semibold tabular-nums ${getRoleBadgeClasses(role.id)}`}
-                              >
-                                {role.name} ×{count}
-                              </span>
-                              <span
-                                className={`rounded-md border border-subtle bg-canvas px-1.5 py-0.5 text-[11px] font-semibold ${group.accentClass}`}
-                              >
-                                {CATEGORY_LABELS[role.category]}
-                              </span>
-                              {role.aliases.length > 0 && (
-                                <span className="text-[12px] text-muted">
-                                  {role.aliases.join(' / ')}
-                                </span>
-                              )}
-                            </div>
-                            <span className="rounded-md border border-subtle bg-canvas px-2 py-0.5 text-[12px] font-medium text-secondary">
-                              {timingLabel}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 whitespace-pre-line text-[12px] leading-5 text-primary">
-                            {role.description}
-                          </p>
-                          {role.warnings && role.warnings.length > 0 && (
-                            <ul className="mt-1.5 space-y-0.5 border-l-2 border-sheriff pl-2.5">
-                              {role.warnings.map((w, idx) => (
-                                <li key={idx} className="text-[12px] leading-4 text-sheriff">
-                                  {w}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+            {/* 本板角色配置與角色技能一覽（共用 BoardRoleBreakdown 元件） */}
+            <BoardRoleBreakdown
+              board={selectedBoard}
+              activePlayerCount={selectedBoardDetails.activePlayerCount}
+              compositionTitle="本板角色配置"
+              skillsTitle="本板角色技能一覽"
+              betweenNote={selectedBoard.compositionNote}
+              presetCounts={selectedBoardDetails.presetCounts}
+              onSelectPlayerCount={setSelectedPlayerCount}
+              showCategoryBadge
+            />
 
             {selectedBoard.qaList.length > 0 && (
               <div className="divide-y divide-subtle border-t border-subtle pt-2">

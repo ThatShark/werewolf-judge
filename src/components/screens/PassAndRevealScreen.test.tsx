@@ -38,15 +38,19 @@ describe('PassAndRevealScreen 傳閱防窺與返回防護驗證', () => {
 
     const { container } = render(<PassAndRevealScreen />);
 
-    // 1. 剛進入 1 號防窺頁：提示交給 01 號，DOM 不得出現任何底牌名稱
+    // 1. 剛進入 1 號防窺頁：提示交給 01 號，DOM 不得出現任何底牌名稱或技能簡述
     expect(screen.getByText('請將手機交給')).toBeTruthy();
     expect(container.textContent).not.toContain('小狼');
     expect(container.textContent).not.toContain('預言家');
     expect(container.textContent).not.toContain('獵人');
+    expect(container.textContent).not.toContain('平民');
+    expect(container.textContent).not.toContain('每晚與狼隊一同睜眼');
 
-    // 2. 1 號按下「查看底牌」：只顯示 1 號的「小狼」，不得外洩 2 號預言家／3 號獵人
+    // 2. 1 號按下「查看底牌」：只顯示 1 號座號、角色「小狼」與技能簡述，不得外洩其他座位底牌
     fireEvent.click(screen.getByRole('button', { name: '查看底牌' }));
+    expect(screen.getByText('01 號')).toBeTruthy();
     expect(screen.getByText('小狼')).toBeTruthy();
+    expect(screen.getByText(/每晚與狼隊一同睜眼討論戰術/)).toBeTruthy();
     expect(container.textContent).not.toContain('預言家');
     expect(container.textContent).not.toContain('獵人');
 
@@ -58,9 +62,11 @@ describe('PassAndRevealScreen 傳閱防窺與返回防護驗證', () => {
     expect(container.textContent).not.toContain('預言家');
     expect(container.textContent).not.toContain('獵人');
 
-    // 4. 2 號按下「查看底牌」：僅顯示 2 號「預言家」，絕不含 1 號「小狼」
+    // 4. 2 號按下「查看底牌」：僅顯示 2 號座號、「預言家」與預言家技能簡述，絕不含 1 號「小狼」
     fireEvent.click(screen.getByRole('button', { name: '查看底牌' }));
+    expect(screen.getByText('02 號')).toBeTruthy();
     expect(screen.getByText('預言家')).toBeTruthy();
+    expect(screen.getByText(/每晚可以查驗一位存活玩家的所屬陣營/)).toBeTruthy();
     expect(container.textContent).not.toContain('小狼');
   });
 

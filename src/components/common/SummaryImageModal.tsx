@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
+import type { GeneratedSummaryImage } from '../../utils/exportGameSummaryImage';
 import {
   canNativeShareFile,
   shareSummaryPngNative,
   triggerPngDownload,
-  type GeneratedSummaryImage,
-} from '../../utils/exportGameSummaryImage';
+} from '../../utils/pngShare';
 
 interface SummaryImageModalProps {
   open: boolean;

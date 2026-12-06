@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { ambientAudioEngine } from './audio/ambientAudioEngine';
 import { ALL_BOARDS, getBoardById } from './data/boards';
 import { getNightSteps } from './logic';
@@ -8,17 +8,61 @@ import { HistoryDrawer } from './components/common/HistoryDrawer';
 import { QADrawer } from './components/common/QADrawer';
 import { RestartModal } from './components/common/RestartModal';
 import { TopBar } from './components/common/TopBar';
-import { AboutScreen } from './components/screens/AboutScreen';
-import { BoardSelectScreen } from './components/screens/BoardSelectScreen';
-import { DayAnnouncementScreen } from './components/screens/DayAnnouncementScreen';
-import { DayVoteScreen } from './components/screens/DayVoteScreen';
-import { GameOverScreen } from './components/screens/GameOverScreen';
 import { HomeScreen } from './components/screens/HomeScreen';
-import { HostPreSetupScreen } from './components/screens/HostPreSetupScreen';
-import { NightConsoleScreen } from './components/screens/NightConsoleScreen';
-import { PassAndRevealScreen } from './components/screens/PassAndRevealScreen';
-import { RulesAtlasScreen } from './components/screens/RulesAtlasScreen';
-import { SeatSetupScreen } from './components/screens/SeatSetupScreen';
+
+const AboutScreen = lazy(() =>
+  import('./components/screens/AboutScreen').then((m) => ({ default: m.AboutScreen })),
+);
+const BoardSelectScreen = lazy(() =>
+  import('./components/screens/BoardSelectScreen').then((m) => ({ default: m.BoardSelectScreen })),
+);
+const DayAnnouncementScreen = lazy(() =>
+  import('./components/screens/DayAnnouncementScreen').then((m) => ({
+    default: m.DayAnnouncementScreen,
+  })),
+);
+const DayVoteScreen = lazy(() =>
+  import('./components/screens/DayVoteScreen').then((m) => ({ default: m.DayVoteScreen })),
+);
+const GameOverScreen = lazy(() =>
+  import('./components/screens/GameOverScreen').then((m) => ({ default: m.GameOverScreen })),
+);
+const HostPreSetupScreen = lazy(() =>
+  import('./components/screens/HostPreSetupScreen').then((m) => ({
+    default: m.HostPreSetupScreen,
+  })),
+);
+const NightConsoleScreen = lazy(() =>
+  import('./components/screens/NightConsoleScreen').then((m) => ({
+    default: m.NightConsoleScreen,
+  })),
+);
+const PassAndRevealScreen = lazy(() =>
+  import('./components/screens/PassAndRevealScreen').then((m) => ({
+    default: m.PassAndRevealScreen,
+  })),
+);
+const RulesAtlasScreen = lazy(() =>
+  import('./components/screens/RulesAtlasScreen').then((m) => ({ default: m.RulesAtlasScreen })),
+);
+const SeatSetupScreen = lazy(() =>
+  import('./components/screens/SeatSetupScreen').then((m) => ({ default: m.SeatSetupScreen })),
+);
+
+function ScreenLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex h-full min-h-0 flex-1 flex-col items-center justify-center bg-canvas px-4"
+    >
+      <div className="flex items-center gap-2.5 rounded-lg border border-subtle bg-surface px-4 py-3">
+        <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-sm bg-sheriff" />
+        <span className="text-[14px] font-medium text-secondary">載入畫面中…</span>
+      </div>
+    </div>
+  );
+}
 
 function App() {
   const activeView = useGameStore((s) => s.activeView);
@@ -158,7 +202,7 @@ function App() {
           />
 
           <main className="safe-pb mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col overflow-hidden px-3 py-2 [--safe-pad-b:0.5rem] md:max-w-2xl">
-            {renderMainContent()}
+            <Suspense fallback={<ScreenLoadingFallback />}>{renderMainContent()}</Suspense>
           </main>
         </>
       )}

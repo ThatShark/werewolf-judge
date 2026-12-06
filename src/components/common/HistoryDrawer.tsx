@@ -9,10 +9,7 @@ import type {
   PlayerSeat,
 } from '../../logic/types';
 import { useGameStore } from '../../store/gameStore';
-import {
-  generateGameSummaryImage,
-  type GeneratedSummaryImage,
-} from '../../utils/exportGameSummaryImage';
+import type { GeneratedSummaryImage } from '../../utils/exportGameSummaryImage';
 import { SlideDrawer } from './SlideDrawer';
 import { SummaryImageModal } from './SummaryImageModal';
 import {
@@ -134,6 +131,7 @@ export function HistoryDrawer({
     setExportingImage(true);
     setExportError(null);
     try {
+      const { generateGameSummaryImage } = await import('../../utils/exportGameSummaryImage');
       const generated = await generateGameSummaryImage(
         {
           round,

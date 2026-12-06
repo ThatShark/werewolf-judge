@@ -3,10 +3,7 @@ import { getBoardById } from '../../data/boards';
 import { getRoleById } from '../../data/roles';
 import { isSeatEffectiveWolf } from '../../logic';
 import { useGameStore } from '../../store/gameStore';
-import {
-  generateGameSummaryImage,
-  type GeneratedSummaryImage,
-} from '../../utils/exportGameSummaryImage';
+import type { GeneratedSummaryImage } from '../../utils/exportGameSummaryImage';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { SlideDrawer } from '../common/SlideDrawer';
 import { SummaryImageModal } from '../common/SummaryImageModal';
@@ -166,6 +163,7 @@ export function GameOverScreen() {
     setExportingImage(true);
     setExportError(null);
     try {
+      const { generateGameSummaryImage } = await import('../../utils/exportGameSummaryImage');
       const generated = await generateGameSummaryImage(
         {
           round,

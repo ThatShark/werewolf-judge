@@ -36,8 +36,15 @@ describe('SeatStatusDrawer 手動宣判勝負防誤觸與視角隔離驗證', ()
 
     render(<SeatStatusDrawer open={true} board={board} onClose={onClose} />);
 
+    // 0. 預設狀態：「手動宣判勝負」區塊必須維持收合，避免誤觸勝負按鈕
+    expect(screen.getByRole('button', { name: '手動宣判勝負' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '好人交牌（狼人勝）' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '狼人交牌（好人勝）' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '強制結束（平局）' })).toBeNull();
+
     // 1. 展開手動宣判面板，不會直接結束對局
     fireEvent.click(screen.getByRole('button', { name: '手動宣判勝負' }));
+    expect(screen.getByRole('button', { name: '收起手動宣判' })).toBeTruthy();
     expect(useGameStore.getState().phase).toBe('night');
     expect(useGameStore.getState().winner).toBeNull();
 
@@ -63,13 +70,14 @@ describe('SeatStatusDrawer 手動宣判勝負防誤觸與視角隔離驗證', ()
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('線上語音法官對局期間強制鎖定遮罩底牌，DOM 不外洩角色名稱且無顯示身分按鈕', () => {
+  it('線上語音法官對局期間強制鎖定遮罩底牌，DOM 不外洩角色名稱且鎖定身分顯示切換按鈕', () => {
     setupRunningClassicGame('online_judge');
     const board = getBoardById('6p-classic');
 
     const { container } = render(<SeatStatusDrawer open={true} board={board} onClose={vi.fn()} />);
 
     expect(screen.queryByRole('button', { name: '顯示身分' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '遮罩身分' })).toBeNull();
     expect(container.textContent).not.toContain('小狼');
     expect(container.textContent).not.toContain('預言家');
     expect(container.textContent).not.toContain('獵人');

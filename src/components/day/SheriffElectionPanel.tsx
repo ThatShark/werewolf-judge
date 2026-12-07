@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   assignAllVotesToCandidate,
   getEligibleSheriffVoters,
+  getSheriffLossReasonLabel,
   getSheriffPkSpeakingOrder,
   isSheriffElectionActive,
   toggleVoterForCandidate,
@@ -122,7 +123,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
           ) : sheriffState.badgeStatus === 'destroyed' ? (
             <span className="text-muted">警徽已撕毀</span>
           ) : (
-            <span className="text-muted">警徽流失（本局無警長）</span>
+            <span className="text-muted">{getSheriffLossReasonLabel(sheriffState)}</span>
           )}
         </div>
         {lastOutcomeNotice && (
@@ -200,7 +201,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
           className="tap min-h-12 w-full rounded-md bg-sheriff px-4 text-[14px] font-semibold text-inverse hover:opacity-90 disabled:cursor-not-allowed disabled:bg-elevated disabled:text-muted"
         >
           {selectedSignupSeats.length === 0
-            ? '無人上警（警徽流失）'
+            ? '無人上警，警徽流失'
             : selectedSignupSeats.length === 1
               ? `${formatSeatNum(selectedSignupSeats[0])} 號自動當選`
               : `確認上警（${selectedSignupSeats.length} 人）→ 開始發言`}
@@ -423,7 +424,7 @@ export function SheriffElectionPanel({ disabled = false }: SheriffElectionPanelP
     } else if (res.outcome === 'pk') {
       setLastOutcomeNotice(`平票 PK：${res.record.tiedSeats.map(formatSeatNum).join('、')} 號`);
     } else {
-      setLastOutcomeNotice('警徽流失（本局無警長）');
+      setLastOutcomeNotice(getSheriffLossReasonLabel(res.sheriffState));
     }
   };
 

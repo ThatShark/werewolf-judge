@@ -1,5 +1,11 @@
 import { createInitialSheriffState } from './setup';
-import type { BadgeSwallowRule, PlayerSeat, SheriffState, VoteRoundRecord } from './types';
+import type {
+  BadgeSwallowRule,
+  PlayerSeat,
+  SheriffLossReason,
+  SheriffState,
+  VoteRoundRecord,
+} from './types';
 
 const ACTIVE_ELECTION_STATUSES: ReadonlySet<SheriffState['status']> = new Set([
   'sign_up',
@@ -41,6 +47,7 @@ export function startSheriffElection(
       badgeStatus: 'none',
       initialCandidates: [],
       initialElectedSeat: null,
+      lossReason: 'no_candidates',
     };
   }
 
@@ -96,6 +103,7 @@ export function withdrawSheriffCandidate(
       candidates: [],
       withdrawnSeats: nextWithdrawn,
       pkCandidates: [],
+      lossReason: 'all_withdrawn',
     };
   }
 
@@ -228,6 +236,7 @@ export function resolveSheriffVoteRound(
         badgeStatus: 'none',
         pkCandidates: [],
         voteRounds: nextVoteRounds,
+        lossReason: 'all_zero_votes',
       },
     };
   }
@@ -260,6 +269,7 @@ export function resolveSheriffVoteRound(
         badgeStatus: 'none',
         pkCandidates: [],
         voteRounds: nextVoteRounds,
+        lossReason: 'pk_tie',
       },
     };
   }
@@ -381,6 +391,7 @@ export function resumeDeferredSheriffElection(
         badgeStatus: 'none',
         candidates: [],
         pkCandidates: [],
+        lossReason: 'no_alive_candidates',
       },
     };
   }
@@ -535,4 +546,55 @@ export function advanceSheriffPkToVoting(state: SheriffState): SheriffState {
     ...state,
     status: 'pk_voting',
   };
+}
+
+/**
+ * 取得警徽流失原因（支援直接讀取 lossReason，並對舊版持久化資料做安全推斷）：
+ * - 真正無人競選（無候選人且無投票紀錄）→ 'no_candidates'
+ * - 有人上警但最後一輪投票全數為 0 票 → 'all_zero_votes'
+ * - PK 輪再次平票 → 'pk_tie'
+ * - 上警候選人全數退水 → 'all_withdrawn'
+ * - 雙爆續選後候選人皆出局 → 'no_alive_candidates'
+ */
+export function getSheriffLossReason(state: SheriffState): SheriffLossReason | null {
+  if (state.status !== 'no_sheriff') return null;
+  if (state.lossReason) return state.lossReason;
+
+  const lastRound =
+    state.voteRounds.length > 0 ? state.voteRounds[state.voteRounds.length - 1] : null;
+  if (lastRound) {
+    const maxVotes = Object.values(lastRound.totals).reduce((max, count) => Math.max(max, count), 0);
+    if (maxVotes === 0) return 'all_zero_votes';
+    if (lastRound.tiedSeats.length > 1) return 'pk_tie';
+  }
+
+  const initialCount = state.initialCandidates?.length ?? 0;
+  if (state.withdrawnSeats.length > 0 && state.candidates.length === 0) {
+    return 'all_withdrawn';
+  }
+  if (initialCount > 0 && state.candidates.length === 0) {
+    return 'no_alive_candidates';
+  }
+  return 'no_candidates';
+}
+
+/**
+ * 取得警徽流失之明確中文原因文案，明確區分「無人上警，警徽流失」與「全員零票，警徽流失」。
+ */
+export function getSheriffLossReasonLabel(state: SheriffState): string {
+  const reason = getSheriffLossReason(state);
+  switch (reason) {
+    case 'no_candidates':
+      return '無人上警，警徽流失';
+    case 'all_zero_votes':
+      return '全員零票，警徽流失';
+    case 'all_withdrawn':
+      return '全員退水，警徽流失';
+    case 'pk_tie':
+      return 'PK 平票，警徽流失';
+    case 'no_alive_candidates':
+      return '候選人皆出局，警徽流失';
+    default:
+      return '警徽流失（本局無警長）';
+  }
 }

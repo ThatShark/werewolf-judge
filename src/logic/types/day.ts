@@ -56,6 +56,13 @@ export type SheriffStatus =
 
 export type BadgeStatus = 'none' | 'active' | 'destroyed' | 'swallowed';
 
+export type SheriffLossReason =
+  | 'no_candidates'
+  | 'all_zero_votes'
+  | 'all_withdrawn'
+  | 'pk_tie'
+  | 'no_alive_candidates';
+
 export interface VoteRoundRecord {
   roundIndex: number;
   votes: Record<number, number | null>;
@@ -86,6 +93,8 @@ export interface SheriffState {
   pendingBadgeTransferFrom: number | null;
   /** 警上累計自爆次數（搭配 badgeSwallowRule 判定單爆／雙爆吞警徽） */
   explodeCountDuringElection: number;
+  /** 警徽流失原因（status === 'no_sheriff' 時區分無人上警／全員零票／全員退水／PK 平票／候選人皆出局） */
+  lossReason?: SheriffLossReason | null;
 }
 
 export type ExileVoteOutcome = 'exile' | 'tie' | 'no_exile';

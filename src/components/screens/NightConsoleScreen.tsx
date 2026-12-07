@@ -90,6 +90,7 @@ import {
   evaluateNineTailedFoxTails,
   findMechWolfSeat,
   getAwakenedSeerCheckResult,
+  getBoardBaseVillagerRoleId,
   getDemonWolfCheckResult,
   getDrunkSeerCheckResult,
   getFoolSeerCheckResult,
@@ -120,6 +121,7 @@ import {
   isLoneWolfRole,
   isMaskedWolfOptionalGodRole,
   isSeatWolfFaction,
+  isSoloIdentityConfirmStep,
   shouldAutoAdvanceAbsentStep,
   resolveActiveLuckyActorForNight,
   resolveUnclaimedRoleFallback,
@@ -2899,9 +2901,18 @@ export function NightConsoleScreen() {
       setPendingClaimSeats([]);
       // 檢查認領後是否已全部達標，若是則自動退出編輯模式解鎖技能
       const updatedSeats = useGameStore.getState().seats;
-      const nextSummary = getStepClaimSummary(board, updatedSeats, currentStep.actorRoleIds);
+      const nextSummary = getStepClaimSummary(
+        board,
+        updatedSeats,
+        currentStep.actorRoleIds,
+        currentStep.actionType,
+      );
       if (nextSummary.isComplete) {
         setForceEditClaims(false);
+        // 純單人身分確認步驟（如動物夢境子狐／熊／河豚、白痴、騎士）認領完畢即完成本步，直接推進下一步避免重複確認
+        if (isSoloIdentityConfirmStep(currentStep)) {
+          advanceAfterCommit();
+        }
       }
       return;
     }
@@ -5708,7 +5719,8 @@ export function NightConsoleScreen() {
           </ul>
           {isPhysicalDealFirstNight && unclaimedSeats.length > 0 && (
             <div className="border-l-2 border-good bg-good-tint px-3 py-1.5 text-[12px] text-good tabular-nums">
-              未認領 {unclaimedSeats.join('、')} 號將自動補為平民。
+              未認領 {unclaimedSeats.join('、')} 號將自動補為
+              {getRoleById(getBoardBaseVillagerRoleId(board, seats.length))?.name ?? '平民'}。
             </div>
           )}
         </div>

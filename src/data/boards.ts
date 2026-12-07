@@ -1,4 +1,4 @@
-// 此檔案由 scripts/parseBoards.ts 自動自 docs/boards-raw.md 解析生成（共 143 個板子）
+﻿// 此檔案由 scripts/parseBoards.ts 自動自 docs/boards-raw.md 解析生成（共 143 個板子）
 import type { BoardDefinition, PlayerCountFilter } from '../logic/types';
 
 export const ALL_BOARDS: BoardDefinition[] = [
@@ -7000,7 +7000,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "confirm_only",
           "openPrompt": "狼人請睜眼",
-          "actionPrompt": "(確認狼人、狼美人分別是誰)",
+          "actionPrompt": "請確認狼隊友（本夜不刀人）",
           "closePrompt": "狼人請閉眼"
         },
         {
@@ -18436,7 +18436,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "confirm_only",
           "openPrompt": "狼人請睜眼",
-          "actionPrompt": "(確認狼人、狼美人分別是誰)",
+          "actionPrompt": "請確認狼隊友（本夜不刀人）",
           "closePrompt": "狼人請閉眼"
         },
         {
@@ -24616,7 +24616,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "confirm_only",
           "openPrompt": "狼人請睜眼",
-          "actionPrompt": "(確認狼人是誰)",
+          "actionPrompt": "請確認狼隊友（本夜不刀人）",
           "closePrompt": "狼人請閉眼"
         },
         {
@@ -30552,7 +30552,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "confirm_only",
           "openPrompt": "狼人請睜眼",
-          "actionPrompt": "(確認狼人、狼王是誰)",
+          "actionPrompt": "請確認狼隊友（本夜不刀人）",
           "closePrompt": "狼人請閉眼"
         },
         {
@@ -30784,7 +30784,7 @@ export const ALL_BOARDS: BoardDefinition[] = [
           ],
           "actionType": "confirm_only",
           "openPrompt": "狼人請睜眼",
-          "actionPrompt": "(確認狼人們分別是誰)",
+          "actionPrompt": "請確認狼隊友（本夜不刀人）",
           "closePrompt": "狼人請閉眼"
         }
       ],

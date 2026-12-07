@@ -558,18 +558,50 @@ export function isSoloIdentityConfirmStep(step: NightStepScript): boolean {
 }
 
 /**
- * 實體發牌首夜進行具體身分查驗時，推斷未認領座位（roleId === null）應回傳的預設身分：
- * - 一般板子含平民時回傳 'villager'；
- * - 無平民板子（如雲端追蹤）若場上僅剩唯一一種未認領角色，直接推斷為該角色（如 'pure_white_maiden'）。
+ * 動態取得板子對應的基礎平民陣營角色 ID：
+ * - 若板子配置含標準平民（'villager'），回傳 'villager'；
+ * - 若板子使用主題平民（如《動物夢境》／《青青草原》的羊駝 'alpaca'、《動物園》的兔兔 'bunny'），回傳該角色 ID；
+ * - 全神板無平民陣營角色時，預設退回 'villager'。
+ */
+export function getBoardBaseVillagerRoleId(
+  board: BoardDefinition | null | undefined,
+  playerCount?: number,
+): string {
+  if (!board) return 'villager';
+  const comp = getBoardCompositionForPlayerCount(board, playerCount);
+  const villagerSlots = comp.good.filter(
+    (slot) => slot.count > 0 && getRoleById(slot.roleId)?.category === 'villager',
+  );
+  if (villagerSlots.some((slot) => slot.roleId === 'villager')) {
+    return 'villager';
+  }
+  if (villagerSlots.length > 0) {
+    const primary = [...villagerSlots].sort((a, b) => b.count - a.count)[0];
+    return primary.roleId;
+  }
+  return 'villager';
+}
+
+/**
+ * 實體發牌首夜進行具體身分查驗或結算補齊時，推斷未認領座位（roleId === null）應對應的預設身分：
+ * - 優先使用板子配置的平民陣營基礎角色（標準平民 'villager' 或主題平民如羊駝 'alpaca'、兔兔 'bunny'）；
+ * - 無平民陣營之全神板（如雲端追蹤）若場上僅剩唯一一種未認領角色，直接推斷為該角色（如 'pure_white_maiden'）。
  */
 export function resolveUnclaimedRoleFallback(
   board: BoardDefinition | undefined,
   seats: PlayerSeat[],
 ): string {
   if (!board) return 'villager';
+  const comp = getBoardCompositionForPlayerCount(board, seats.length);
   const expected = getBoardExpectedRoleCounts(board, seats.length);
   if ((expected.villager ?? 0) > 0) {
     return 'villager';
+  }
+  const thematicVillager = comp.good
+    .filter((slot) => slot.count > 0 && getRoleById(slot.roleId)?.category === 'villager')
+    .sort((a, b) => b.count - a.count)[0];
+  if (thematicVillager) {
+    return thematicVillager.roleId;
   }
   const claimedCounts: Record<string, number> = {};
   for (const seat of seats) {
@@ -584,6 +616,52 @@ export function resolveUnclaimedRoleFallback(
     return remainingRoleIds[0];
   }
   return 'villager';
+}
+
+/**
+ * 判斷指定步驟在實體發牌流程中是否為冗餘的「(確認...是誰)」步驟：
+ * 1. 第二夜起（round >= 2）一律不應再出現單人身分確認步驟（例如部分板子後續夜誤留的確認騎士）。
+ * 2. 第一夜若該單一角色為非孤狼、且同晚已有包含該角色的正常行動步驟（非 confirm_only），
+ *    且在該正常行動步驟之前沒有任何依賴該角色身分的查驗／告知步驟，則無須多此一舉先單獨確認。
+ */
+export function isRedundantIdentityConfirmStep(
+  step: NightStepScript,
+  allSteps: NightStepScript[],
+  round: number,
+): boolean {
+  if (!isSoloIdentityConfirmStep(step)) return false;
+  if (round >= 2) return true;
+
+  const roleId = step.actorRoleIds[0];
+  if (!roleId || isLoneWolfRole(roleId)) return false;
+
+  const stepIdx = allSteps.indexOf(step);
+  const realActionIdx = allSteps.findIndex(
+    (other) =>
+      other !== step &&
+      other.actionType !== 'confirm_only' &&
+      other.actorRoleIds.includes(roleId),
+  );
+  if (realActionIdx === -1) return false;
+
+  // 若 confirm 步驟排在正常行動步驟之後，百分之百冗餘
+  if (stepIdx > realActionIdx) return true;
+
+  // 若 confirm 步驟與正常行動步驟之間沒有其他查驗／告知類步驟依賴該角色，則直接於正常行動步驟認領即可
+  const betweenSteps = allSteps.slice(stepIdx + 1, realActionIdx);
+  const hasDependentCheckBetween = betweenSteps.some(
+    (s) =>
+      s.actionType === 'seer_check' ||
+      s.actionType === 'awakened_seer_check' ||
+      s.actionType === 'psychic_check' ||
+      s.actionType === 'pure_white_check' ||
+      s.actionType === 'gargoyle_check' ||
+      s.actionType === 'wolf_witch_check' ||
+      s.actionType === 'demon_wolf_check' ||
+      s.actionType === 'fox_check' ||
+      (s.actionType === 'confirm_only' && /隊友|是\.\.\./.test(s.actionPrompt)),
+  );
+  return !hasDependentCheckBetween;
 }
 
 export function getNightSteps(
@@ -609,7 +687,7 @@ export function getNightSteps(
   const dealFiltered =
     dealMode === 'online_deal'
       ? filteredByComp.filter((step) => !isSoloIdentityConfirmStep(step))
-      : filteredByComp;
+      : filteredByComp.filter((step) => !isRedundantIdentityConfirmStep(step, filteredByComp, round));
   if (judgeMode === 'physical_judge') {
     return expandPhysicalJudgeWalkSteps(dealFiltered, round);
   }
@@ -802,11 +880,16 @@ export function getUnclaimedSeatNumbers(seats: PlayerSeat[]): number[] {
 }
 
 /**
- * 實體發牌模式：第一晚結束結算時，自動將所有尚未認領身分（roleId === null）的座位設為 'villager'（平民）。
+ * 實體發牌模式：第一晚結束結算時，自動將所有尚未認領身分（roleId === null）的座位
+ * 補齊為當前板子對應的平民陣營基礎角色（如羊駝 alpaca、兔兔 bunny、或標準平民 villager）。
  */
-export function finalizePhysicalDealVillagers(seats: PlayerSeat[]): PlayerSeat[] {
+export function finalizePhysicalDealVillagers(
+  seats: PlayerSeat[],
+  board?: BoardDefinition | null,
+): PlayerSeat[] {
+  const fallbackRoleId = board ? resolveUnclaimedRoleFallback(board, seats) : 'villager';
   return seats.map((seat) =>
-    seat.roleId === null ? { ...seat, roleId: 'villager' } : seat,
+    seat.roleId === null ? { ...seat, roleId: fallbackRoleId } : seat,
   );
 }
 

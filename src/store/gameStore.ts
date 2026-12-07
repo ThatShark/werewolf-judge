@@ -47,6 +47,7 @@ import {
   getExilePkSpeakingOrder,
   getNightSteps,
   getSeatEffectiveFaction,
+  getSheriffLossReasonLabel,
   getSheriffPkSpeakingOrder,
   handleSheriffElectionExplode,
   isFirstNightNoWolfKillBoard,
@@ -1619,12 +1620,11 @@ export const useGameStore = create<GameStore>()(
         const nightStartSnapshot = hasWhiteNightEnvoy(state)
           ? (state.nightStartSnapshot ?? captureGameSnapshot(state))
           : null;
+        const board = getBoardById(state.selectedBoardId);
         const resolvedInputSeats =
           state.round === 1 && state.hostMode.dealMode === 'physical_deal'
-            ? finalizePhysicalDealVillagers(state.seats)
+            ? finalizePhysicalDealVillagers(state.seats, board)
             : state.seats;
-
-        const board = getBoardById(state.selectedBoardId);
         const nightSteps = board
           ? getNightSteps(
               board,
@@ -1707,7 +1707,7 @@ export const useGameStore = create<GameStore>()(
               targetSeat: nextSheriffState.sheriffSeat,
             });
           } else if (resumedElection.outcome === 'no_sheriff') {
-            const summary = '雙爆吞警徽首爆延續：已無存活上警候選人，本局無警長';
+            const summary = `雙爆吞警徽首爆延續：${getSheriffLossReasonLabel(nextSheriffState)}`;
             nextDayHistory = appendDayEvent(nextDayHistory, state.round, summary, {
               type: 'sheriff_no_winner',
               summary,
@@ -1969,7 +1969,7 @@ export const useGameStore = create<GameStore>()(
         let summary = '';
         let eventType: DayStructuredEvent['type'] = 'sheriff_signup';
         if (nextSheriffState.status === 'no_sheriff') {
-          summary = '警長競選：無人上警，本局無警長';
+          summary = `警長競選：${getSheriffLossReasonLabel(nextSheriffState)}`;
           eventType = 'sheriff_no_winner';
         } else if (nextSheriffState.status === 'elected') {
           summary = `警長競選：僅 ${nextSheriffState.sheriffSeat} 號上警，自動當選警長`;
@@ -2035,7 +2035,7 @@ export const useGameStore = create<GameStore>()(
             targetSeat: nextSheriffState.sheriffSeat,
           });
         } else if (nextSheriffState.status === 'no_sheriff') {
-          const noWinnerSummary = '所有上警候選人皆已退水，本局無警長';
+          const noWinnerSummary = `警長競選：${getSheriffLossReasonLabel(nextSheriffState)}`;
           nextDayHistory = appendDayEvent(nextDayHistory, state.round, noWinnerSummary, {
             type: 'sheriff_no_winner',
             summary: noWinnerSummary,
@@ -2093,7 +2093,7 @@ export const useGameStore = create<GameStore>()(
           summary = `警長投票平票：${resolution.record.tiedSeats.join('、')} 號進入 PK（逆序發言：${pkOrder.join(' → ')}）`;
           eventType = 'sheriff_vote';
         } else {
-          summary = '警長投票流局：本局無警長';
+          summary = `警長投票：${getSheriffLossReasonLabel(resolution.sheriffState)}`;
           eventType = 'sheriff_no_winner';
         }
 

@@ -10,44 +10,99 @@ import { RestartModal } from './components/common/RestartModal';
 import { TopBar } from './components/common/TopBar';
 import { HomeScreen } from './components/screens/HomeScreen';
 
-const AboutScreen = lazy(() =>
-  import('./components/screens/AboutScreen').then((m) => ({ default: m.AboutScreen })),
-);
-const BoardSelectScreen = lazy(() =>
-  import('./components/screens/BoardSelectScreen').then((m) => ({ default: m.BoardSelectScreen })),
-);
-const DayAnnouncementScreen = lazy(() =>
+const loadAboutScreen = () =>
+  import('./components/screens/AboutScreen').then((m) => ({ default: m.AboutScreen }));
+const loadBoardSelectScreen = () =>
+  import('./components/screens/BoardSelectScreen').then((m) => ({ default: m.BoardSelectScreen }));
+const loadDayAnnouncementScreen = () =>
   import('./components/screens/DayAnnouncementScreen').then((m) => ({
     default: m.DayAnnouncementScreen,
-  })),
-);
-const DayVoteScreen = lazy(() =>
-  import('./components/screens/DayVoteScreen').then((m) => ({ default: m.DayVoteScreen })),
-);
-const GameOverScreen = lazy(() =>
-  import('./components/screens/GameOverScreen').then((m) => ({ default: m.GameOverScreen })),
-);
-const HostPreSetupScreen = lazy(() =>
+  }));
+const loadDayVoteScreen = () =>
+  import('./components/screens/DayVoteScreen').then((m) => ({ default: m.DayVoteScreen }));
+const loadGameOverScreen = () =>
+  import('./components/screens/GameOverScreen').then((m) => ({ default: m.GameOverScreen }));
+const loadHostPreSetupScreen = () =>
   import('./components/screens/HostPreSetupScreen').then((m) => ({
     default: m.HostPreSetupScreen,
-  })),
-);
-const NightConsoleScreen = lazy(() =>
+  }));
+const loadNightConsoleScreen = () =>
   import('./components/screens/NightConsoleScreen').then((m) => ({
     default: m.NightConsoleScreen,
-  })),
-);
-const PassAndRevealScreen = lazy(() =>
+  }));
+const loadPassAndRevealScreen = () =>
   import('./components/screens/PassAndRevealScreen').then((m) => ({
     default: m.PassAndRevealScreen,
-  })),
-);
-const RulesAtlasScreen = lazy(() =>
-  import('./components/screens/RulesAtlasScreen').then((m) => ({ default: m.RulesAtlasScreen })),
-);
-const SeatSetupScreen = lazy(() =>
-  import('./components/screens/SeatSetupScreen').then((m) => ({ default: m.SeatSetupScreen })),
-);
+  }));
+const loadRulesAtlasScreen = () =>
+  import('./components/screens/RulesAtlasScreen').then((m) => ({ default: m.RulesAtlasScreen }));
+const loadSeatSetupScreen = () =>
+  import('./components/screens/SeatSetupScreen').then((m) => ({ default: m.SeatSetupScreen }));
+
+const AboutScreen = lazy(loadAboutScreen);
+const BoardSelectScreen = lazy(loadBoardSelectScreen);
+const DayAnnouncementScreen = lazy(loadDayAnnouncementScreen);
+const DayVoteScreen = lazy(loadDayVoteScreen);
+const GameOverScreen = lazy(loadGameOverScreen);
+const HostPreSetupScreen = lazy(loadHostPreSetupScreen);
+const NightConsoleScreen = lazy(loadNightConsoleScreen);
+const PassAndRevealScreen = lazy(loadPassAndRevealScreen);
+const RulesAtlasScreen = lazy(loadRulesAtlasScreen);
+const SeatSetupScreen = lazy(loadSeatSetupScreen);
+
+type ScreenLoader = () => Promise<unknown>;
+const prefetchedLoaders = new WeakSet<ScreenLoader>();
+
+/**
+ * 於瀏覽器閒置時（優先 requestIdleCallback，Safari 退回 setTimeout）依序預載下一步高頻畫面 Chunk，
+ * 不拖慢首屏渲染，同時消除切頁時的網路等待與「載入畫面中…」閃爍感。
+ */
+function scheduleIdlePrefetch(loaders: ScreenLoader[]): () => void {
+  const queue = loaders.filter((loader) => !prefetchedLoaders.has(loader));
+  if (queue.length === 0) return () => {};
+
+  let cancelled = false;
+  let idleHandle: number | null = null;
+  let timerHandle: ReturnType<typeof setTimeout> | null = null;
+
+  const runNext = (index: number) => {
+    if (cancelled || index >= queue.length) return;
+    const loader = queue[index];
+    if (!prefetchedLoaders.has(loader)) {
+      prefetchedLoaders.add(loader);
+      void loader().catch(() => {
+        prefetchedLoaders.delete(loader);
+      });
+    }
+    if (index + 1 < queue.length) {
+      schedule(() => runNext(index + 1), 250);
+    }
+  };
+
+  const schedule = (fn: () => void, fallbackDelayMs: number) => {
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      idleHandle = window.requestIdleCallback(fn, { timeout: 2000 });
+    } else {
+      timerHandle = setTimeout(fn, fallbackDelayMs);
+    }
+  };
+
+  schedule(() => runNext(0), 500);
+
+  return () => {
+    cancelled = true;
+    if (
+      idleHandle !== null &&
+      typeof window !== 'undefined' &&
+      typeof window.cancelIdleCallback === 'function'
+    ) {
+      window.cancelIdleCallback(idleHandle);
+    }
+    if (timerHandle !== null) {
+      clearTimeout(timerHandle);
+    }
+  };
+}
 
 function ScreenLoadingFallback() {
   return (
@@ -92,6 +147,47 @@ function App() {
       setActiveView('home');
     }
   }, [activeView, setActiveView]);
+
+  // 閒置背景預載：首頁載入完成後預先抓取高頻開局畫面，對局中依當前階段預載下一步畫面
+  useEffect(() => {
+    const phaseLoaderMap: Record<typeof phase, ScreenLoader> = {
+      host_setup: loadHostPreSetupScreen,
+      board_select: loadBoardSelectScreen,
+      seat_setup: loadSeatSetupScreen,
+      pass_and_reveal: loadPassAndRevealScreen,
+      night: loadNightConsoleScreen,
+      day_announcement: loadDayAnnouncementScreen,
+      day_vote: loadDayVoteScreen,
+      game_over: loadGameOverScreen,
+    };
+
+    if (activeView === 'home') {
+      const loaders: ScreenLoader[] = [
+        phaseLoaderMap[phase],
+        loadHostPreSetupScreen,
+        loadBoardSelectScreen,
+        loadSeatSetupScreen,
+        loadNightConsoleScreen,
+      ];
+      return scheduleIdlePrefetch(loaders);
+    }
+
+    if (activeView === 'game') {
+      const nextLoadersByPhase: Record<typeof phase, ScreenLoader[]> = {
+        host_setup: [loadBoardSelectScreen, loadSeatSetupScreen],
+        board_select: [loadSeatSetupScreen, loadNightConsoleScreen],
+        seat_setup: [loadPassAndRevealScreen, loadNightConsoleScreen],
+        pass_and_reveal: [loadNightConsoleScreen],
+        night: [loadDayAnnouncementScreen, loadGameOverScreen],
+        day_announcement: [loadDayVoteScreen, loadGameOverScreen],
+        day_vote: [loadNightConsoleScreen, loadGameOverScreen],
+        game_over: [loadHostPreSetupScreen, loadBoardSelectScreen],
+      };
+      return scheduleIdlePrefetch(nextLoadersByPhase[phase]);
+    }
+
+    return undefined;
+  }, [activeView, phase]);
 
   const shouldKeepAwake =
     activeView === 'game' &&

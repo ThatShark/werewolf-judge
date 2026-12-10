@@ -285,6 +285,30 @@ export function clearNightStepDraftFields(
       return { ...draft, policeDogTarget: null };
     case 'little_girl_identify':
       return { ...draft, littleGirlIdentifyTarget: null };
+    case 'awakened_guard_protect':
+      return { ...draft, awakenedGuardTarget: null };
+    case 'assassin_white_wolf_king_assassinate':
+      return {
+        ...draft,
+        assassinWhiteWolfKingTarget: null,
+        assassinWhiteWolfKingGuessedRoleId: null,
+      };
+    case 'lunar_seer_check':
+      return { ...draft, lunarSeerCheckTarget: null };
+    case 'lunar_illusion_guess':
+      return { ...draft, lunarIllusionGuessCount: null };
+    case 'venom_mark_witch_action':
+      return {
+        ...draft,
+        venomMarkWitchUseAntidote: false,
+        venomMarkWitchMarkTarget: null,
+      };
+    case 'sniper_hunter_snipe':
+      return { ...draft, sniperHunterSnipeTarget: null };
+    case 'siren_wind':
+      return { ...draft, sirenWindDirection: null };
+    case 'captain_board':
+      return { ...draft, captainBoardTarget: null };
     default:
       return draft;
   }

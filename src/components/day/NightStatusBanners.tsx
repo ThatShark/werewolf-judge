@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type {
+  ExpansionBatchRuntimeState,
   FinalBatchRuntimeState,
   InterferenceRuntimeState,
   ThirdPartySpecialRuntimeState,
@@ -11,6 +12,7 @@ interface NightStatusBannersProps {
   interferenceState?: InterferenceRuntimeState;
   thirdPartySpecialState?: ThirdPartySpecialRuntimeState;
   finalBatchState?: FinalBatchRuntimeState;
+  expansionBatchState?: ExpansionBatchRuntimeState;
 }
 
 interface StatusPill {
@@ -26,10 +28,20 @@ export function NightStatusBanners({
   interferenceState,
   thirdPartySpecialState,
   finalBatchState,
+  expansionBatchState,
 }: NightStatusBannersProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const pills: StatusPill[] = [];
+
+  if (!isOnlineJudge && expansionBatchState?.awakenedGuardActiveProtectedSeat != null) {
+    pills.push({
+      id: 'awakened_guard',
+      label: `覺守盾 ${formatSeatNum(expansionBatchState.awakenedGuardActiveProtectedSeat)}`,
+      detail: `覺醒守衛（法官視角）：${formatSeatNum(expansionBatchState.awakenedGuardActiveProtectedSeat)} 號本日免疫所有出局方式（含放逐）。`,
+      tone: 'good',
+    });
+  }
 
   if (interferenceState?.activeMutedSeat != null) {
     pills.push({

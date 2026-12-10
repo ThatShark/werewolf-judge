@@ -104,6 +104,16 @@ export const DEATH_REASON_LABELS: Record<DeathReason, string> = {
   detective_execute: '偵探白天處決出局',
   police_dog_bite: '警犬夜間撕咬出局',
   little_girl_caught: '小女孩遭狼隊指認代死出局',
+  awakened_white_wolf_king_induce: '覺醒白狼王誘導自爆出局',
+  awakened_knight_duel: '覺醒騎士決鬥出局',
+  awakened_knight_duel_fail: '覺醒騎士決鬥失手出局',
+  assassin_white_wolf_king_kill: '遭刺客白狼王刺殺出局',
+  lunar_illusion_kill: '月神幻境猜錯人數出局',
+  lunar_illusion_backfire: '月神幻境遭狼人猜對反殺出局',
+  venom_mark_detonate: '毒印女巫引爆毒印出局',
+  sniper_hunter_kill: '遭百步獵人精準狙擊出局',
+  sniper_hunter_stray: '百步獵人狙擊偏離波及出局',
+  captain_drown: '船長起風上船遭溺死出局',
   manual_judge: '法官手動標記出局',
 };
 

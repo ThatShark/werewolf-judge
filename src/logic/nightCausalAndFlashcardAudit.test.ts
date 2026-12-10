@@ -28,9 +28,9 @@ function makeSeats(roleIds: string[]): PlayerSeat[] {
   }));
 }
 
-describe('全 143 板夜間睜眼因果順序守衛（實體法官走圈 ＋ 原始排程）', () => {
-  it('全部 143 板：商人／幸運兒、超級守墓人繼承者、種狼感染者、潘朵拉、邱比特、鬼魂新娘、殭屍、協助者、被表白者、典獄長、開膛手傑克第二身分皆嚴守「先走一圈拍肩 → 後睜眼行動」', () => {
-    expect(ALL_BOARDS).toHaveLength(143);
+describe('全 150 板夜間睜眼因果順序守衛（實體法官走圈 ＋ 原始排程）', () => {
+  it('全部 150 板：商人／幸運兒、超級守墓人繼承者、種狼感染者、潘朵拉、邱比特、鬼魂新娘、殭屍、協助者、被表白者、典獄長、開膛手傑克第二身分皆嚴守「先走一圈拍肩 → 後睜眼行動」', () => {
+    expect(ALL_BOARDS).toHaveLength(150);
     const violations: string[] = [];
 
     for (const board of ALL_BOARDS) {

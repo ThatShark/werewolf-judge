@@ -6,6 +6,7 @@ import type {
   ActionCheckResult,
   CombatRuntimeState,
   ConversionRuntimeState,
+  ExpansionBatchRuntimeState,
   FinalBatchRuntimeState,
   GargoyleRuntimeState,
   HiddenWolfRuntimeState,
@@ -49,6 +50,7 @@ export interface EvaluateNightStepLockInput {
   firstNightNoWolfKill?: boolean;
   conversionState?: ConversionRuntimeState;
   finalBatchState?: FinalBatchRuntimeState;
+  expansionBatchState?: ExpansionBatchRuntimeState;
   interferenceState?: InterferenceRuntimeState;
   hiddenWolfState?: HiddenWolfRuntimeState;
   gargoyleState?: GargoyleRuntimeState;
@@ -92,6 +94,7 @@ export function evaluateNightStepLockState(
     firstNightNoWolfKill = false,
     conversionState,
     finalBatchState,
+    expansionBatchState,
     interferenceState,
     hiddenWolfState,
     gargoyleState,
@@ -285,6 +288,16 @@ export function evaluateNightStepLockState(
         return {
           locked: true,
           reason: `唯一執刀狼（${soleWolf.seatNumber} 號）遭狐妖魅惑：今晚無法落刀，所有座位已鎖死。`,
+        };
+      }
+      if (
+        round >= 2 &&
+        draft.lunarSeerCheckTarget != null &&
+        draft.lunarSeerCheckTarget === soleWolf.seatNumber
+      ) {
+        return {
+          locked: true,
+          reason: `唯一執刀狼（${soleWolf.seatNumber} 號）進入月神幻境：今晚無法出刀，所有座位已鎖死。`,
         };
       }
       const weakenedByMentor =
@@ -585,6 +598,33 @@ export function evaluateNightStepLockState(
       reason: '石像鬼仍存活，南瓜鬼尚未繼承查驗能力：所有座位已鎖死。',
     };
   }
+  if (
+    step.actionType === 'assassin_white_wolf_king_assassinate' &&
+    expansionBatchState?.assassinWhiteWolfKingLostSkill
+  ) {
+    return {
+      locked: true,
+      reason: '刺客白狼王先前猜錯身分，刺殺技能已永久失效：所有座位已鎖死。',
+    };
+  }
+  if (step.actionType === 'lunar_illusion_guess') {
+    const checkedSeat =
+      round >= 2 && draft.lunarSeerCheckTarget != null
+        ? seats.find((s) => s.seatNumber === draft.lunarSeerCheckTarget && s.isAlive)
+        : undefined;
+    if (!checkedSeat || !isSeatEffectiveWolf(checkedSeat, { conversionState, thirdPartySpecialState })) {
+      return {
+        locked: true,
+        reason: '今晚無人進入月神幻境：無須猜測，請直接進入下一步。',
+      };
+    }
+  }
+  if (step.actionType === 'siren_wind' && aliveActors.length === 0) {
+    return {
+      locked: true,
+      reason: '海妖已出局：風向固定為出局前最後一次選擇，無須再選。',
+    };
+  }
 
   return { locked: false, reason: null };
 }
@@ -678,6 +718,11 @@ export function checkMandatoryNightTarget(
     case 'alchemy_witch_fog':
       if (pendingMultiTargets.length > 0 && pendingMultiTargets.length < 3) {
         return { allowed: false, reason: '未明之霧須選滿 3 位玩家（或取消改為不發動）' };
+      }
+      return { allowed: true };
+    case 'captain_board':
+      if (round >= 2 && pendingTarget === null) {
+        return { allowed: false, reason: '船長第二晚起必選一名玩家上船' };
       }
       return { allowed: true };
     default:

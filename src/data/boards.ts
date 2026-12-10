@@ -1,4 +1,4 @@
-﻿// 此檔案由 scripts/parseBoards.ts 自動自 docs/boards-raw.md 解析生成（共 143 個板子）
+﻿// 此檔案由 scripts/parseBoards.ts 自動自 docs/boards-raw.md 解析生成（共 150 個板子）
 import type { BoardDefinition, PlayerCountFilter } from '../logic/types';
 
 export const ALL_BOARDS: BoardDefinition[] = [
@@ -1179,6 +1179,150 @@ export const ALL_BOARDS: BoardDefinition[] = [
           "openPrompt": "獵人請睜眼",
           "actionPrompt": "今晚的開槍手勢是...",
           "closePrompt": "獵人請閉眼"
+        }
+      ]
+    },
+    "qaList": [],
+    "supportedRuleToggles": [
+      "witchSelfSave",
+      "wolfKillPriority"
+    ]
+  },
+  {
+    "id": "9p-seer-witch-guard",
+    "name": "9 人局 - 預女守",
+    "playerCount": 9,
+    "playerCountFilter": "9",
+    "keywords": [
+      "預女守",
+      "9人",
+      "小狼",
+      "普通狼人",
+      "狼人",
+      "平民",
+      "村民",
+      "預言家",
+      "女巫",
+      "守衛"
+    ],
+    "composition": {
+      "wolf": [
+        {
+          "roleId": "wolf",
+          "count": 3
+        }
+      ],
+      "good": [
+        {
+          "roleId": "villager",
+          "count": 3
+        },
+        {
+          "roleId": "seer",
+          "count": 1
+        },
+        {
+          "roleId": "witch",
+          "count": 1
+        },
+        {
+          "roleId": "guard",
+          "count": 1
+        }
+      ]
+    },
+    "automationLevel": "full",
+    "nightSchedule": {
+      "firstNight": [
+        {
+          "stepId": "guard_protect",
+          "actorLabel": "守衛",
+          "actorRoleIds": [
+            "guard"
+          ],
+          "actionType": "guard_protect",
+          "openPrompt": "守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "守衛請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        }
+      ],
+      "subsequentNights": [
+        {
+          "stepId": "guard_protect",
+          "actorLabel": "守衛",
+          "actorRoleIds": [
+            "guard"
+          ],
+          "actionType": "guard_protect",
+          "openPrompt": "守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "守衛請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
         }
       ]
     },
@@ -7069,6 +7213,407 @@ export const ALL_BOARDS: BoardDefinition[] = [
       "bearRoarTiming"
     ],
     "firstNightNoWolfKill": true
+  },
+  {
+    "id": "10p-moonfall-abyss",
+    "name": "10 人局 - 月墜光淵",
+    "playerCount": 10,
+    "playerCountFilter": "10",
+    "keywords": [
+      "月墜光淵",
+      "10人",
+      "小狼",
+      "普通狼人",
+      "狼人",
+      "覺醒白狼王",
+      "平民",
+      "村民",
+      "預言家",
+      "女巫",
+      "獵人",
+      "覺醒守衛"
+    ],
+    "composition": {
+      "wolf": [
+        {
+          "roleId": "wolf",
+          "count": 2
+        },
+        {
+          "roleId": "awakened_white_wolf_king",
+          "count": 1
+        }
+      ],
+      "good": [
+        {
+          "roleId": "villager",
+          "count": 3
+        },
+        {
+          "roleId": "seer",
+          "count": 1
+        },
+        {
+          "roleId": "witch",
+          "count": 1
+        },
+        {
+          "roleId": "hunter",
+          "count": 1
+        },
+        {
+          "roleId": "awakened_guard",
+          "count": 1
+        }
+      ]
+    },
+    "specialRules": [
+      "建議覺醒守衛與覺醒白狼王在夜晚和法官先對暗號，法官白天主持時可多繞圈方便觀看暗號。"
+    ],
+    "automationLevel": "full",
+    "nightSchedule": {
+      "firstNight": [
+        {
+          "stepId": "awakened_guard_protect",
+          "actorLabel": "覺醒守衛",
+          "actorRoleIds": [
+            "awakened_guard"
+          ],
+          "actionType": "awakened_guard_protect",
+          "openPrompt": "覺醒守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "覺醒守衛請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "awakened_white_wolf_king"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        },
+        {
+          "stepId": "hunter_gesture",
+          "actorLabel": "獵人",
+          "actorRoleIds": [
+            "hunter"
+          ],
+          "actionType": "hunter_gesture",
+          "openPrompt": "獵人請睜眼",
+          "actionPrompt": "今晚的開槍手勢是...",
+          "closePrompt": "獵人請閉眼"
+        }
+      ],
+      "subsequentNights": [
+        {
+          "stepId": "awakened_guard_protect",
+          "actorLabel": "覺醒守衛",
+          "actorRoleIds": [
+            "awakened_guard"
+          ],
+          "actionType": "awakened_guard_protect",
+          "openPrompt": "覺醒守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "覺醒守衛請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "awakened_white_wolf_king"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        },
+        {
+          "stepId": "hunter_gesture",
+          "actorLabel": "獵人",
+          "actorRoleIds": [
+            "hunter"
+          ],
+          "actionType": "hunter_gesture",
+          "openPrompt": "獵人請睜眼",
+          "actionPrompt": "今晚的開槍手勢是...",
+          "closePrompt": "獵人請閉眼"
+        }
+      ]
+    },
+    "qaList": [],
+    "supportedRuleToggles": [
+      "witchSelfSave",
+      "wolfKillPriority"
+    ]
+  },
+  {
+    "id": "10p-awakened-knight",
+    "name": "10 人局 - 覺醒騎士",
+    "playerCount": 10,
+    "playerCountFilter": "10",
+    "keywords": [
+      "覺醒騎士",
+      "10人",
+      "小狼",
+      "普通狼人",
+      "狼人",
+      "覺醒狼美人",
+      "平民",
+      "村民",
+      "預言家",
+      "女巫",
+      "覺醒守衛"
+    ],
+    "composition": {
+      "wolf": [
+        {
+          "roleId": "wolf",
+          "count": 2
+        },
+        {
+          "roleId": "awakened_wolf_beauty",
+          "count": 1
+        }
+      ],
+      "good": [
+        {
+          "roleId": "villager",
+          "count": 3
+        },
+        {
+          "roleId": "seer",
+          "count": 1
+        },
+        {
+          "roleId": "witch",
+          "count": 1
+        },
+        {
+          "roleId": "awakened_guard",
+          "count": 1
+        },
+        {
+          "roleId": "awakened_knight",
+          "count": 1
+        }
+      ]
+    },
+    "specialRules": [
+      "建議覺醒守衛在夜晚和法官先對暗號，法官白天主持時可多繞圈方便觀看暗號。"
+    ],
+    "automationLevel": "full",
+    "nightSchedule": {
+      "firstNight": [
+        {
+          "stepId": "awakened_guard_protect",
+          "actorLabel": "覺醒守衛",
+          "actorRoleIds": [
+            "awakened_guard"
+          ],
+          "actionType": "awakened_guard_protect",
+          "openPrompt": "覺醒守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "覺醒守衛請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "awakened_wolf_beauty"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "awakened_wolf_beauty_charm",
+          "actorLabel": "覺醒狼美人",
+          "actorRoleIds": [
+            "awakened_wolf_beauty"
+          ],
+          "actionType": "awakened_wolf_beauty_charm",
+          "openPrompt": "覺醒狼美人請睜眼",
+          "actionPrompt": "請選擇要魅惑的玩家",
+          "closePrompt": "覺醒狼美人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        },
+        {
+          "stepId": "step_6",
+          "actorLabel": "覺醒騎士",
+          "actorRoleIds": [
+            "awakened_knight"
+          ],
+          "actionType": "confirm_only",
+          "openPrompt": "覺醒騎士請睜眼",
+          "actionPrompt": "(確認覺醒騎士是誰)",
+          "closePrompt": "覺醒騎士請閉眼"
+        }
+      ],
+      "subsequentNights": [
+        {
+          "stepId": "awakened_guard_protect",
+          "actorLabel": "覺醒守衛",
+          "actorRoleIds": [
+            "awakened_guard"
+          ],
+          "actionType": "awakened_guard_protect",
+          "openPrompt": "覺醒守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "覺醒守衛請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "awakened_wolf_beauty"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "awakened_wolf_beauty_charm",
+          "actorLabel": "覺醒狼美人",
+          "actorRoleIds": [
+            "awakened_wolf_beauty"
+          ],
+          "actionType": "awakened_wolf_beauty_charm",
+          "openPrompt": "覺醒狼美人請睜眼",
+          "actionPrompt": "請選擇要魅惑的玩家",
+          "closePrompt": "覺醒狼美人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        }
+      ]
+    },
+    "qaList": [
+      {
+        "id": "10p-awakened-knight-qa-1",
+        "question": "若覺醒守衛盾覺醒騎士，覺醒騎士決鬥到好人，覺醒騎士會出局嗎？",
+        "answer": "不會，但覺醒騎士失去決鬥機會，被決鬥的好人發表遺言，然後進入夜晚。",
+        "relatedRoleIds": [
+          "awakened_guard",
+          "awakened_knight"
+        ]
+      },
+      {
+        "id": "10p-awakened-knight-qa-2",
+        "question": "若覺醒守衛盾狼人，覺醒騎士決鬥到該狼人，會發生什麼事？",
+        "answer": "該狼人不會出局，而覺醒騎士可以選擇是否繼續發動決鬥。",
+        "relatedRoleIds": [
+          "awakened_guard",
+          "awakened_knight"
+        ]
+      },
+      {
+        "id": "10p-awakened-knight-qa-3",
+        "question": "若覺醒守衛盾覺醒狼美人，覺醒騎士決鬥到覺醒狼美人，會發生什麼事？",
+        "answer": "覺醒狼美人不會出局，也不會觸發魅惑，而覺醒騎士可以選擇是否繼續發動決鬥。",
+        "relatedRoleIds": [
+          "awakened_guard",
+          "awakened_knight",
+          "awakened_wolf_beauty"
+        ]
+      }
+    ],
+    "supportedRuleToggles": [
+      "witchSelfSave",
+      "wolfKillPriority"
+    ]
   },
   {
     "id": "10p-cupid",
@@ -19634,6 +20179,680 @@ export const ALL_BOARDS: BoardDefinition[] = [
     ]
   },
   {
+    "id": "12p-moonfall-abyss",
+    "name": "12 人局 - 月墜光淵",
+    "playerCount": 12,
+    "playerCountFilter": "12",
+    "keywords": [
+      "月墜光淵",
+      "12人",
+      "小狼",
+      "普通狼人",
+      "狼人",
+      "覺醒白狼王",
+      "平民",
+      "村民",
+      "預言家",
+      "女巫",
+      "獵人",
+      "覺醒守衛"
+    ],
+    "composition": {
+      "wolf": [
+        {
+          "roleId": "wolf",
+          "count": 3
+        },
+        {
+          "roleId": "awakened_white_wolf_king",
+          "count": 1
+        }
+      ],
+      "good": [
+        {
+          "roleId": "villager",
+          "count": 4
+        },
+        {
+          "roleId": "seer",
+          "count": 1
+        },
+        {
+          "roleId": "witch",
+          "count": 1
+        },
+        {
+          "roleId": "hunter",
+          "count": 1
+        },
+        {
+          "roleId": "awakened_guard",
+          "count": 1
+        }
+      ]
+    },
+    "specialRules": [
+      "建議覺醒守衛與覺醒白狼王在夜晚和法官先對暗號，法官白天主持時可多繞圈方便觀看暗號。"
+    ],
+    "automationLevel": "full",
+    "nightSchedule": {
+      "firstNight": [
+        {
+          "stepId": "awakened_guard_protect",
+          "actorLabel": "覺醒守衛",
+          "actorRoleIds": [
+            "awakened_guard"
+          ],
+          "actionType": "awakened_guard_protect",
+          "openPrompt": "覺醒守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "覺醒守衛請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "awakened_white_wolf_king"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        },
+        {
+          "stepId": "hunter_gesture",
+          "actorLabel": "獵人",
+          "actorRoleIds": [
+            "hunter"
+          ],
+          "actionType": "hunter_gesture",
+          "openPrompt": "獵人請睜眼",
+          "actionPrompt": "今晚的開槍手勢是...",
+          "closePrompt": "獵人請閉眼"
+        }
+      ],
+      "subsequentNights": [
+        {
+          "stepId": "awakened_guard_protect",
+          "actorLabel": "覺醒守衛",
+          "actorRoleIds": [
+            "awakened_guard"
+          ],
+          "actionType": "awakened_guard_protect",
+          "openPrompt": "覺醒守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "覺醒守衛請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "awakened_white_wolf_king"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        },
+        {
+          "stepId": "hunter_gesture",
+          "actorLabel": "獵人",
+          "actorRoleIds": [
+            "hunter"
+          ],
+          "actionType": "hunter_gesture",
+          "openPrompt": "獵人請睜眼",
+          "actionPrompt": "今晚的開槍手勢是...",
+          "closePrompt": "獵人請閉眼"
+        }
+      ]
+    },
+    "qaList": [],
+    "supportedRuleToggles": [
+      "witchSelfSave",
+      "wolfKillPriority"
+    ]
+  },
+  {
+    "id": "12p-awakened-knight",
+    "name": "12 人局 - 覺醒騎士",
+    "playerCount": 12,
+    "playerCountFilter": "12",
+    "keywords": [
+      "覺醒騎士",
+      "12人",
+      "小狼",
+      "普通狼人",
+      "狼人",
+      "覺醒狼美人",
+      "平民",
+      "村民",
+      "預言家",
+      "女巫",
+      "覺醒守衛"
+    ],
+    "composition": {
+      "wolf": [
+        {
+          "roleId": "wolf",
+          "count": 3
+        },
+        {
+          "roleId": "awakened_wolf_beauty",
+          "count": 1
+        }
+      ],
+      "good": [
+        {
+          "roleId": "villager",
+          "count": 4
+        },
+        {
+          "roleId": "seer",
+          "count": 1
+        },
+        {
+          "roleId": "witch",
+          "count": 1
+        },
+        {
+          "roleId": "awakened_guard",
+          "count": 1
+        },
+        {
+          "roleId": "awakened_knight",
+          "count": 1
+        }
+      ]
+    },
+    "specialRules": [
+      "建議覺醒守衛在夜晚和法官先對暗號，法官白天主持時可多繞圈方便觀看暗號。"
+    ],
+    "automationLevel": "full",
+    "nightSchedule": {
+      "firstNight": [
+        {
+          "stepId": "awakened_guard_protect",
+          "actorLabel": "覺醒守衛",
+          "actorRoleIds": [
+            "awakened_guard"
+          ],
+          "actionType": "awakened_guard_protect",
+          "openPrompt": "覺醒守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "覺醒守衛請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "awakened_wolf_beauty"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "awakened_wolf_beauty_charm",
+          "actorLabel": "覺醒狼美人",
+          "actorRoleIds": [
+            "awakened_wolf_beauty"
+          ],
+          "actionType": "awakened_wolf_beauty_charm",
+          "openPrompt": "覺醒狼美人請睜眼",
+          "actionPrompt": "請選擇要魅惑的玩家",
+          "closePrompt": "覺醒狼美人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        },
+        {
+          "stepId": "step_6",
+          "actorLabel": "覺醒騎士",
+          "actorRoleIds": [
+            "awakened_knight"
+          ],
+          "actionType": "confirm_only",
+          "openPrompt": "覺醒騎士請睜眼",
+          "actionPrompt": "(確認覺醒騎士是誰)",
+          "closePrompt": "覺醒騎士請閉眼"
+        }
+      ],
+      "subsequentNights": [
+        {
+          "stepId": "awakened_guard_protect",
+          "actorLabel": "覺醒守衛",
+          "actorRoleIds": [
+            "awakened_guard"
+          ],
+          "actionType": "awakened_guard_protect",
+          "openPrompt": "覺醒守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "覺醒守衛請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "awakened_wolf_beauty"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "awakened_wolf_beauty_charm",
+          "actorLabel": "覺醒狼美人",
+          "actorRoleIds": [
+            "awakened_wolf_beauty"
+          ],
+          "actionType": "awakened_wolf_beauty_charm",
+          "openPrompt": "覺醒狼美人請睜眼",
+          "actionPrompt": "請選擇要魅惑的玩家",
+          "closePrompt": "覺醒狼美人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        }
+      ]
+    },
+    "qaList": [
+      {
+        "id": "12p-awakened-knight-qa-1",
+        "question": "若覺醒守衛盾覺醒騎士，覺醒騎士決鬥到好人，覺醒騎士會出局嗎？",
+        "answer": "不會，但覺醒騎士失去決鬥機會，被決鬥的好人發表遺言，然後進入夜晚。",
+        "relatedRoleIds": [
+          "awakened_guard",
+          "awakened_knight"
+        ]
+      },
+      {
+        "id": "12p-awakened-knight-qa-2",
+        "question": "若覺醒守衛盾狼人，覺醒騎士決鬥到該狼人，會發生什麼事？",
+        "answer": "該狼人不會出局，而覺醒騎士可以選擇是否繼續發動決鬥。",
+        "relatedRoleIds": [
+          "awakened_guard",
+          "awakened_knight"
+        ]
+      },
+      {
+        "id": "12p-awakened-knight-qa-3",
+        "question": "若覺醒守衛盾覺醒狼美人，覺醒騎士決鬥到覺醒狼美人，會發生什麼事？",
+        "answer": "覺醒狼美人不會出局，也不會觸發魅惑，而覺醒騎士可以選擇是否繼續發動決鬥。",
+        "relatedRoleIds": [
+          "awakened_guard",
+          "awakened_knight",
+          "awakened_wolf_beauty"
+        ]
+      }
+    ],
+    "supportedRuleToggles": [
+      "witchSelfSave",
+      "wolfKillPriority"
+    ]
+  },
+  {
+    "id": "12p-wolf-king-plan",
+    "name": "12 人局 - 狼王計劃",
+    "playerCount": 12,
+    "playerCountFilter": "12",
+    "keywords": [
+      "狼王計劃",
+      "12人",
+      "小狼",
+      "普通狼人",
+      "狼人",
+      "狼美人",
+      "刺客白狼王",
+      "平民",
+      "村民",
+      "漩渦平民",
+      "月神預言家",
+      "毒印女巫",
+      "百步獵人",
+      "覺醒守衛"
+    ],
+    "composition": {
+      "wolf": [
+        {
+          "roleId": "wolf",
+          "count": 2
+        },
+        {
+          "roleId": "wolf_beauty",
+          "count": 1
+        },
+        {
+          "roleId": "assassin_white_wolf_king",
+          "count": 1
+        }
+      ],
+      "good": [
+        {
+          "roleId": "villager",
+          "count": 3
+        },
+        {
+          "roleId": "vortex_villager",
+          "count": 1
+        },
+        {
+          "roleId": "lunar_seer",
+          "count": 1
+        },
+        {
+          "roleId": "venom_mark_witch",
+          "count": 1
+        },
+        {
+          "roleId": "sniper_hunter",
+          "count": 1
+        },
+        {
+          "roleId": "awakened_guard",
+          "count": 1
+        }
+      ]
+    },
+    "specialRules": [
+      "建議覺醒守衛在夜晚和法官先對暗號，法官白天主持時可多繞圈方便觀看暗號。"
+    ],
+    "automationLevel": "full",
+    "nightSchedule": {
+      "firstNight": [
+        {
+          "stepId": "awakened_guard_protect",
+          "actorLabel": "覺醒守衛",
+          "actorRoleIds": [
+            "awakened_guard"
+          ],
+          "actionType": "awakened_guard_protect",
+          "openPrompt": "覺醒守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "覺醒守衛請閉眼"
+        },
+        {
+          "stepId": "assassin_white_wolf_king_assassinate",
+          "actorLabel": "刺客白狼王",
+          "actorRoleIds": [
+            "assassin_white_wolf_king"
+          ],
+          "actionType": "assassin_white_wolf_king_assassinate",
+          "openPrompt": "刺客白狼王請睜眼",
+          "actionPrompt": "請選擇要刺殺的目標，並猜測他的身分",
+          "closePrompt": "刺客白狼王請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "wolf_beauty",
+            "assassin_white_wolf_king"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "wolf_beauty_charm",
+          "actorLabel": "狼美人",
+          "actorRoleIds": [
+            "wolf_beauty"
+          ],
+          "actionType": "wolf_beauty_charm",
+          "openPrompt": "狼美人請睜眼",
+          "actionPrompt": "請選擇要魅惑的玩家",
+          "closePrompt": "狼美人請閉眼"
+        },
+        {
+          "stepId": "venom_mark_witch_action",
+          "actorLabel": "毒印女巫",
+          "actorRoleIds": [
+            "venom_mark_witch"
+          ],
+          "actionType": "venom_mark_witch_action",
+          "openPrompt": "毒印女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n請選擇要施加毒印的玩家",
+          "closePrompt": "毒印女巫請閉眼"
+        },
+        {
+          "stepId": "lunar_seer_check",
+          "actorLabel": "月神預言家",
+          "actorRoleIds": [
+            "lunar_seer"
+          ],
+          "actionType": "lunar_seer_check",
+          "openPrompt": "月神預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "月神預言家請閉眼"
+        },
+        {
+          "stepId": "step_7",
+          "actorLabel": "百步獵人",
+          "actorRoleIds": [
+            "sniper_hunter"
+          ],
+          "actionType": "confirm_only",
+          "openPrompt": "百步獵人請睜眼",
+          "actionPrompt": "(確認百步獵人是誰)",
+          "closePrompt": "百步獵人請閉眼"
+        },
+        {
+          "stepId": "step_8",
+          "actorLabel": "漩渦平民",
+          "actorRoleIds": [
+            "vortex_villager"
+          ],
+          "actionType": "confirm_only",
+          "openPrompt": "漩渦平民請睜眼",
+          "actionPrompt": "(確認漩渦平民是誰)",
+          "closePrompt": "漩渦平民請閉眼"
+        }
+      ],
+      "subsequentNights": [
+        {
+          "stepId": "awakened_guard_protect",
+          "actorLabel": "覺醒守衛",
+          "actorRoleIds": [
+            "awakened_guard"
+          ],
+          "actionType": "awakened_guard_protect",
+          "openPrompt": "覺醒守衛請睜眼",
+          "actionPrompt": "請選擇要守護的玩家",
+          "closePrompt": "覺醒守衛請閉眼"
+        },
+        {
+          "stepId": "lunar_seer_check",
+          "actorLabel": "月神預言家",
+          "actorRoleIds": [
+            "lunar_seer"
+          ],
+          "actionType": "lunar_seer_check",
+          "openPrompt": "月神預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "月神預言家請閉眼"
+        },
+        {
+          "stepId": "assassin_white_wolf_king_assassinate",
+          "actorLabel": "刺客白狼王",
+          "actorRoleIds": [
+            "assassin_white_wolf_king"
+          ],
+          "actionType": "assassin_white_wolf_king_assassinate",
+          "openPrompt": "刺客白狼王請睜眼",
+          "actionPrompt": "技能狀態為...\n請選擇要刺殺的目標，並猜測他的身分",
+          "closePrompt": "刺客白狼王請閉眼"
+        },
+        {
+          "stepId": "sniper_hunter_snipe",
+          "actorLabel": "百步獵人",
+          "actorRoleIds": [
+            "sniper_hunter"
+          ],
+          "actionType": "sniper_hunter_snipe",
+          "openPrompt": "百步獵人請睜眼",
+          "actionPrompt": "請確認狙擊候選名單並選擇要狙擊的目標",
+          "closePrompt": "百步獵人請閉眼"
+        },
+        {
+          "stepId": "lunar_illusion_guess",
+          "actorLabel": "進入幻境的狼人",
+          "actorRoleIds": [
+            "wolf",
+            "wolf_beauty",
+            "assassin_white_wolf_king"
+          ],
+          "actionType": "lunar_illusion_guess",
+          "openPrompt": "進入幻境的狼人請睜眼",
+          "actionPrompt": "請猜測今晚的死亡人數",
+          "closePrompt": "進入幻境的狼人請閉眼",
+          "judgeTips": [
+            "(法官走若干圈告知進入幻境的狼人是誰)"
+          ]
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "wolf_beauty",
+            "assassin_white_wolf_king"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "wolf_beauty_charm",
+          "actorLabel": "狼美人",
+          "actorRoleIds": [
+            "wolf_beauty"
+          ],
+          "actionType": "wolf_beauty_charm",
+          "openPrompt": "狼美人請睜眼",
+          "actionPrompt": "請選擇要魅惑的玩家",
+          "closePrompt": "狼美人請閉眼"
+        },
+        {
+          "stepId": "venom_mark_witch_action",
+          "actorLabel": "毒印女巫",
+          "actorRoleIds": [
+            "venom_mark_witch"
+          ],
+          "actionType": "venom_mark_witch_action",
+          "openPrompt": "毒印女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n請選擇要施加毒印的玩家",
+          "closePrompt": "毒印女巫請閉眼"
+        }
+      ]
+    },
+    "qaList": [
+      {
+        "id": "12p-wolf-king-plan-qa-1",
+        "question": "若百步獵人的狙擊名單有別的狼人(非目標狼人)，而百步獵人選擇狙擊該狼人會如何？",
+        "answer": "會視為狙擊偏離，目標狼人相鄰玩家中隨機一名玩家出局。",
+        "relatedRoleIds": [
+          "sniper_hunter"
+        ]
+      }
+    ],
+    "supportedRuleToggles": [
+      "witchSelfSave",
+      "wolfKillPriority"
+    ]
+  },
+  {
     "id": "12p-twin-fantasy",
     "name": "12 人局 - 雙生幻想",
     "playerCount": 12,
@@ -24730,6 +25949,197 @@ export const ALL_BOARDS: BoardDefinition[] = [
       "wolfKillPriority"
     ],
     "firstNightNoWolfKill": true
+  },
+  {
+    "id": "12p-dawn-voyage",
+    "name": "12 人局 - 曙光航記",
+    "playerCount": 12,
+    "playerCountFilter": "12",
+    "keywords": [
+      "曙光航記",
+      "12人",
+      "小狼",
+      "普通狼人",
+      "狼人",
+      "海妖",
+      "平民",
+      "村民",
+      "預言家",
+      "女巫",
+      "白痴",
+      "愚者",
+      "白神",
+      "船長"
+    ],
+    "composition": {
+      "wolf": [
+        {
+          "roleId": "wolf",
+          "count": 3
+        },
+        {
+          "roleId": "siren",
+          "count": 1
+        }
+      ],
+      "good": [
+        {
+          "roleId": "villager",
+          "count": 4
+        },
+        {
+          "roleId": "seer",
+          "count": 1
+        },
+        {
+          "roleId": "witch",
+          "count": 1
+        },
+        {
+          "roleId": "idiot",
+          "count": 1
+        },
+        {
+          "roleId": "captain",
+          "count": 1
+        }
+      ]
+    },
+    "automationLevel": "full",
+    "nightSchedule": {
+      "firstNight": [
+        {
+          "stepId": "siren_wind",
+          "actorLabel": "海妖",
+          "actorRoleIds": [
+            "siren"
+          ],
+          "actionType": "siren_wind",
+          "openPrompt": "海妖請睜眼",
+          "actionPrompt": "請選擇今晚的風向",
+          "closePrompt": "海妖請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "siren"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        },
+        {
+          "stepId": "step_5",
+          "actorLabel": "船長",
+          "actorRoleIds": [
+            "captain"
+          ],
+          "actionType": "confirm_only",
+          "openPrompt": "船長請睜眼",
+          "actionPrompt": "(確認船長是誰)",
+          "closePrompt": "船長請閉眼"
+        },
+        {
+          "stepId": "step_6",
+          "actorLabel": "白痴",
+          "actorRoleIds": [
+            "idiot"
+          ],
+          "actionType": "confirm_only",
+          "openPrompt": "白痴請睜眼",
+          "actionPrompt": "(確認白痴是誰)",
+          "closePrompt": "白痴請閉眼"
+        }
+      ],
+      "subsequentNights": [
+        {
+          "stepId": "siren_wind",
+          "actorLabel": "海妖",
+          "actorRoleIds": [
+            "siren"
+          ],
+          "actionType": "siren_wind",
+          "openPrompt": "海妖請睜眼",
+          "actionPrompt": "請選擇今晚的風向",
+          "closePrompt": "海妖請閉眼"
+        },
+        {
+          "stepId": "captain_board",
+          "actorLabel": "船長",
+          "actorRoleIds": [
+            "captain"
+          ],
+          "actionType": "captain_board",
+          "openPrompt": "船長請睜眼",
+          "actionPrompt": "請選擇要上船的玩家",
+          "closePrompt": "船長請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "siren"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        }
+      ]
+    },
+    "qaList": [],
+    "supportedRuleToggles": [
+      "witchSelfSave",
+      "wolfKillPriority"
+    ]
   },
   {
     "id": "12p-board-1hb0a89",

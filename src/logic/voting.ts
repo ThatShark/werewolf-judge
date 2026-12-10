@@ -1,3 +1,4 @@
+import { applyVortexVoteOverride } from './expansionBatchRoles';
 import type { ExileVoteTallyResult, PlayerSeat, VoteRoundRecord } from './types';
 
 export interface TallyExileVotesInput {
@@ -22,6 +23,8 @@ export interface TallyExileVotesInput {
   butlerVoteBonusSeat?: number | null;
   /** 狼僕上茶給平民：當天放逐投票 -1 票權（警長餘 0.5 票） */
   wolfMaidVotePenaltySeat?: number | null;
+  /** 漩渦平民發動漩渦投票：若不為 undefined，則所有具投票權的好人統一跟隨此目標並隱藏票型明細 */
+  vortexVoteTarget?: number | null;
 }
 
 function roundVoteScore(value: number): number {
@@ -90,9 +93,18 @@ export function tallyExileVotes(input: TallyExileVotesInput): ExileVoteTallyResu
     silencedVoterSeat = null,
     butlerVoteBonusSeat = null,
     wolfMaidVotePenaltySeat = null,
+    vortexVoteTarget,
   } = input;
 
   const eligibleVoters = new Set(getEligibleExileVoters(seats, pkCandidates, silencedVoterSeat));
+  const isVortexActive = vortexVoteTarget !== undefined;
+  const effectiveVotes: Record<number, number | null> = isVortexActive
+    ? Object.fromEntries(
+        Object.entries(applyVortexVoteOverride(seats, votes, vortexVoteTarget ?? null)).filter(
+          ([voterKey]) => eligibleVoters.has(Number(voterKey)),
+        ),
+      )
+    : votes;
   const aliveSeatSet = new Set(seats.filter((s) => s.isAlive).map((s) => s.seatNumber));
   const pkSet = pkCandidates.length > 0 ? new Set(pkCandidates) : null;
 
@@ -100,7 +112,7 @@ export function tallyExileVotes(input: TallyExileVotesInput): ExileVoteTallyResu
   const votersByTarget: Record<number, number[]> = {};
   const abstainers: number[] = [];
 
-  for (const [voterKey, targetSeat] of Object.entries(votes)) {
+  for (const [voterKey, targetSeat] of Object.entries(effectiveVotes)) {
     const voterSeat = Number(voterKey);
     if (!eligibleVoters.has(voterSeat)) {
       if (pkSet && pkSet.has(voterSeat)) {
@@ -215,7 +227,7 @@ export function tallyExileVotes(input: TallyExileVotesInput): ExileVoteTallyResu
 
   const record: VoteRoundRecord = {
     roundIndex,
-    votes: { ...votes },
+    votes: { ...effectiveVotes },
     eligibleVoters: Array.from(eligibleVoters).sort((a, b) => a - b),
     totals,
     votersByTarget,
@@ -223,6 +235,7 @@ export function tallyExileVotes(input: TallyExileVotesInput): ExileVoteTallyResu
     ...(Object.keys(normalizedExtraVotes).length > 0 ? { extraVotes: normalizedExtraVotes } : {}),
     tiedSeats: topSeats.length > 1 ? topSeats : [],
     electedSeat: topSeats.length === 1 ? topSeats[0] : null,
+    ...(isVortexActive ? { hideBallotDetails: true } : {}),
   };
 
   if (maxVotes === 0) {

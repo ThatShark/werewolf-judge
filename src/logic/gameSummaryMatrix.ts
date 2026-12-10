@@ -127,6 +127,16 @@ const SHORT_ROLE_ABBR: Record<string, string> = {
   gargoyle: '石像',
   wolf_witch: '狼巫',
   villager: '民',
+  awakened_white_wolf_king: '覺白',
+  awakened_guard: '覺守',
+  awakened_knight: '覺騎',
+  assassin_white_wolf_king: '刺白',
+  vortex_villager: '漩民',
+  lunar_seer: '月預',
+  venom_mark_witch: '毒巫',
+  sniper_hunter: '百獵',
+  siren: '海妖',
+  captain: '船長',
 };
 
 function getShortRoleLabel(roleId: string | null | undefined): string {
@@ -972,6 +982,26 @@ function formatDaySkillGroups(
             activeTags.push(`${evt.actorSeat}決${evt.targetSeat}${hit ? '✓' : '✗'}`);
           }
           break;
+        case 'awakened_knight_duel':
+          if (evt.targetSeat != null) {
+            const hit = evt.outcomeTag === 'awakened_knight_hit';
+            activeTags.push(`覺騎決${evt.targetSeat}${hit ? '✓' : '✗'}`);
+          }
+          break;
+        case 'awakened_white_wolf_king_induce':
+          if (evt.actorSeat != null) {
+            activeTags.push(
+              evt.targetSeat != null
+                ? `誘導${evt.actorSeat}帶${evt.targetSeat}`
+                : `誘導${evt.actorSeat}`,
+            );
+          }
+          break;
+        case 'awakened_guard_day_protect':
+          if (evt.targetSeat != null) {
+            activeTags.push(`覺守日盾${evt.targetSeat}`);
+          }
+          break;
         case 'manual_judge':
           if (evt.outcomeTag === 'pufferfish_explode' && evt.eliminatedSeats?.length) {
             const tag = `河豚炸${evt.eliminatedSeats.join(',')}`;
@@ -1016,6 +1046,16 @@ function formatDaySkillGroups(
         }
       } else if (seat.deathReason === 'rusty_sword_counter') {
         nightChainTags.push(`${seat.seatNumber}反殺`);
+      } else if (seat.deathReason === 'captain_drown') {
+        nightChainTags.push(`${seat.seatNumber}溺死`);
+      } else if (seat.deathReason === 'venom_mark_detonate') {
+        nightChainTags.push(`${seat.seatNumber}毒爆`);
+      } else if (seat.deathReason === 'lunar_illusion_kill' || seat.deathReason === 'lunar_illusion_backfire') {
+        nightChainTags.push(`${seat.seatNumber}幻境`);
+      } else if (seat.deathReason === 'sniper_hunter_kill' || seat.deathReason === 'sniper_hunter_stray') {
+        nightChainTags.push(`${seat.seatNumber}狙擊`);
+      } else if (seat.deathReason === 'assassin_white_wolf_king_kill') {
+        nightChainTags.push(`${seat.seatNumber}刺殺`);
       }
     }
   }

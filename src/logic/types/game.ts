@@ -17,6 +17,7 @@ import type {
   CombatRuntimeState,
   ConversionRuntimeState,
   ExiledRecord,
+  ExpansionBatchRuntimeState,
   FinalBatchRuntimeState,
   GargoyleRuntimeState,
   HiddenWolfRuntimeState,
@@ -185,6 +186,8 @@ export interface GameState {
   thirdPartySpecialState?: ThirdPartySpecialRuntimeState;
   /** 第 6 批：最終 13 角色（吞噬／偷竊／無敵／偵探警犬／回溯）持久化狀態 */
   finalBatchState?: FinalBatchRuntimeState;
+  /** 第 7 批：7 新板子 10 新角色持久化狀態 */
+  expansionBatchState?: ExpansionBatchRuntimeState;
 
   /** 自動發言順序與單人倒數計時引擎 */
   dailyRandomDirection: SpeakingDirection;

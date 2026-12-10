@@ -54,6 +54,18 @@ import {
   syncConversionOnDeaths,
 } from './conversionRoles';
 import {
+  canAssassinWhiteWolfKingAct,
+  canAwakenedGuardProtectNight,
+  canCaptainBoard,
+  canSirenChooseWind,
+  createInitialExpansionBatchState,
+  getDrownedSeatByCaptain,
+  getEffectiveSirenWind,
+  getSniperHunterAdjacentVictims,
+  rollSniperHunterCandidates,
+  shiftSeatBySirenWind,
+} from './expansionBatchRoles';
+import {
   addNineTailsMark,
   advanceSleepSpread,
   applyPandoraGift,
@@ -438,6 +450,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     conversionState = createInitialConversionState(),
     thirdPartySpecialState = createInitialThirdPartySpecialState(),
     finalBatchState = createInitialFinalBatchState(),
+    expansionBatchState = createInitialExpansionBatchState(),
     rng,
   } = input;
 
@@ -518,6 +531,20 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
   nextThirdPartySpecialState.butlerDayProtectedSeat = null;
   nextThirdPartySpecialState.wolfMaidActiveTeaSeat = null;
   nextThirdPartySpecialState.wolfMaidActiveVotePenaltySeat = null;
+  const nextExpansionBatchState = {
+    ...expansionBatchState,
+    awakenedKnightDueledSeats: [...expansionBatchState.awakenedKnightDueledSeats],
+    venomMarkedSeats: [...expansionBatchState.venomMarkedSeats],
+    sniperHunterCurrentRoll: expansionBatchState.sniperHunterCurrentRoll
+      ? {
+          ...expansionBatchState.sniperHunterCurrentRoll,
+          candidateSeats: [...expansionBatchState.sniperHunterCurrentRoll.candidateSeats],
+        }
+      : null,
+    awakenedGuardActiveProtectedSeat: null as number | null,
+    awakenedKnightInChain: false,
+    lastAnnouncedWind: null as typeof expansionBatchState.lastAnnouncedWind,
+  };
   // 睡美人睡眠擴散與異族王子喚醒
   nextThirdPartySpecialState = advanceSleepSpread(
     updatedSeats,
@@ -873,8 +900,105 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
   ].filter((p): p is [number, number] => p !== null);
   nextInterferenceState.activeNightSwapPairs = [...activeNightSwapPairs];
 
-  const swapNightTarget = (seatNum: number | null): number | null =>
-    applyTargetSwaps(seatNum, activeNightSwapPairs);
+  // 第 7 批：海妖起風、船長上船與覺醒守衛夜間守護前置結算
+  const initialAliveSortedSeats = initialSeats
+    .filter((s) => s.isAlive)
+    .map((s) => s.seatNumber)
+    .sort((a, b) => a - b);
+
+  const aliveAwakenedGuard = updatedSeats.find((s) => s.roleId === 'awakened_guard' && s.isAlive);
+  let awakenedGuardProtectedSeat: number | null = null;
+  if (aliveAwakenedGuard && draft.awakenedGuardTarget !== undefined && draft.awakenedGuardTarget !== null) {
+    const agCheck = canAwakenedGuardProtectNight(
+      updatedSeats,
+      nextExpansionBatchState,
+      draft.awakenedGuardTarget,
+    );
+    if (!agCheck.ok) {
+      throw new Error(agCheck.reason ?? '覺醒守衛守護目標不合法');
+    }
+    awakenedGuardProtectedSeat = draft.awakenedGuardTarget;
+    nextExpansionBatchState.awakenedGuardActiveProtectedSeat = awakenedGuardProtectedSeat;
+    nextExpansionBatchState.awakenedGuardLastProtectedSeat = awakenedGuardProtectedSeat;
+    nextExpansionBatchState.awakenedGuardUsedRound = round;
+  }
+
+  const aliveSiren = updatedSeats.find((s) => s.roleId === 'siren' && s.isAlive);
+  let effectiveSirenWind = getEffectiveSirenWind(
+    updatedSeats,
+    nextExpansionBatchState,
+    draft.sirenWindDirection ?? null,
+  );
+  if (aliveSiren && draft.sirenWindDirection !== undefined && draft.sirenWindDirection !== null) {
+    const sirenCheck = canSirenChooseWind(
+      updatedSeats,
+      nextExpansionBatchState,
+      draft.sirenWindDirection,
+    );
+    if (!sirenCheck.ok) {
+      throw new Error(sirenCheck.reason ?? '海妖風向選擇不合法');
+    }
+    effectiveSirenWind = draft.sirenWindDirection;
+    nextExpansionBatchState.sirenLastWind = effectiveSirenWind;
+    nextExpansionBatchState.sirenFrozenWind = effectiveSirenWind;
+  }
+
+  const aliveCaptain = updatedSeats.find((s) => s.roleId === 'captain' && s.isAlive);
+  let captainBoardedSeat: number | null = null;
+  if (
+    round >= 2 &&
+    aliveCaptain &&
+    draft.captainBoardTarget !== undefined &&
+    draft.captainBoardTarget !== null
+  ) {
+    const capCheck = canCaptainBoard(
+      updatedSeats,
+      nextExpansionBatchState,
+      round,
+      draft.captainBoardTarget,
+    );
+    if (!capCheck.ok) {
+      throw new Error(capCheck.reason ?? '船長上船目標不合法');
+    }
+    captainBoardedSeat = draft.captainBoardTarget;
+    nextExpansionBatchState.captainLastBoardedSeat = captainBoardedSeat;
+  }
+
+  // 月神預言家查驗（若第二晚起查驗到狼人，該狼人進入月神幻境且不可出刀）
+  const aliveLunarSeer = initialSeats.find((s) => s.roleId === 'lunar_seer' && s.isAlive);
+  let lunarSeerResult: { targetSeat: number; faction: 'wolf' | 'good'; enteredIllusion: boolean } | null = null;
+  let lunarIllusionWolfSeat: number | null = null;
+  if (aliveLunarSeer && draft.lunarSeerCheckTarget != null) {
+    const rawLunarRes = getSeerCheckResult(updatedSeats, draft.lunarSeerCheckTarget, {
+      conversionState: nextConversionState,
+      thirdPartySpecialState: nextThirdPartySpecialState,
+    });
+    if (rawLunarRes) {
+      const enteredIllusion = round >= 2 && rawLunarRes.faction === 'wolf';
+      lunarSeerResult = { ...rawLunarRes, enteredIllusion };
+      if (enteredIllusion) {
+        lunarIllusionWolfSeat = draft.lunarSeerCheckTarget;
+      }
+    }
+  }
+  const aliveStandardKnifeWolves = updatedSeats.filter(
+    (s) =>
+      s.isAlive &&
+      isSeatEffectiveWolf(s, {
+        conversionState: nextConversionState,
+        thirdPartySpecialState: nextThirdPartySpecialState,
+      }),
+  );
+  const lunarIllusionBlockedAllWolves = Boolean(
+    lunarIllusionWolfSeat !== null &&
+      aliveStandardKnifeWolves.length === 1 &&
+      aliveStandardKnifeWolves[0].seatNumber === lunarIllusionWolfSeat,
+  );
+
+  const swapNightTarget = (seatNum: number | null): number | null => {
+    const swapped = applyTargetSwaps(seatNum, activeNightSwapPairs);
+    return shiftSeatBySirenWind(swapped, effectiveSirenWind, initialAliveSortedSeats, captainBoardedSeat);
+  };
 
   let troublemakerPrankedSeat: number | null = null;
   if (draft.troublemakerTarget !== undefined) {
@@ -1336,12 +1460,15 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     wolfTeamWeakened ||
     assassinMissedBlockWolf ||
     allWolvesAsleepTonight ||
-    greyWolfStoleWolfTonight;
+    greyWolfStoleWolfTonight ||
+    lunarIllusionBlockedAllWolves;
 
   const isSpecialNightImmune = (seatNum: number): boolean =>
     (radiantShieldSeat !== null && seatNum === radiantShieldSeat) ||
     (radiantSecondShieldSeat !== null && seatNum === radiantSecondShieldSeat) ||
     (darkNightEnvoyShieldSeat !== null && seatNum === darkNightEnvoyShieldSeat) ||
+    (awakenedGuardProtectedSeat !== null && seatNum === awakenedGuardProtectedSeat) ||
+    (effectiveSirenWind === 'calm' && captainBoardedSeat !== null && seatNum === captainBoardedSeat) ||
     wardenImmuneSeats.includes(seatNum);
 
   /** 若為神職技能作用於蝕時狼妃封鎖目標，或被搗蛋鬼耍寶，將目標反彈至施法者自身 */
@@ -1382,6 +1509,9 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
   };
 
   const doKill = (seatNum: number, reason: DeathReason) => {
+    if (awakenedGuardProtectedSeat !== null && seatNum === awakenedGuardProtectedSeat) {
+      return;
+    }
     updatedSeats = killSeat(
       updatedSeats,
       deaths,
@@ -2043,7 +2173,33 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
   const wolfTargetIsCursedFox =
     isCursedFoxSeat(wolfTargetSeatObj) && !salonDreamPiercedCursedFox;
 
-  const anyAntidoteUsed = effectiveWitchUseAntidote || effectiveAwUseAntidote;
+  // 毒印女巫（venom_mark_witch）解藥與毒印互斥判定
+  const aliveVenomMarkWitch = updatedSeats.find(
+    (s) => s.roleId === 'venom_mark_witch' && s.isAlive && !s.statuses.infectedBySeedWolf,
+  );
+  let effectiveVenomMarkWitchAntidote = false;
+  if (aliveVenomMarkWitch) {
+    const wantsAntidote = Boolean(draft.venomMarkWitchUseAntidote);
+    const wantsMark = draft.venomMarkWitchMarkTarget != null;
+    if (wantsAntidote && wantsMark) {
+      throw new Error('毒印女巫同一晚不可同時使用解藥與施加毒印');
+    }
+    if (wantsAntidote && !witchAntidoteUsed && effectiveWolfTarget !== null) {
+      if (effectiveWolfTarget === aliveVenomMarkWitch.seatNumber) {
+        if (ruleOverrides.witchSelfSave === 'never') {
+          throw new Error('目前規則設定女巫不可自救');
+        }
+        if (ruleOverrides.witchSelfSave === 'first_night_only' && round > 1) {
+          throw new Error('目前規則設定女巫僅限首晚自救');
+        }
+      }
+      effectiveVenomMarkWitchAntidote = true;
+      nextWitchAntidoteUsed = true;
+    }
+  }
+
+  const anyAntidoteUsed =
+    effectiveWitchUseAntidote || effectiveAwUseAntidote || effectiveVenomMarkWitchAntidote;
 
   if (allWolvesAsleepTonight) {
     effectiveWolfTarget = null;
@@ -2763,6 +2919,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
         conversionState: nextConversionState,
         thirdPartySpecialState: nextThirdPartySpecialState,
         finalBatchState: nextFinalBatchState,
+        expansionBatchState: nextExpansionBatchState,
         whiteCatRevealedSeats,
         maskedDelayedSeats,
         bearRoar: evaluateBearRoar(updatedSeats, nextMechWolfState, fearedSeat),
@@ -3453,13 +3610,147 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
         round,
       );
       if (charmOutcome.charmedDeathSeat !== null) {
-        updatedSeats = charmOutcome.seats;
-        deaths.push({ seat: charmOutcome.charmedDeathSeat, reason: 'wolf_beauty_charm' });
+        if (awakenedGuardProtectedSeat !== charmOutcome.charmedDeathSeat) {
+          updatedSeats = charmOutcome.seats;
+          deaths.push({ seat: charmOutcome.charmedDeathSeat, reason: 'wolf_beauty_charm' });
+          hadWolfBeautyCharmDeath = true;
+        }
         nextActiveCharmedSeat = null;
-        hadWolfBeautyCharmDeath = true;
       }
     }
   }
+
+  // 8.62 第 7 批（7 新板子 10 新角色）夜間特殊技能結算
+  // (a) 刺客白狼王刺殺
+  const aliveAssassinWWK = initialSeats.find(
+    (s) => s.roleId === 'assassin_white_wolf_king' && s.isAlive,
+  );
+  if (
+    aliveAssassinWWK &&
+    !nextExpansionBatchState.assassinWhiteWolfKingLostSkill &&
+    draft.assassinWhiteWolfKingTarget != null &&
+    draft.assassinWhiteWolfKingGuessedRoleId
+  ) {
+    const aCheck = canAssassinWhiteWolfKingAct(
+      initialSeats,
+      nextExpansionBatchState,
+      draft.assassinWhiteWolfKingTarget,
+      draft.assassinWhiteWolfKingGuessedRoleId,
+    );
+    if (!aCheck.ok) {
+      throw new Error(aCheck.reason ?? '刺客白狼王刺殺操作不合法');
+    }
+    const targetObj = initialSeats.find(
+      (s) => s.seatNumber === draft.assassinWhiteWolfKingTarget && s.isAlive,
+    );
+    if (targetObj && targetObj.roleId === draft.assassinWhiteWolfKingGuessedRoleId) {
+      doKill(targetObj.seatNumber, 'assassin_white_wolf_king_kill');
+    } else {
+      nextExpansionBatchState.assassinWhiteWolfKingLostSkill = true;
+    }
+  }
+
+  // (b) 百步獵人架狙（第二晚起）
+  const aliveSniperHunter = initialSeats.find((s) => s.roleId === 'sniper_hunter' && s.isAlive);
+  if (round >= 2 && aliveSniperHunter) {
+    const currentRoll =
+      draft.sniperHunterTargetWolfSeat != null
+        ? {
+            round,
+            targetWolfSeat: draft.sniperHunterTargetWolfSeat,
+            candidateSeats: draft.sniperHunterCandidateSeats ?? [],
+          }
+        : nextExpansionBatchState.sniperHunterCurrentRoll?.round === round
+          ? nextExpansionBatchState.sniperHunterCurrentRoll
+          : rollSniperHunterCandidates(initialSeats, round, rng);
+
+    if (currentRoll) {
+      nextExpansionBatchState.sniperHunterCurrentRoll = currentRoll;
+      if (draft.sniperHunterSnipeTarget === currentRoll.targetWolfSeat) {
+        doKill(currentRoll.targetWolfSeat, 'sniper_hunter_kill');
+      } else {
+        const adj = getSniperHunterAdjacentVictims(initialSeats, currentRoll.targetWolfSeat);
+        if (adj.length > 0) {
+          const randFn = rng ?? Math.random;
+          const victim = adj[Math.floor(randFn() * adj.length) % adj.length];
+          doKill(victim, 'sniper_hunter_stray');
+        }
+      }
+    }
+  }
+
+  // (c) 毒印女巫施加毒印與引爆檢核
+  if (aliveVenomMarkWitch) {
+    if (!effectiveVenomMarkWitchAntidote && draft.venomMarkWitchMarkTarget != null) {
+      if (!nextExpansionBatchState.venomMarkedSeats.includes(draft.venomMarkWitchMarkTarget)) {
+        nextExpansionBatchState.venomMarkedSeats.push(draft.venomMarkWitchMarkTarget);
+      }
+    }
+    const vmSeat = aliveVenomMarkWitch.seatNumber;
+    const venomTargetedTonight =
+      draft.awakenedGuardTarget === vmSeat ||
+      draft.lunarSeerCheckTarget === vmSeat ||
+      draft.assassinWhiteWolfKingTarget === vmSeat ||
+      draft.sniperHunterSnipeTarget === vmSeat ||
+      effectiveWolfTarget === vmSeat ||
+      draft.wolfBeautyCharmTarget === vmSeat ||
+      draft.venomMarkWitchMarkTarget === vmSeat;
+    if (venomTargetedTonight && nextExpansionBatchState.venomMarkedSeats.length > 0) {
+      for (const markedSeat of nextExpansionBatchState.venomMarkedSeats) {
+        const target = updatedSeats.find((s) => s.seatNumber === markedSeat);
+        if (target?.isAlive) {
+          doKill(markedSeat, 'venom_mark_detonate');
+        }
+      }
+      nextExpansionBatchState.venomMarkedSeats = [];
+    }
+  }
+
+  // (d) 船長有風溺死結算（海妖與船長免疫溺死）
+  if (round >= 2 && captainBoardedSeat !== null && effectiveSirenWind && effectiveSirenWind !== 'calm') {
+    const drownedSeat = getDrownedSeatByCaptain(initialSeats, effectiveSirenWind, captainBoardedSeat);
+    if (drownedSeat !== null) {
+      doKill(drownedSeat, 'captain_drown');
+    }
+  }
+
+  // (e) 月神幻境猜數結算（須於所有非幻境死亡完成後計算，不含幻境本身及狼美人因幻境殉情者）
+  if (lunarIllusionWolfSeat !== null && aliveLunarSeer) {
+    const nonIllusionDeathCount = new Set(deaths.map((d) => d.seat)).size;
+    const guessedCount = draft.lunarIllusionGuessCount;
+    if (guessedCount !== undefined && guessedCount !== null && guessedCount === nonIllusionDeathCount) {
+      doKill(aliveLunarSeer.seatNumber, 'lunar_illusion_backfire');
+    } else {
+      doKill(lunarIllusionWolfSeat, 'lunar_illusion_kill');
+      // 若幻境出局的是狼美人，觸發狼美人殉情（此連帶出局依規則不計入猜測數量）
+      if (aliveWolfBeauty && lunarIllusionWolfSeat === aliveWolfBeauty.seatNumber) {
+        const illusionWbDeath = deaths.find((d) => d.seat === aliveWolfBeauty.seatNumber);
+        if (illusionWbDeath && nextActiveCharmedSeat !== null) {
+          const charmOutcome = applyWolfBeautyCharmDeath(
+            updatedSeats,
+            aliveWolfBeauty.seatNumber,
+            illusionWbDeath.reason,
+            nextActiveCharmedSeat,
+            round,
+          );
+          if (charmOutcome.charmedDeathSeat !== null) {
+            if (awakenedGuardProtectedSeat !== charmOutcome.charmedDeathSeat) {
+              updatedSeats = charmOutcome.seats;
+              deaths.push({ seat: charmOutcome.charmedDeathSeat, reason: 'wolf_beauty_charm' });
+              hadWolfBeautyCharmDeath = true;
+            }
+            nextActiveCharmedSeat = null;
+          }
+        }
+      }
+    }
+  }
+
+  // (f) 船長存活時，天亮前公布昨夜風向
+  const captainAliveAtDawn = updatedSeats.some((s) => s.roleId === 'captain' && s.isAlive);
+  const sirenWindAnnouncement =
+    captainAliveAtDawn && effectiveSirenWind ? effectiveSirenWind : null;
+  nextExpansionBatchState.lastAnnouncedWind = sirenWindAnnouncement;
 
   // 8.65 第 4 批第三方額外擊殺（白蛇靈襲／許仙靈襲／開膛手傑克擊殺）與全量殉情／轉化同步
   if (draft.whiteSnakeTarget != null) {
@@ -4458,6 +4749,7 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     conversionState: nextConversionState,
     thirdPartySpecialState: nextThirdPartySpecialState,
     finalBatchState: nextFinalBatchState,
+    expansionBatchState: nextExpansionBatchState,
     whiteCatRevealedSeats,
     maskedDelayedSeats,
     bearRoar,
@@ -4486,6 +4778,8 @@ export function resolveNight(input: NightResolutionInput): NightResolutionResult
     policeDogResult,
     littleGirlResult,
     mediumResult,
+    lunarSeerResult,
+    sirenWindAnnouncement,
     shootEligibilities,
     victory,
   };
@@ -4506,6 +4800,9 @@ const LIFE_SAVING_NIGHT_ACTION_TYPES: ReadonlySet<string> = new Set([
   'happy_sheep_action',
   'awakened_idiot_shield',
   'magician_swap',
+  'awakened_guard_protect',
+  'venom_mark_witch_action',
+  'captain_board',
 ]);
 
 /**

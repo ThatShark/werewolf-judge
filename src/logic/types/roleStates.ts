@@ -391,3 +391,40 @@ export interface FinalBatchRuntimeState {
   // 小女孩
   littleGirlIdentifyUsed: boolean;
 }
+
+/** 海妖風向類型 */
+export type SirenWindDirection = 'clockwise' | 'counterclockwise' | 'calm';
+
+/** 百步獵人當晚架狙鎖定名單 */
+export interface SniperHunterNightRoll {
+  round: number;
+  targetWolfSeat: number;
+  candidateSeats: number[];
+}
+
+/** 第 7 批：7 新板子 10 新角色持久化狀態 */
+export interface ExpansionBatchRuntimeState {
+  // 覺醒守衛（awakened_guard）
+  awakenedGuardLastProtectedSeat: number | null;
+  awakenedGuardActiveProtectedSeat: number | null;
+  awakenedGuardUsedRound: number | null;
+  // 覺醒白狼王（awakened_white_wolf_king）
+  awakenedWhiteWolfKingUsed: boolean;
+  // 覺醒騎士（awakened_knight）
+  awakenedKnightDueledSeats: number[];
+  awakenedKnightUsed: boolean;
+  awakenedKnightInChain: boolean;
+  // 刺客白狼王（assassin_white_wolf_king）
+  assassinWhiteWolfKingLostSkill: boolean;
+  // 漩渦平民（vortex_villager）
+  vortexVoteUsed: boolean;
+  // 毒印女巫（venom_mark_witch）
+  venomMarkedSeats: number[];
+  // 百步獵人（sniper_hunter）
+  sniperHunterCurrentRoll: SniperHunterNightRoll | null;
+  // 海妖（siren）與船長（captain）
+  sirenLastWind: SirenWindDirection | null;
+  sirenFrozenWind: SirenWindDirection | null;
+  captainLastBoardedSeat: number | null;
+  lastAnnouncedWind: SirenWindDirection | null;
+}

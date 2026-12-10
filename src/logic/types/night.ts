@@ -9,6 +9,7 @@ import type {
   ConversionRuntimeState,
   DemonWolfCheckOutcome,
   ExiledRecord,
+  ExpansionBatchRuntimeState,
   FinalBatchRuntimeState,
   FoxCheckOutcome,
   GargoyleRuntimeState,
@@ -26,6 +27,7 @@ import type {
   SeedWolfRuntimeState,
   SeerCheckOutcome,
   SeniorVillagerRevealResult,
+  SirenWindDirection,
   SuperGravekeeperRuntimeState,
   ThirdPartySpecialRuntimeState,
   TreasureMasterRuntimeState,
@@ -118,6 +120,19 @@ export interface NightActionDraft {
   anubisAliveSeat?: number | null;
   awakenedWolfKingGiveGunTarget?: number | null;
   awakenedWolfBeautyCharmTarget?: number | null;
+  /** 第 7 批（7 新板子 10 新角色）夜間草稿 */
+  awakenedGuardTarget?: number | null;
+  assassinWhiteWolfKingTarget?: number | null;
+  assassinWhiteWolfKingGuessedRoleId?: string | null;
+  lunarSeerCheckTarget?: number | null;
+  lunarIllusionGuessCount?: number | null;
+  venomMarkWitchUseAntidote?: boolean;
+  venomMarkWitchMarkTarget?: number | null;
+  sniperHunterTargetWolfSeat?: number | null;
+  sniperHunterCandidateSeats?: number[];
+  sniperHunterSnipeTarget?: number | null;
+  sirenWindDirection?: SirenWindDirection | null;
+  captainBoardTarget?: number | null;
   scarletAttachTarget?: number | null;
   nightNobleServantTarget?: number | null;
   awakenedIdiotShieldTarget?: number | null;
@@ -292,6 +307,7 @@ export interface NightResolutionInput {
   conversionState?: ConversionRuntimeState;
   thirdPartySpecialState?: ThirdPartySpecialRuntimeState;
   finalBatchState?: FinalBatchRuntimeState;
+  expansionBatchState?: ExpansionBatchRuntimeState;
   /** 測試可注入之亂數產生器（酒鬼預言家預設隨機用） */
   rng?: () => number;
 }
@@ -325,6 +341,7 @@ export interface NightResolutionResult {
   conversionState: ConversionRuntimeState;
   thirdPartySpecialState: ThirdPartySpecialRuntimeState;
   finalBatchState: FinalBatchRuntimeState;
+  expansionBatchState: ExpansionBatchRuntimeState;
   /** 今晚白貓觸發翻牌免死的座號 */
   whiteCatRevealedSeats: number[];
   /** 今晚因蒙面人被動而進入負傷／中毒延遲死亡的座號 */
@@ -368,6 +385,8 @@ export interface NightResolutionResult {
   greyWolfBossSeerResult?: { targetSeat: number; faction: 'wolf' | 'good' } | null;
   littleGirlResult?: { targetSeat: number; caught: boolean } | null;
   mediumResult?: { deadSeat: number; heirSeat: number; skill: string | null } | null;
+  lunarSeerResult?: (SeerCheckOutcome & { enteredIllusion: boolean }) | null;
+  sirenWindAnnouncement?: SirenWindDirection | null;
   shootEligibilities: ShootEligibility[];
   victory: VictoryResult;
 }

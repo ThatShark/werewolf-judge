@@ -13,6 +13,7 @@ export * from './combatRoles';
 export * from './conversionRoles';
 export * from './thirdPartySpecialRoles';
 export * from './finalBatchRoles';
+export * from './expansionBatchRoles';
 export * from './advancedRoles';
 export * from './speakingOrder';
 export * from './sheriff';

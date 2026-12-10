@@ -332,8 +332,13 @@ describe('全量板子原文對帳與無頭開局健康檢查（Full Corpus Audi
           `板子「${parsed.name}」第一晚步驟數與原文不一致`,
         ).toBe(raw.firstNightStepCount);
         // 《影子 & 復仇者》原文「第二晚」與「第三晚之後」兩表皆為 7 步，僅「影子請睜眼」台詞微調導致 raw 去重多計 1 步
+        // 《12 人局 - 狼王計劃》原文次夜表格走圈列缺少閉合 </tr>，導致簡易正規表解析少計 1 步（實際為 8 步）
         const expectedSubsequentSteps =
-          parsed.id === 'multi-avenger-shadow' ? 7 : raw.subsequentNightStepCount;
+          parsed.id === 'multi-avenger-shadow'
+            ? 7
+            : parsed.id === '12p-wolf-king-plan'
+              ? 8
+              : raw.subsequentNightStepCount;
         expect(
           parsed.nightSchedule.subsequentNights.length,
           `板子「${parsed.name}」第二晚之後步驟數與原文不一致`,

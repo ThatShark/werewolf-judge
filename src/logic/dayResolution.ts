@@ -26,6 +26,7 @@ import type {
   ConversionRuntimeState,
   DayExileResult,
   DeathReason,
+  ExpansionBatchRuntimeState,
   FinalBatchRuntimeState,
   GoodSelfExplodeResult,
   InterferenceRuntimeState,
@@ -709,15 +710,32 @@ export function resolveDayExile(
   victoryOptions?: VictoryCheckOptions,
   extraOptions?: {
     combatState?: CombatRuntimeState;
+    expansionBatchState?: ExpansionBatchRuntimeState;
     boardId?: string;
   },
 ): DayExileResult & {
   awakenedWolfBeautySubstitutedSeat?: number | null;
   awakenedIdiotRevealed?: boolean;
+  awakenedGuardProtected?: boolean;
 } {
   const target = seats.find((seat) => seat.seatNumber === targetSeat);
   if (!target || !target.isAlive) {
     throw new Error('放逐目標不存在或已出局');
+  }
+
+  // 覺醒守衛守護：被守護的玩家白天被放逐直接免疫放逐（顯示平安日、無遺言、直接入夜）
+  if (extraOptions?.expansionBatchState?.awakenedGuardActiveProtectedSeat === targetSeat) {
+    return {
+      seats: seats.map((s) => ({ ...s })),
+      exiledSeat: targetSeat,
+      idiotRevealed: false,
+      awakenedGuardProtected: true,
+      charmedDeathSeat: null,
+      shootEligibility: null,
+      mechWolfState,
+      treasureMasterState,
+      victory: { winner: null, winReason: null },
+    };
   }
 
   // 管家上茶給守衛：首選目標守護至天亮免於白天放逐
@@ -1129,6 +1147,7 @@ export function resolveSelfExplode(
     super_black_market_merchant: '超級黑市商人不可自爆',
     eclipse_maid: '蝕日侍女不可自爆',
     grey_wolf_boss: '灰太狼不可自爆',
+    siren: '海妖不可自爆',
   };
   if (player.roleId && nonExplodableCombatRoles[player.roleId]) {
     return {

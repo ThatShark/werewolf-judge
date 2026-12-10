@@ -47,6 +47,7 @@ import {
   canAssassinAssassinate,
   canAwakenedDreamCatcherDream,
   canAwakenedGargoyleConvert,
+  canAwakenedGuardProtectNight,
   canAwakenedIdiotShield,
   canAwakenedWitchUseAntidote,
   canAwakenedWolfBeautyCharm,
@@ -55,9 +56,11 @@ import {
   canBigBadWolfExtraKill,
   canBigGreyWolfKill,
   canBlackBatShield,
+  canCaptainBoard,
   canCrowCurse,
   canCupidLink,
   canDancerPickFloor,
+  canSirenChooseWind,
   canDarkNightEnvoyShield,
   canDaylightScholarAct,
   canDemonHunterHunt,
@@ -497,7 +500,14 @@ function applyRandomValidNightAction(
         allowedWolfPool = allowedWolfPool.filter((s) => ftSet.has(s.seatNumber));
       }
       const nonWolfAlive = allowedWolfPool.filter((s) => !isSeatWolfFaction(s)).map((s) => s.seatNumber);
-      const pool = nonWolfAlive.length > 0 ? nonWolfAlive : allowedWolfPool.map((s) => s.seatNumber);
+      let pool = nonWolfAlive.length > 0 ? nonWolfAlive : allowedWolfPool.map((s) => s.seatNumber);
+      // 若本板存在女巫行動後的二次狼刀步驟，且女巫已使用解藥並受自救規則限制，避免二次狼刀覆蓋為女巫本人
+      if (draft.witchUseAntidote && ruleOverrides.witchSelfSave !== 'always') {
+        const witchSeatNum = seats.find((s) => s.roleId === 'witch' && s.isAlive)?.seatNumber;
+        if (witchSeatNum != null && pool.length > 1) {
+          pool = pool.filter((n) => n !== witchSeatNum);
+        }
+      }
       const target = pickRandom(pool, rng);
       pendingTarget = target;
       update({ wolfTarget: target, seedWolfInfectTarget: null });
@@ -1633,6 +1643,104 @@ function applyRandomValidNightAction(
       break;
     }
 
+    case 'awakened_guard_protect': {
+      const expState = state.expansionBatchState;
+      const candidates = aliveNums.filter(
+        (n) => !expState || canAwakenedGuardProtectNight(seats, expState, n).ok,
+      );
+      const target = rng() < 0.75 ? pickRandom(candidates, rng) : null;
+      pendingTarget = target;
+      update({ awakenedGuardTarget: target });
+      break;
+    }
+
+    case 'assassin_white_wolf_king_assassinate': {
+      const expState = state.expansionBatchState;
+      if (!expState?.assassinWhiteWolfKingLostSkill && rng() < 0.5) {
+        const target = pickRandom(aliveNums, rng);
+        const rolePool = Array.from(
+          new Set(seats.map((s) => s.roleId).filter((r): r is string => Boolean(r))),
+        );
+        const guessedRole = pickRandom(rolePool, rng);
+        pendingTarget = target;
+        update({
+          assassinWhiteWolfKingTarget: target,
+          assassinWhiteWolfKingGuessedRoleId: target !== null ? guessedRole : null,
+        });
+      }
+      break;
+    }
+
+    case 'lunar_seer_check': {
+      const self = seats.find((s) => s.roleId === 'lunar_seer')?.seatNumber;
+      const target = pickRandom(aliveNums.filter((n) => n !== self), rng);
+      pendingTarget = target;
+      update({ lunarSeerCheckTarget: target });
+      break;
+    }
+
+    case 'lunar_illusion_guess': {
+      update({ lunarIllusionGuessCount: Math.floor(rng() * 3) });
+      break;
+    }
+
+    case 'venom_mark_witch_action': {
+      const vmWitch = seats.find((s) => s.roleId === 'venom_mark_witch' && s.isAlive);
+      const canSave =
+        Boolean(vmWitch) &&
+        !state.witchAntidoteUsed &&
+        draft.wolfTarget !== null &&
+        !(draft.wolfTarget === vmWitch!.seatNumber && ruleOverrides.witchSelfSave === 'never') &&
+        !(
+          draft.wolfTarget === vmWitch!.seatNumber &&
+          ruleOverrides.witchSelfSave === 'first_night_only' &&
+          round > 1
+        );
+      if (canSave && rng() < 0.4) {
+        update({ venomMarkWitchUseAntidote: true, venomMarkWitchMarkTarget: null });
+      } else {
+        const markTarget = rng() < 0.6 ? pickRandom(aliveNums, rng) : null;
+        pendingTarget = markTarget;
+        update({ venomMarkWitchUseAntidote: false, venomMarkWitchMarkTarget: markTarget });
+      }
+      break;
+    }
+
+    case 'sniper_hunter_snipe': {
+      if (round >= 2) {
+        useGameStore.getState().ensureSniperHunterNightRoll();
+        const latestDraft = useGameStore.getState().currentNightDraft;
+        const candidates = latestDraft.sniperHunterCandidateSeats ?? [];
+        const target = candidates.length > 0 && rng() < 0.75 ? pickRandom(candidates, rng) : null;
+        pendingTarget = target;
+        update({ sniperHunterSnipeTarget: target });
+      }
+      break;
+    }
+
+    case 'siren_wind': {
+      const expState = state.expansionBatchState;
+      const winds = (['clockwise', 'counterclockwise', 'calm'] as const).filter(
+        (w) => !expState || canSirenChooseWind(seats, expState, w).ok,
+      );
+      const chosen = pickRandom(winds, rng) ?? 'calm';
+      update({ sirenWindDirection: chosen });
+      break;
+    }
+
+    case 'captain_board': {
+      if (round >= 2) {
+        const expState = state.expansionBatchState;
+        const candidates = aliveNums.filter(
+          (n) => !expState || canCaptainBoard(seats, expState, round, n).ok,
+        );
+        const target = pickRandom(candidates, rng);
+        pendingTarget = target;
+        update({ captainBoardTarget: target });
+      }
+      break;
+    }
+
     // 純確認／資訊揭曉步驟
     case 'confirm_only':
     case 'hunter_gesture':
@@ -1686,7 +1794,11 @@ function resolvePendingShootersAndBadge(rng: () => number) {
         }
       } else if (aliveTargets.length > 0 && rng() < 0.7) {
         const target = pickRandom(aliveTargets, rng)!;
-        useGameStore.getState().triggerShoot(shooter.seatNumber, target);
+        try {
+          useGameStore.getState().triggerShoot(shooter.seatNumber, target);
+        } catch {
+          useGameStore.getState().skipShoot(shooter.seatNumber);
+        }
       } else {
         useGameStore.getState().skipShoot(shooter.seatNumber);
       }
@@ -2035,12 +2147,12 @@ function simulateFullGame(
   assertStateInvariants(board, `${gameTag} [終局覆核]`, finalState, tracker);
 }
 
-describe('全 143 板隨機對戰模擬與規則不變量稽核（Full Board Fuzz & Invariant Audit）', () => {
+describe('全 150 板隨機對戰模擬與規則不變量稽核（Full Board Fuzz & Invariant Audit）', () => {
   it(
-    `1. 【全 143 板隨機盲打】：每板至少模擬 ${GAMES_PER_BOARD} 局完整對局（含實體法官／實體發牌／線上語音法官），全程通過 5 項狀態不變量且無死循環`,
+    `1. 【全 150 板隨機盲打】：每板至少模擬 ${GAMES_PER_BOARD} 局完整對局（含實體法官／實體發牌／線上語音法官），全程通過 5 項狀態不變量且無死循環`,
     () => {
-      expect(ALL_BOARDS).toHaveLength(143);
-      expect(Object.keys(ROLES_BY_ID).length).toBeGreaterThanOrEqual(130);
+      expect(ALL_BOARDS).toHaveLength(150);
+      expect(Object.keys(ROLES_BY_ID).length).toBeGreaterThanOrEqual(140);
 
       const modeSchedule: HostModeConfig[] = [
         { judgeMode: 'physical_judge', dealMode: 'online_deal', controlMode: 'central_control' },

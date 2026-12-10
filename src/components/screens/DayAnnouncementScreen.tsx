@@ -5,6 +5,7 @@ import {
   checkCanShoot,
   formatChineseNight,
   getExitResolutionStage,
+  getSirenWindLabel,
   isSheriffElectionActive,
   shouldNightDeathHaveLastWords,
 } from '../../logic';
@@ -45,6 +46,7 @@ export function DayAnnouncementScreen() {
   const interferenceState = useGameStore((s) => s.interferenceState);
   const thirdPartySpecialState = useGameStore((s) => s.thirdPartySpecialState);
   const finalBatchState = useGameStore((s) => s.finalBatchState);
+  const expansionBatchState = useGameStore((s) => s.expansionBatchState);
   const combatState = useGameStore((s) => s.combatState);
   const sheriffState = useGameStore((s) => s.sheriffState);
   const pendingShooters = useGameStore((s) => s.pendingShooters);
@@ -175,6 +177,16 @@ export function DayAnnouncementScreen() {
       {/* 2. 白天四階段嚴格進度條 */}
       <DayStageStepper currentStage={dayStage} showSheriffStage={showSheriffStage} round={round} />
 
+      {/* 2b. 船長存活風向播報（依規則於上警／宣布死訊前公開宣布昨夜風向） */}
+      {expansionBatchState?.lastAnnouncedWind && (
+        <div className="flex items-center justify-between gap-2 rounded-md border border-good/40 bg-good-tint px-3 py-2 text-xs font-bold text-good">
+          <span>⚓ 船長播報昨夜風向</span>
+          <span className="rounded bg-canvas px-2 py-0.5 text-sm text-primary">
+            {getSirenWindLabel(expansionBatchState.lastAnnouncedWind)}
+          </span>
+        </div>
+      )}
+
       {/* 3. 單行狀態膠囊列（報死訊後顯示） */}
       {dayStage !== 'sheriff_election' && (
         <NightStatusBanners
@@ -182,6 +194,7 @@ export function DayAnnouncementScreen() {
           interferenceState={interferenceState}
           thirdPartySpecialState={thirdPartySpecialState}
           finalBatchState={finalBatchState}
+          expansionBatchState={expansionBatchState}
         />
       )}
 

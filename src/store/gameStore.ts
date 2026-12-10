@@ -12,6 +12,7 @@ import {
   advanceSheriffPkToVoting as advanceSheriffPkToVotingLogic,
   advanceSheriffToVoting as advanceSheriffToVotingLogic,
   applyPandoraGift,
+  canAwakenedGuardProtectDay,
   canWhiteNightEnvoyRewind,
   checkCanShoot,
   checkVictory,
@@ -23,6 +24,7 @@ import {
   createEmptyNightDraft,
   createInitialCombatState,
   createInitialConversionState,
+  createInitialExpansionBatchState,
   createInitialFinalBatchState,
   createInitialThirdPartySpecialState,
   createInitialTreasureMasterState,
@@ -99,6 +101,9 @@ import {
   validatePhysicalDealSetup,
   validateRoleAssignment,
   withdrawSheriffCandidate as withdrawSheriffCandidateLogic,
+  resolveAwakenedKnightDuel,
+  resolveAwakenedWhiteWolfKingInduce,
+  rollSniperHunterCandidates,
 } from '../logic';
 import type { SheriffVoteResolution } from '../logic/sheriff';
 import type {
@@ -138,6 +143,7 @@ export interface PendingShooter extends ShootEligibility {
 export interface SubmitExileVotesOptions {
   extraVotes?: Record<number, number>;
   sheriffVoteWeight?: number;
+  vortexVoteTarget?: number | null;
 }
 
 export type GameSnapshotData = Pick<
@@ -183,6 +189,7 @@ export type GameSnapshotData = Pick<
   | 'conversionState'
   | 'thirdPartySpecialState'
   | 'finalBatchState'
+  | 'expansionBatchState'
   | 'speakingQueue'
   | 'currentSpeakerIndex'
   | 'speakingMeta'
@@ -342,6 +349,20 @@ export interface GameStore extends GameState {
   triggerMaskedVillagerDelayedDeath: (
     seatNumber: number,
   ) => { allowed: boolean; reason?: string };
+  /** 第 7 批新角色白天與架狙操作 */
+  applyAwakenedGuardDayProtect: (targetSeat: number) => { allowed: boolean; reason?: string };
+  triggerAwakenedWhiteWolfKingInduce: (
+    inducedSeat: number,
+    dragTargetSeat: number | null,
+  ) => { allowed: boolean; reason?: string };
+  triggerAwakenedKnightDuel: (targetSeat: number) => {
+    allowed: boolean;
+    reason?: string;
+    canContinueDuel?: boolean;
+    shouldEnterNightImmediately?: boolean;
+  };
+  finishAwakenedKnightChain: () => void;
+  ensureSniperHunterNightRoll: () => void;
   advanceToNextNight: () => void;
 
   toggleSeatAlive: (seatNumber: number, options?: { reason?: DeathReason }) => void;
@@ -519,6 +540,7 @@ function createInitialGameState(): GameState & {
     conversionState: createInitialConversionState(),
     thirdPartySpecialState: createInitialThirdPartySpecialState(),
     finalBatchState: createInitialFinalBatchState(),
+    expansionBatchState: createInitialExpansionBatchState(),
     dailyRandomDirection: 'clockwise',
     speakingQueue: [],
     currentSpeakerIndex: 0,
@@ -609,6 +631,7 @@ function captureGameSnapshot(state: GameStore): GameSnapshotData {
     conversionState: state.conversionState,
     thirdPartySpecialState: state.thirdPartySpecialState,
     finalBatchState: state.finalBatchState,
+    expansionBatchState: state.expansionBatchState,
     speakingQueue: state.speakingQueue,
     currentSpeakerIndex: state.currentSpeakerIndex,
     speakingMeta: state.speakingMeta,
@@ -886,6 +909,10 @@ export function migratePersistedGameState(
     finalBatchState: {
       ...createInitialFinalBatchState(),
       ...(isPlainRecord(raw.finalBatchState) ? raw.finalBatchState : {}),
+    },
+    expansionBatchState: {
+      ...createInitialExpansionBatchState(),
+      ...(isPlainRecord(raw.expansionBatchState) ? raw.expansionBatchState : {}),
     },
     sheriffState: {
       ...createInitialSheriffState(),
@@ -1405,6 +1432,7 @@ export const useGameStore = create<GameStore>()(
           conversionState: createInitialConversionState(),
           thirdPartySpecialState: createInitialThirdPartySpecialState(),
           finalBatchState: createInitialFinalBatchState(),
+          expansionBatchState: createInitialExpansionBatchState(),
           nightStartSnapshot: null,
           preExileSnapshot: null,
           lastDayActionSnapshot: null,
@@ -1609,6 +1637,8 @@ export const useGameStore = create<GameStore>()(
             thirdPartySpecialState:
               state.thirdPartySpecialState ?? createInitialThirdPartySpecialState(),
             finalBatchState: state.finalBatchState ?? createInitialFinalBatchState(),
+            expansionBatchState:
+              state.expansionBatchState ?? createInitialExpansionBatchState(),
           },
           remainingSteps,
         );
@@ -1674,6 +1704,8 @@ export const useGameStore = create<GameStore>()(
           thirdPartySpecialState:
             state.thirdPartySpecialState ?? createInitialThirdPartySpecialState(),
           finalBatchState: state.finalBatchState ?? createInitialFinalBatchState(),
+          expansionBatchState:
+            state.expansionBatchState ?? createInitialExpansionBatchState(),
         });
 
         const deathMap = new Map(result.deaths.map((d) => [d.seat, d.reason]));
@@ -1831,6 +1863,7 @@ export const useGameStore = create<GameStore>()(
           conversionState: result.conversionState,
           thirdPartySpecialState: result.thirdPartySpecialState,
           finalBatchState: result.finalBatchState,
+          expansionBatchState: result.expansionBatchState,
           sheriffState: nextSheriffState,
           dailyRandomDirection: pickRandomDirection(),
           speakingQueue: [],
@@ -2560,6 +2593,7 @@ export const useGameStore = create<GameStore>()(
           silencedVoterSeat: state.finalBatchState?.contrarianSilencedVoterSeat ?? null,
           butlerVoteBonusSeat: state.thirdPartySpecialState?.butlerActiveVoteBonusSeat ?? null,
           wolfMaidVotePenaltySeat: state.thirdPartySpecialState?.wolfMaidActiveVotePenaltySeat ?? null,
+          vortexVoteTarget: options.vortexVoteTarget,
         });
 
         if (tally.outcome === 'tie') {
@@ -2629,9 +2663,24 @@ export const useGameStore = create<GameStore>()(
           },
           {
             combatState: state.combatState,
+            expansionBatchState: state.expansionBatchState,
             boardId: state.selectedBoardId ?? undefined,
           },
         );
+
+        const nextExpansionAfterExile = {
+          ...(state.expansionBatchState ?? createInitialExpansionBatchState()),
+          ...(options.vortexVoteTarget !== undefined ? { vortexVoteUsed: true } : {}),
+        };
+        if (
+          state.seats.some((s) => s.roleId === 'venom_mark_witch' && s.isAlive) &&
+          !nextExpansionAfterExile.venomMarkedSeats.includes(targetSeat)
+        ) {
+          nextExpansionAfterExile.venomMarkedSeats = [
+            ...nextExpansionAfterExile.venomMarkedSeats,
+            targetSeat,
+          ];
+        }
 
         let nextDayHistory = appendDayEvent(state.dayHistory, state.round, voteSummary, {
           type: 'exile_vote',
@@ -2645,9 +2694,11 @@ export const useGameStore = create<GameStore>()(
           !exileResult.treasureMasterMaskedSurvived &&
           exileResult.seats.find((s) => s.seatNumber === targetSeat)?.isAlive === false;
 
-        const outcomeText = exileResult.idiotRevealed
-          ? `${targetSeat} 號（白痴）被放逐投票投出，翻牌免死並失去投票權`
-          : `${targetSeat} 號於白天放逐出局`;
+        const outcomeText = exileResult.awakenedGuardProtected
+          ? `${targetSeat} 號受覺醒守衛守護免疫放逐，本日平安日（無遺言，直接入夜）`
+          : exileResult.idiotRevealed
+            ? `${targetSeat} 號（白痴）被放逐投票投出，翻牌免死並失去投票權`
+            : `${targetSeat} 號於白天放逐出局`;
         nextDayHistory = appendDayEvent(nextDayHistory, state.round, outcomeText, {
           type: exileResult.idiotRevealed ? 'idiot_reveal' : 'exile_result',
           summary: outcomeText,
@@ -2731,6 +2782,7 @@ export const useGameStore = create<GameStore>()(
 
         set({
           lastDayActionSnapshot: preExileSnapshot,
+          expansionBatchState: nextExpansionAfterExile,
           seats: synced.seats,
           mechWolfState: exileResult.mechWolfState,
           combatState: exileResult.combatState ?? state.combatState,
@@ -2788,9 +2840,23 @@ export const useGameStore = create<GameStore>()(
           },
           {
             combatState: state.combatState,
+            expansionBatchState: state.expansionBatchState,
             boardId: state.selectedBoardId ?? undefined,
           },
         );
+
+        const nextExpansionAfterExile = {
+          ...(state.expansionBatchState ?? createInitialExpansionBatchState()),
+        };
+        if (
+          state.seats.some((s) => s.roleId === 'venom_mark_witch' && s.isAlive) &&
+          !nextExpansionAfterExile.venomMarkedSeats.includes(targetSeat)
+        ) {
+          nextExpansionAfterExile.venomMarkedSeats = [
+            ...nextExpansionAfterExile.venomMarkedSeats,
+            targetSeat,
+          ];
+        }
 
         const targetDiedInExile =
           !result.idiotRevealed &&
@@ -2883,6 +2949,7 @@ export const useGameStore = create<GameStore>()(
 
         set({
           lastDayActionSnapshot: preExileSnapshot,
+          expansionBatchState: nextExpansionAfterExile,
           seats: synced.seats,
           mechWolfState: result.mechWolfState,
           combatState: result.combatState ?? state.combatState,
@@ -3666,6 +3733,151 @@ export const useGameStore = create<GameStore>()(
           finalBatchState: { ...fbState, whiteNightEnvoyUsed: true },
         });
         return { allowed: true };
+      },
+
+      applyAwakenedGuardDayProtect: (targetSeat) => {
+        const state = get();
+        const curExp = state.expansionBatchState ?? createInitialExpansionBatchState();
+        const check = canAwakenedGuardProtectDay(state.seats, curExp, state.round, targetSeat);
+        if (!check.ok) {
+          return { allowed: false, reason: check.reason };
+        }
+        const summary = `覺醒守衛於白天放逐發言階段發動覺醒守護：保護 ${targetSeat} 號至本日白天結束`;
+        set({
+          expansionBatchState: {
+            ...curExp,
+            awakenedGuardActiveProtectedSeat: targetSeat,
+            awakenedGuardLastProtectedSeat: targetSeat,
+            awakenedGuardUsedRound: state.round,
+          },
+          dayHistory: appendDayEvent(state.dayHistory, state.round, summary, {
+            type: 'awakened_guard_day_protect',
+            summary,
+            targetSeat,
+          }),
+        });
+        return { allowed: true };
+      },
+
+      triggerAwakenedWhiteWolfKingInduce: (inducedSeat, dragTargetSeat) => {
+        const state = get();
+        const curExp = state.expansionBatchState ?? createInitialExpansionBatchState();
+        try {
+          const res = resolveAwakenedWhiteWolfKingInduce(
+            state.seats,
+            curExp,
+            inducedSeat,
+            dragTargetSeat,
+          );
+          const synced = finalizeDayDeathSync(state, res.seats);
+          const nextSheriffState = syncSheriffBadgeOnDeaths(state.sheriffState, synced.seats);
+          const nextDayHistory = appendDayEvent(state.dayHistory, state.round, res.summary, {
+            type: 'awakened_white_wolf_king_induce',
+            summary: res.summary,
+            actorSeat: inducedSeat,
+            targetSeat: dragTargetSeat,
+            eliminatedSeats: res.eliminatedSeats,
+          });
+          const triggerGameOver = shouldTriggerAutoVictory(
+            synced.victory,
+            state.forceContinueAfterVictory,
+          );
+          set({
+            seats: synced.seats,
+            expansionBatchState: res.expansionBatchState,
+            conversionState: synced.conversionState,
+            thirdPartySpecialState: synced.thirdPartySpecialState,
+            sheriffState: nextSheriffState,
+            dayHistory: nextDayHistory,
+            winner: triggerGameOver ? synced.victory.winner : state.winner,
+            winReason: triggerGameOver ? synced.victory.winReason : state.winReason,
+            phase: triggerGameOver ? 'game_over' : state.phase,
+            preGameOverPhase: triggerGameOver ? 'day_announcement' : state.preGameOverPhase,
+          });
+          return { allowed: true };
+        } catch (err) {
+          return { allowed: false, reason: err instanceof Error ? err.message : '誘導操作失敗' };
+        }
+      },
+
+      triggerAwakenedKnightDuel: (targetSeat) => {
+        const state = get();
+        const curExp = state.expansionBatchState ?? createInitialExpansionBatchState();
+        try {
+          const res = resolveAwakenedKnightDuel(
+            state.seats,
+            curExp,
+            targetSeat,
+            state.combatState,
+          );
+          const synced = finalizeDayDeathSync(state, res.seats);
+          const nextSheriffState = syncSheriffBadgeOnDeaths(state.sheriffState, synced.seats);
+          const nextDayHistory = appendDayEvent(state.dayHistory, state.round, res.summary, {
+            type: 'awakened_knight_duel',
+            summary: res.summary,
+            targetSeat,
+            eliminatedSeats: res.eliminatedSeats,
+            outcomeTag: res.targetIsWolf ? 'awakened_knight_hit' : 'awakened_knight_miss',
+          });
+          const triggerGameOver = shouldTriggerAutoVictory(
+            synced.victory,
+            state.forceContinueAfterVictory,
+          );
+          set({
+            seats: synced.seats,
+            expansionBatchState: res.expansionBatchState,
+            combatState: res.combatState ?? state.combatState,
+            conversionState: synced.conversionState,
+            thirdPartySpecialState: synced.thirdPartySpecialState,
+            sheriffState: nextSheriffState,
+            dayHistory: nextDayHistory,
+            winner: triggerGameOver ? synced.victory.winner : state.winner,
+            winReason: triggerGameOver ? synced.victory.winReason : state.winReason,
+            phase: triggerGameOver ? 'game_over' : state.phase,
+            preGameOverPhase: triggerGameOver ? 'day_announcement' : state.preGameOverPhase,
+          });
+          return {
+            allowed: true,
+            canContinueDuel: res.canContinueDuel,
+            shouldEnterNightImmediately: res.shouldEnterNightImmediately,
+          };
+        } catch (err) {
+          return { allowed: false, reason: err instanceof Error ? err.message : '決鬥操作失敗' };
+        }
+      },
+
+      finishAwakenedKnightChain: () => {
+        const state = get();
+        const curExp = state.expansionBatchState ?? createInitialExpansionBatchState();
+        set({
+          expansionBatchState: { ...curExp, awakenedKnightInChain: false },
+        });
+        get().advanceToNextNight();
+      },
+
+      ensureSniperHunterNightRoll: () => {
+        const state = get();
+        if (state.round < 2) return;
+        const curExp = state.expansionBatchState ?? createInitialExpansionBatchState();
+        if (
+          state.currentNightDraft.sniperHunterTargetWolfSeat != null &&
+          (state.currentNightDraft.sniperHunterCandidateSeats?.length ?? 0) > 0
+        ) {
+          return;
+        }
+        const existing =
+          curExp.sniperHunterCurrentRoll?.round === state.round
+            ? curExp.sniperHunterCurrentRoll
+            : rollSniperHunterCandidates(state.seats, state.round);
+        if (!existing) return;
+        set({
+          expansionBatchState: { ...curExp, sniperHunterCurrentRoll: existing },
+          currentNightDraft: {
+            ...state.currentNightDraft,
+            sniperHunterTargetWolfSeat: existing.targetWolfSeat,
+            sniperHunterCandidateSeats: existing.candidateSeats,
+          },
+        });
       },
 
       selfExplode: (wolfSeat) => {

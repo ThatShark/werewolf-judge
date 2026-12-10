@@ -34,6 +34,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
   const thirdPartySpecialState = useGameStore((s) => s.thirdPartySpecialState);
   const finalBatchState = useGameStore((s) => s.finalBatchState);
   const interferenceState = useGameStore((s) => s.interferenceState);
+  const expansionBatchState = useGameStore((s) => s.expansionBatchState);
 
   const setVoteInputMode = useGameStore((s) => s.setVoteInputMode);
   const advanceExilePkToVoting = useGameStore((s) => s.advanceExilePkToVoting);
@@ -50,6 +51,15 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
   const [confirmQuickExileOpen, setConfirmQuickExileOpen] = useState(false);
   const [lastTallyNotice, setLastTallyNotice] = useState<string | null>(null);
   const [pkSpeakerIdx, setPkSpeakerIdx] = useState(0);
+  const [vortexVoteEnabled, setVortexVoteEnabled] = useState(false);
+  const [vortexTargetSeat, setVortexTargetSeat] = useState<number | null>(null);
+
+  const canUseVortexVote = useMemo(
+    () =>
+      !expansionBatchState?.vortexVoteUsed &&
+      seats.some((s) => s.roleId === 'vortex_villager' && s.isAlive),
+    [seats, expansionBatchState?.vortexVoteUsed],
+  );
 
   const sheriffVoteWeight = ruleOverrides.sheriffVoteWeight ?? 1.5;
   const isPkRound = exilePkCandidates.length > 0;
@@ -126,6 +136,7 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
       silencedVoterSeat: finalBatchState?.contrarianSilencedVoterSeat ?? null,
       butlerVoteBonusSeat: thirdPartySpecialState?.butlerActiveVoteBonusSeat ?? null,
       wolfMaidVotePenaltySeat: thirdPartySpecialState?.wolfMaidActiveVotePenaltySeat ?? null,
+      vortexVoteTarget: vortexVoteEnabled ? vortexTargetSeat : undefined,
     });
     const entries = Object.entries(raw.record.totals);
     const maxVotes = entries.reduce((m, [, v]) => Math.max(m, v), 0);
@@ -150,6 +161,8 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
     finalBatchState?.contrarianSilencedVoterSeat,
     thirdPartySpecialState?.butlerActiveVoteBonusSeat,
     thirdPartySpecialState?.wolfMaidActiveVotePenaltySeat,
+    vortexVoteEnabled,
+    vortexTargetSeat,
   ]);
 
   const activeModifierTags = useMemo(() => {
@@ -192,12 +205,19 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
     const res = submitExileVotes(normalizedVotes, {
       extraVotes: normalizedExtraVotes,
       sheriffVoteWeight,
+      vortexVoteTarget: vortexVoteEnabled ? vortexTargetSeat : undefined,
     });
     setVotesDraft({});
     setExtraVotes({});
     setPkSpeakerIdx(0);
+    setVortexVoteEnabled(false);
+    setVortexTargetSeat(null);
     if (res.outcome === 'exile' && res.record.electedSeat !== null) {
-      setLastTallyNotice(`放逐結果：${formatSeatNum(res.record.electedSeat)} 號出局`);
+      setLastTallyNotice(
+        res.record.hideBallotDetails
+          ? `漩渦投票結果（隱藏票型）：${formatSeatNum(res.record.electedSeat)} 號最高票（${res.record.totals[res.record.electedSeat]} 票）`
+          : `放逐結果：${formatSeatNum(res.record.electedSeat)} 號出局`,
+      );
     } else if (res.outcome === 'tie') {
       setLastTallyNotice(`平票 PK：${res.record.tiedSeats.map(formatSeatNum).join('、')} 號`);
     } else if (res.outcome === 'no_exile') {
@@ -421,6 +441,64 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
           </button>
         </div>
       </div>
+
+      {canUseVortexVote && (
+        <div className="space-y-2 rounded-md border border-good/40 bg-good-tint p-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-good">🌀 漩渦平民 · 漩渦投票（全局限一次）</span>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                const next = !vortexVoteEnabled;
+                setVortexVoteEnabled(next);
+                if (!next) setVortexTargetSeat(null);
+              }}
+              className={`min-h-9 rounded-md border px-2.5 font-bold ${
+                vortexVoteEnabled
+                  ? 'border-good bg-good text-inverse'
+                  : 'border-good/50 bg-surface text-good'
+              }`}
+            >
+              {vortexVoteEnabled ? '✓ 已開啟漩渦投票' : '發動漩渦投票'}
+            </button>
+          </div>
+          {vortexVoteEnabled && (
+            <div className="space-y-1.5">
+              <div className="text-secondary">
+                選擇漩渦平民投給的目標（所有好人自動跟隨，結算時隱藏票型僅顯示總票數）：
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setVortexTargetSeat(null)}
+                  className={`min-h-9 rounded-md border px-2.5 font-bold ${
+                    vortexTargetSeat === null
+                      ? 'border-sheriff bg-sheriff text-inverse'
+                      : 'border-subtle bg-surface text-secondary'
+                  }`}
+                >
+                  棄票
+                </button>
+                {targetSeats.map((sn) => (
+                  <button
+                    key={sn}
+                    type="button"
+                    onClick={() => setVortexTargetSeat(sn)}
+                    className={`min-h-9 rounded-md border px-2.5 font-bold tabular-nums ${
+                      vortexTargetSeat === sn
+                        ? 'border-good bg-good text-inverse'
+                        : 'border-subtle bg-surface text-primary'
+                    }`}
+                  >
+                    {formatSeatNum(sn)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {activeModifierTags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">

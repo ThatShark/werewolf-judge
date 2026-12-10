@@ -74,6 +74,8 @@ export interface VoteRoundRecord {
   extraVotes?: Record<number, number>;
   tiedSeats: number[];
   electedSeat: number | null;
+  /** 漩渦投票隱藏具體票型，僅展示得票數 */
+  hideBallotDetails?: boolean;
 }
 
 export interface SheriffState {
@@ -129,7 +131,11 @@ export type DayStructuredEventType =
   | 'self_explode'
   | 'good_self_explode'
   | 'white_wolf_king_explode'
+  | 'awakened_white_wolf_king_induce'
+  | 'awakened_guard_day_protect'
   | 'knight_duel'
+  | 'awakened_knight_duel'
+  | 'vortex_vote'
   | 'wolf_beauty_charm_death'
   | 'manual_judge'
   | 'victory_override_continue'

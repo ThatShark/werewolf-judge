@@ -177,6 +177,18 @@ export function getInitialTargetForStep(
       return draft.littleGirlIdentifyTarget ?? null;
     case 'wolf_girl_confess':
       return draft.wolfGirlConfessTarget ?? null;
+    case 'awakened_guard_protect':
+      return draft.awakenedGuardTarget ?? null;
+    case 'assassin_white_wolf_king_assassinate':
+      return draft.assassinWhiteWolfKingTarget ?? null;
+    case 'lunar_seer_check':
+      return draft.lunarSeerCheckTarget ?? null;
+    case 'venom_mark_witch_action':
+      return draft.venomMarkWitchMarkTarget ?? null;
+    case 'sniper_hunter_snipe':
+      return draft.sniperHunterSnipeTarget ?? null;
+    case 'captain_board':
+      return draft.captainBoardTarget ?? null;
     default:
       return null;
   }
@@ -196,7 +208,8 @@ export function getSeatActionIcons(
   if (options.isOnlineJudge) {
     if (
       (options.currentActionType === 'witch_action' ||
-        options.currentActionType === 'awakened_witch_action') &&
+        options.currentActionType === 'awakened_witch_action' ||
+        options.currentActionType === 'venom_mark_witch_action') &&
       options.showWolfTargetToWitch &&
       draft.wolfTarget === seatNumber
     ) {
@@ -206,10 +219,21 @@ export function getSeatActionIcons(
   }
 
   if (draft.wolfTarget === seatNumber) icons.push('🐺');
-  if (draft.guardTarget === seatNumber) icons.push('🛡️');
-  if (draft.witchUseAntidote && draft.wolfTarget === seatNumber) icons.push('💊');
-  if (draft.witchPoisonTarget === seatNumber) icons.push('☠️');
-  if (draft.seerCheckTarget === seatNumber || draft.psychicCheckTarget === seatNumber) {
+  if (draft.guardTarget === seatNumber || draft.awakenedGuardTarget === seatNumber) icons.push('🛡️');
+  if (
+    (draft.witchUseAntidote || draft.venomMarkWitchUseAntidote) &&
+    draft.wolfTarget === seatNumber
+  ) {
+    icons.push('💊');
+  }
+  if (draft.witchPoisonTarget === seatNumber || draft.venomMarkWitchMarkTarget === seatNumber) {
+    icons.push('☠️');
+  }
+  if (
+    draft.seerCheckTarget === seatNumber ||
+    draft.psychicCheckTarget === seatNumber ||
+    draft.lunarSeerCheckTarget === seatNumber
+  ) {
     icons.push('🔮');
   }
   if (draft.wolfBeautyCharmTarget === seatNumber) icons.push('💘');

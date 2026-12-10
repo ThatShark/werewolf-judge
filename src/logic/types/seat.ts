@@ -102,6 +102,16 @@ export type DeathReason =
   | 'bai_ze_delayed_death'
   | 'ghost_bride_kill'
   | 'evil_merchant_poison'
+  | 'awakened_white_wolf_king_induce'
+  | 'awakened_knight_duel'
+  | 'awakened_knight_duel_fail'
+  | 'assassin_white_wolf_king_kill'
+  | 'lunar_illusion_kill'
+  | 'lunar_illusion_backfire'
+  | 'venom_mark_detonate'
+  | 'sniper_hunter_kill'
+  | 'sniper_hunter_stray'
+  | 'captain_drown'
   | 'manual_judge';
 
 /** 座位附加之角色專屬狀態旗標（收斂自原 PlayerSeat 頂層欄位） */

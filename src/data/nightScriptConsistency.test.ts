@@ -93,7 +93,7 @@ const SKILL_KEYWORD_RULES: Array<{
   },
   { keyword: '攝夢', validRoleIds: ['dream_catcher', 'awakened_dream_catcher'] },
   { keyword: '夢語', validRoleIds: ['awakened_dream_catcher'] },
-  { keyword: '解藥', validRoleIds: ['witch', 'awakened_witch', 'alchemy_witch'] },
+  { keyword: '解藥', validRoleIds: ['witch', 'awakened_witch', 'alchemy_witch', 'venom_mark_witch'] },
   {
     keyword: '毒藥',
     validRoleIds: [
@@ -113,7 +113,7 @@ const SKILL_KEYWORD_RULES: Array<{
   { keyword: '石化', validRoleIds: ['medusa'] },
   { keyword: '庇護', validRoleIds: ['radiant_earl', 'dark_night_envoy', 'awakened_idiot', 'black_bat'] },
   { keyword: '狩獵', validRoleIds: ['demon_hunter'] },
-  { keyword: '刺殺', validRoleIds: ['assassin_wolf'] },
+  { keyword: '刺殺', validRoleIds: ['assassin_wolf', 'assassin_white_wolf_king'] },
   { keyword: '附著', validRoleIds: ['scarlet_wolf_king'] },
   { keyword: '冰凍', validRoleIds: ['penguin'] },
   { keyword: '寵幸', validRoleIds: ['socialite'] },
@@ -147,9 +147,9 @@ const SKILL_KEYWORD_RULES: Array<{
   { keyword: '夜僕', validRoleIds: ['night_noble'] },
 ];
 
-describe('全 143 板夜間提詞腳本與實際配置角色一致性掃描', () => {
-  it('涵蓋全部 143 個板子，且每個步驟的 actorRoleIds 皆對應板子實際配置角色', () => {
-    expect(ALL_BOARDS).toHaveLength(143);
+describe('全 150 板夜間提詞腳本與實際配置角色一致性掃描', () => {
+  it('涵蓋全部 150 個板子，且每個步驟的 actorRoleIds 皆對應板子實際配置角色', () => {
+    expect(ALL_BOARDS).toHaveLength(150);
     const violations: string[] = [];
 
     for (const board of ALL_BOARDS) {

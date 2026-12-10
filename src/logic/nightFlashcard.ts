@@ -12,6 +12,7 @@ import type {
   CombatRuntimeState,
   ConversionRuntimeState,
   ExiledRecord,
+  ExpansionBatchRuntimeState,
   GravekeeperExileOutcome,
   JudgeMode,
   MediumSkillType,
@@ -156,6 +157,7 @@ export interface NightFlashcardContext {
   pumpkinGhostState?: PumpkinGhostRuntimeState;
   combatState?: CombatRuntimeState;
   conversionState?: ConversionRuntimeState;
+  expansionBatchState?: ExpansionBatchRuntimeState;
   wolfGirlState?: WolfGirlRuntimeState;
   treasureMasterState?: TreasureMasterRuntimeState;
   exiledHistory?: ExiledRecord[];
@@ -893,6 +895,73 @@ export function buildNightInfoFlashcard(ctx: NightFlashcardContext): NightInfoFl
       headline: targeted ? '今晚你被上茶了 · 是否接受？' : '今晚未被上茶',
       detail: targeted ? '不告知上茶者是管家或狼僕，請表態接受或拒絕' : undefined,
       tone: targeted ? 'sheriff' : 'neutral',
+    };
+  }
+
+  // 20. 刺客白狼王（第二晚起顯示技能有效／已失效狀態卡）
+  if (step.actionType === 'assassin_white_wolf_king_assassinate' && round >= 2) {
+    const lost = Boolean(ctx.expansionBatchState?.assassinWhiteWolfKingLostSkill);
+    return {
+      eyebrow: '刺客白狼王 · 技能狀態',
+      headline: lost ? '刺殺技能已失效' : '刺殺技能有效',
+      detail: lost ? '先前猜錯身分，已永久失去刺殺技能' : '可選擇目標與身分刺殺，亦可選擇略過',
+      tone: lost ? 'neutral' : 'wolf',
+    };
+  }
+
+  // 21. 百步獵人（第二晚起展示隨機 4 位狙擊候選名單，不洩漏目標狼人）
+  if (step.actionType === 'sniper_hunter_snipe' && round >= 2) {
+    const candidates =
+      draft.sniperHunterCandidateSeats && draft.sniperHunterCandidateSeats.length > 0
+        ? draft.sniperHunterCandidateSeats
+        : ctx.expansionBatchState?.sniperHunterCurrentRoll?.round === round
+          ? ctx.expansionBatchState.sniperHunterCurrentRoll.candidateSeats
+          : [];
+    if (candidates.length > 0) {
+      return {
+        eyebrow: '百步獵人 · 架狙候選名單',
+        headline: candidates.map((n) => `${formatSeat2(n)} 號`).join(' · '),
+        detail: '名單內必含目標狼人，請選擇其中一位狙擊或放棄',
+        tone: 'good',
+      };
+    }
+  }
+
+  // 22. 月神預言家查驗結果防窺大字卡
+  if (step.actionType === 'lunar_seer_check' && draft.lunarSeerCheckTarget != null) {
+    const targetObj = seats.find((s) => s.seatNumber === draft.lunarSeerCheckTarget);
+    if (targetObj) {
+      const isWolf = isSeatEffectiveWolf(targetObj, { conversionState, thirdPartySpecialState });
+      return {
+        eyebrow: '月神預言家 · 查驗結果',
+        subject: `${formatSeat2(targetObj.seatNumber)} 號`,
+        headline: isWolf ? '狼人（查殺）' : '好人（金水）',
+        detail:
+          round >= 2 && isWolf
+            ? '對方將於今晚進入月神幻境（不揭露猜測結果）'
+            : undefined,
+        tone: isWolf ? 'wolf' : 'good',
+      };
+    }
+  }
+
+  // 23. 月神幻境狼人猜數防窺大字卡
+  if (step.actionType === 'lunar_illusion_guess') {
+    const checkedSeat =
+      round >= 2 && draft.lunarSeerCheckTarget != null
+        ? seats.find((s) => s.seatNumber === draft.lunarSeerCheckTarget && s.isAlive)
+        : undefined;
+    const entered = Boolean(
+      checkedSeat && isSeatEffectiveWolf(checkedSeat, { conversionState, thirdPartySpecialState }),
+    );
+    return {
+      eyebrow: '月神幻境 · 狼人猜測',
+      subject: entered && checkedSeat ? `${formatSeat2(checkedSeat.seatNumber)} 號` : undefined,
+      headline: entered ? '你已進入月神幻境' : '今晚無人進入幻境',
+      detail: entered
+        ? '請比出今晚所有出局玩家的準確人數（不含幻境本身出局與連帶殉情）'
+        : '無須猜測，請直接進入下一步',
+      tone: entered ? 'wolf' : 'neutral',
     };
   }
 

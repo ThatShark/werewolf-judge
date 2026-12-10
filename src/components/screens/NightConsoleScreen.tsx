@@ -15,10 +15,13 @@ import {
   formatChineseNight,
   canAwakenedDreamCatcherDream,
   canAwakenedGargoyleConvert,
+  canAwakenedGuardProtectNight,
   canAwakenedIdiotShield,
   canAwakenedWitchUseAntidote,
   canAwakenedWolfBeautyCharm,
   canAwakenedWolfKingGiveGun,
+  canCaptainBoard,
+  canSirenChooseWind,
   canBigBadWolfExtraKill,
   canBigGreyWolfKill,
   canBlackBatShield,
@@ -75,6 +78,7 @@ import {
   computeAbsentStepAutoDelaySeconds,
   createInitialCombatState,
   createInitialConversionState,
+  createInitialExpansionBatchState,
   createInitialFinalBatchState,
   createInitialGargoyleState,
   createInitialHiddenWolfState,
@@ -93,6 +97,7 @@ import {
   getBoardBaseVillagerRoleId,
   getDemonWolfCheckResult,
   getDrunkSeerCheckResult,
+  getSirenWindLabel,
   getFoolSeerCheckResult,
   getFortuneTellerAllowedKillSeats,
   getFoxCheckResult,
@@ -167,6 +172,7 @@ const DEFAULT_CONVERSION_STATE = Object.freeze(createInitialConversionState());
 const DEFAULT_HIDDEN_WOLF_STATE = Object.freeze(createInitialHiddenWolfState());
 const DEFAULT_TREASURE_MASTER_STATE = Object.freeze(createInitialTreasureMasterState());
 const DEFAULT_FINAL_BATCH_STATE = Object.freeze(createInitialFinalBatchState());
+const DEFAULT_EXPANSION_BATCH_STATE = Object.freeze(createInitialExpansionBatchState());
 const EMPTY_EXILED_HISTORY: NonNullable<ReturnType<typeof useGameStore.getState>['exiledHistory']> =
   Object.freeze([]) as unknown as NonNullable<
     ReturnType<typeof useGameStore.getState>['exiledHistory']
@@ -202,6 +208,10 @@ export function NightConsoleScreen() {
     (s) => s.superGravekeeperState ?? DEFAULT_SUPER_GRAVEKEEPER_STATE,
   );
   const wolfGirlState = useGameStore((s) => s.wolfGirlState ?? DEFAULT_WOLF_GIRL_STATE);
+  const expansionBatchState = useGameStore(
+    (s) => s.expansionBatchState ?? DEFAULT_EXPANSION_BATCH_STATE,
+  );
+  const ensureSniperHunterNightRoll = useGameStore((s) => s.ensureSniperHunterNightRoll);
   const foxLostAbility = useGameStore((s) => s.foxLostAbility ?? false);
   const exiledHistory = useGameStore((s) => s.exiledHistory ?? EMPTY_EXILED_HISTORY);
   const lastAwakenedDreamTarget = useGameStore((s) => s.lastAwakenedDreamTarget ?? null);
@@ -302,6 +312,15 @@ export function NightConsoleScreen() {
   );
   const [pendingAwHelpersApproved, setPendingAwHelpersApproved] = useState<boolean>(true);
   const [pendingAssassinRoleId, setPendingAssassinRoleId] = useState<string>('');
+  const [pendingSirenWind, setPendingSirenWind] = useState<
+    'clockwise' | 'counterclockwise' | 'calm' | null
+  >(() => currentNightDraft.sirenWindDirection ?? null);
+  const [pendingLunarIllusionGuess, setPendingLunarIllusionGuess] = useState<number | null>(
+    () => currentNightDraft.lunarIllusionGuessCount ?? null,
+  );
+  const [pendingVenomAntidote, setPendingVenomAntidote] = useState<boolean>(
+    () => Boolean(currentNightDraft.venomMarkWitchUseAntidote),
+  );
   const [pendingWardenChoices, setPendingWardenChoices] = useState<
     ['trade' | 'betray', 'trade' | 'betray']
   >(['trade', 'trade']);
@@ -453,7 +472,17 @@ export function NightConsoleScreen() {
         ? (currentNightDraft.eclipseMaidDevourDualTargets?.[1] ?? null)
         : null,
     );
-    setPendingAssassinRoleId(currentNightDraft.assassinGuessedRoleId ?? '');
+    setPendingAssassinRoleId(
+      currentStep.actionType === 'assassin_white_wolf_king_assassinate'
+        ? (currentNightDraft.assassinWhiteWolfKingGuessedRoleId ?? '')
+        : (currentNightDraft.assassinGuessedRoleId ?? ''),
+    );
+    setPendingSirenWind(currentNightDraft.sirenWindDirection ?? null);
+    setPendingLunarIllusionGuess(currentNightDraft.lunarIllusionGuessCount ?? null);
+    setPendingVenomAntidote(Boolean(currentNightDraft.venomMarkWitchUseAntidote));
+    if (currentStep.actionType === 'sniper_hunter_snipe' && round >= 2) {
+      ensureSniperHunterNightRoll();
+    }
     setPendingWardenChoices(currentNightDraft.wardenTradeChoices ?? ['trade', 'trade']);
     setPendingDrunkManual(currentNightDraft.drunkSeerManualResult ?? null);
     setPendingAwakenedDreamKill(Boolean(currentNightDraft.awakenedDreamKillTarget));
@@ -695,6 +724,7 @@ export function NightConsoleScreen() {
       firstNightNoWolfKill: board ? isFirstNightNoWolfKillBoard(board) : false,
       conversionState,
       finalBatchState,
+      expansionBatchState,
       interferenceState,
       hiddenWolfState,
       gargoyleState,
@@ -980,6 +1010,36 @@ export function NightConsoleScreen() {
         return actorSeatsAlive
           ? canGuardTarget(lastGuardedSeat, pendingTarget, seats)
           : { allowed: true };
+      case 'awakened_guard_protect': {
+        if (!actorSeatsAlive) return { allowed: true };
+        const res = canAwakenedGuardProtectNight(seats, expansionBatchState, pendingTarget);
+        return res.ok ? { allowed: true } : { allowed: false, reason: res.reason };
+      }
+      case 'siren_wind': {
+        if (!actorSeatsAlive) return { allowed: true };
+        const res = canSirenChooseWind(seats, expansionBatchState, pendingSirenWind);
+        return res.ok ? { allowed: true } : { allowed: false, reason: res.reason };
+      }
+      case 'captain_board': {
+        if (!actorSeatsAlive || round < 2) return { allowed: true };
+        const res = canCaptainBoard(seats, expansionBatchState, round, pendingTarget);
+        return res.ok ? { allowed: true } : { allowed: false, reason: res.reason };
+      }
+      case 'assassin_white_wolf_king_assassinate': {
+        if (!actorSeatsAlive || expansionBatchState.assassinWhiteWolfKingLostSkill) {
+          return { allowed: true };
+        }
+        if (pendingTarget !== null && !pendingAssassinRoleId) {
+          return { allowed: false, reason: '請選擇要猜測的具體身分（或取消目標略過）' };
+        }
+        return { allowed: true };
+      }
+      case 'venom_mark_witch_action': {
+        if (pendingVenomAntidote && pendingTarget !== null) {
+          return { allowed: false, reason: '毒印女巫解藥與施加毒印不可同晚使用' };
+        }
+        return { allowed: true };
+      }
       case 'witch_action':
         if (pendingUseAntidote) {
           if (pendingTarget !== null) {
@@ -2205,6 +2265,72 @@ export function NightConsoleScreen() {
           onSelect: toggleTarget,
         };
       }
+      case 'awakened_guard_protect': {
+        const check = canAwakenedGuardProtectNight(seats, expansionBatchState, seatNumber);
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || !check.ok,
+          reason: !isAlive ? '已出局' : !check.ok ? check.reason : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'assassin_white_wolf_king_assassinate': {
+        const lost = expansionBatchState.assassinWhiteWolfKingLostSkill;
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || lost,
+          reason: lost ? '技能已失效' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'lunar_seer_check': {
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive,
+          reason: !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'venom_mark_witch_action': {
+        const blockedByAntidote = pendingVenomAntidote;
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || blockedByAntidote,
+          reason: blockedByAntidote ? '已用解藥' : !isAlive ? '已出局' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'sniper_hunter_snipe': {
+        const candidates =
+          currentNightDraft.sniperHunterCandidateSeats ??
+          expansionBatchState.sniperHunterCurrentRoll?.candidateSeats ??
+          [];
+        const inList = candidates.length === 0 || candidates.includes(seatNumber);
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || !inList,
+          reason: !isAlive ? '已出局' : !inList ? '非名單內' : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'captain_board': {
+        const check = canCaptainBoard(seats, expansionBatchState, round, seatNumber);
+        return {
+          selected: pendingTarget === seatNumber,
+          disabled: !isAlive || !check.ok,
+          reason: !isAlive ? '已出局' : !check.ok ? check.reason : undefined,
+          onSelect: toggleTarget,
+        };
+      }
+      case 'siren_wind':
+      case 'lunar_illusion_guess': {
+        return {
+          selected: false,
+          disabled: true,
+          reason: undefined,
+          onSelect: () => {},
+        };
+      }
       case 'eclipse_maid_devour': {
         const [devourSeat, skillSeat] = pendingDualTargets;
         const devouredRoleId =
@@ -2812,6 +2938,37 @@ export function NightConsoleScreen() {
         break;
       case 'little_girl_identify':
         updateNightDraft({ littleGirlIdentifyTarget: pendingTarget });
+        break;
+      case 'awakened_guard_protect':
+        updateNightDraft({ awakenedGuardTarget: pendingTarget });
+        break;
+      case 'assassin_white_wolf_king_assassinate':
+        updateNightDraft({
+          assassinWhiteWolfKingTarget: pendingTarget,
+          assassinWhiteWolfKingGuessedRoleId:
+            pendingTarget !== null ? pendingAssassinRoleId || null : null,
+        });
+        break;
+      case 'lunar_seer_check':
+        updateNightDraft({ lunarSeerCheckTarget: pendingTarget });
+        break;
+      case 'lunar_illusion_guess':
+        updateNightDraft({ lunarIllusionGuessCount: pendingLunarIllusionGuess });
+        break;
+      case 'venom_mark_witch_action':
+        updateNightDraft({
+          venomMarkWitchUseAntidote: pendingVenomAntidote,
+          venomMarkWitchMarkTarget: pendingVenomAntidote ? null : pendingTarget,
+        });
+        break;
+      case 'sniper_hunter_snipe':
+        updateNightDraft({ sniperHunterSnipeTarget: pendingTarget });
+        break;
+      case 'siren_wind':
+        updateNightDraft({ sirenWindDirection: pendingSirenWind });
+        break;
+      case 'captain_board':
+        updateNightDraft({ captainBoardTarget: pendingTarget });
         break;
       default:
         break;
@@ -3589,6 +3746,7 @@ export function NightConsoleScreen() {
       pumpkinGhostState,
       combatState,
       conversionState,
+      expansionBatchState,
       wolfGirlState,
       treasureMasterState,
       exiledHistory,
@@ -5312,16 +5470,21 @@ export function NightConsoleScreen() {
               </div>
             )}
 
-            {currentStep.actionType === 'assassin_wolf_assassinate' && (
+            {(currentStep.actionType === 'assassin_wolf_assassinate' ||
+              currentStep.actionType === 'assassin_white_wolf_king_assassinate') && (
               <div className="space-y-1.5 rounded-md border border-wolf/40 bg-wolf-tint p-2.5 text-xs">
                 <div className="text-center font-bold text-wolf">
-                  🗡️ 刺客目標：{pendingTarget !== null ? `${pendingTarget} 號` : '未選擇（跳過）'}
+                  🗡️ 刺殺目標：{pendingTarget !== null ? `${pendingTarget} 號` : '未選擇（跳過）'}
                 </div>
                 {pendingTarget !== null && (
                   <div className="flex flex-wrap justify-center gap-1">
                     {Array.from(
                       new Set(
-                        seats.map((s) => s.roleId).filter((r): r is string => Boolean(r)),
+                        [
+                          ...board.composition.wolf.map((s) => s.roleId),
+                          ...board.composition.good.map((s) => s.roleId),
+                          ...(board.composition.thirdParty ?? []).map((s) => s.roleId),
+                        ],
                       ),
                     ).map((rId) => (
                       <button
@@ -5335,6 +5498,147 @@ export function NightConsoleScreen() {
                         }`}
                       >
                         {getRoleById(rId)?.name ?? rId}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {currentStep.actionType === 'siren_wind' && (
+              <div className="space-y-2 rounded-md border border-wolf/40 bg-wolf-tint p-3">
+                <div className="text-center text-xs font-bold text-wolf">
+                  🌊 海妖起風（不可連兩晚同風向，上晚：{getSirenWindLabel(expansionBatchState.sirenLastWind)}）
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: 'clockwise', label: '順風' },
+                      { id: 'counterclockwise', label: '逆風' },
+                      { id: 'calm', label: '無風' },
+                    ] as const
+                  ).map((opt) => {
+                    const blocked = expansionBatchState.sirenLastWind === opt.id;
+                    const active = pendingSirenWind === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={blocked || stepLockEval.locked}
+                        onClick={() => setPendingSirenWind(opt.id)}
+                        className={`min-h-12 rounded-lg border text-sm font-bold transition ${
+                          active
+                            ? 'border-wolf bg-wolf text-white'
+                            : blocked
+                              ? 'cursor-not-allowed border-subtle bg-surface-raised text-muted opacity-45'
+                              : 'border-subtle bg-surface text-primary hover:border-wolf/60'
+                        }`}
+                      >
+                        {opt.label}
+                        {blocked ? '（不可連選）' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {currentStep.actionType === 'venom_mark_witch_action' && (
+              <div className="space-y-2 rounded-md border border-good/40 bg-good-tint p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-good">
+                    🧪 毒印女巫（已附毒印：
+                    {expansionBatchState.venomMarkedSeats.length > 0
+                      ? expansionBatchState.venomMarkedSeats.map((n) => `${n}號`).join('、')
+                      : '無'}
+                    ）
+                  </span>
+                  {!witchAntidoteUsed && currentNightDraft.wolfTarget != null && (
+                    <button
+                      type="button"
+                      disabled={stepLockEval.locked}
+                      onClick={() => {
+                        const next = !pendingVenomAntidote;
+                        setPendingVenomAntidote(next);
+                        if (next) setPendingTarget(null);
+                      }}
+                      className={`min-h-10 rounded-lg border px-3 font-bold ${
+                        pendingVenomAntidote
+                          ? 'border-good bg-good text-canvas'
+                          : 'border-good/50 bg-surface text-good'
+                      }`}
+                    >
+                      {pendingVenomAntidote
+                        ? `✓ 已使用解藥救 ${currentNightDraft.wolfTarget} 號`
+                        : `使用解藥救 ${currentNightDraft.wolfTarget} 號`}
+                    </button>
+                  )}
+                </div>
+                <div className="text-secondary">
+                  {pendingVenomAntidote
+                    ? '本晚已使用解藥，不可同時施加毒印。'
+                    : pendingTarget != null
+                      ? `將對 ${pendingTarget} 號施加毒印（對自己施加將立即引爆全場毒印）。`
+                      : '未使用解藥時，可點選下方座位施加毒印。'}
+                </div>
+              </div>
+            )}
+
+            {currentStep.actionType === 'sniper_hunter_snipe' && round >= 2 && (
+              <div className="space-y-1.5 rounded-md border border-good/40 bg-good-tint p-2.5 text-center text-xs">
+                <div className="font-bold text-good">
+                  🎯 百步獵人架狙名單：
+                  {(
+                    currentNightDraft.sniperHunterCandidateSeats ??
+                    expansionBatchState.sniperHunterCurrentRoll?.candidateSeats ??
+                    []
+                  )
+                    .map((n) => `${n}號`)
+                    .join('、') || '生成中...'}
+                </div>
+                <div className="text-secondary">
+                  請開啟「防窺大字卡」展示名單給百步獵人，點選名單內座位狙擊或直接略過放棄。
+                </div>
+              </div>
+            )}
+
+            {currentStep.actionType === 'awakened_guard_protect' && (
+              <div className="rounded-md border border-good/40 bg-good-tint px-3 py-2 text-center text-xs font-bold text-good">
+                🛡️ 覺醒守衛：{pendingTarget !== null ? `已選擇守護 ${pendingTarget} 號（持續至隔天白天結束）` : '空守（可保留至白天放逐發言階段偷偷守護）'}
+              </div>
+            )}
+
+            {currentStep.actionType === 'captain_board' && (
+              <div className="rounded-md border border-good/40 bg-good-tint px-3 py-2 text-center text-xs font-bold text-good">
+                ⚓ 船長上船：{pendingTarget !== null ? `已指定 ${pendingTarget} 號上船` : '請選擇一位存活玩家上船（不可連選同人）'}
+              </div>
+            )}
+
+            {currentStep.actionType === 'lunar_seer_check' && (
+              <div className="rounded-md border border-good/40 bg-good-tint px-3 py-2 text-center text-xs font-bold text-good">
+                🌙 月神預言家：{pendingTarget !== null ? `查驗 ${pendingTarget} 號（請點擊「防窺大字卡」展示結果）` : '請選擇要查驗的存活玩家'}
+              </div>
+            )}
+
+            {currentStep.actionType === 'lunar_illusion_guess' && (
+              <div className="space-y-2 rounded-md border border-third/40 bg-purple-950/35 p-3 text-xs">
+                <div className="text-center font-bold text-third">
+                  🌙 月神幻境：請輸入幻境狼人猜測的今晚出局人數（不含幻境出局）
+                </div>
+                {!stepLockEval.locked && (
+                  <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                    {[0, 1, 2, 3, 4, 5, 6].map((cnt) => (
+                      <button
+                        key={cnt}
+                        type="button"
+                        onClick={() => setPendingLunarIllusionGuess(cnt)}
+                        className={`min-h-12 rounded-lg border font-mono text-base font-bold ${
+                          pendingLunarIllusionGuess === cnt
+                            ? 'border-third bg-third text-white'
+                            : 'border-subtle bg-surface text-primary'
+                        }`}
+                      >
+                        {cnt} 人
                       </button>
                     ))}
                   </div>

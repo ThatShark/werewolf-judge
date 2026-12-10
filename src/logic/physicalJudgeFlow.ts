@@ -56,6 +56,7 @@ function isPreStepWalkTarget(step: NightStepScript, walkTip: string): boolean {
     step.actionType === 'lucky_item_action' ||
     step.actionType === 'pandora_knife' ||
     step.actionType === 'super_gravekeeper_heir_check' ||
+    step.actionType === 'lunar_illusion_guess' ||
     step.stepId === 'ghost_bride_link_2'
   ) {
     return true;
@@ -226,6 +227,21 @@ function resolveWalkTargets(
     const zombieNew = uniqueSortedSeats(draft.zombieInfectTargets ?? []);
     if (zombieNew.length > 0) return { targetSeats: zombieNew };
     return { targetSeats: uniqueSortedSeats([draft.seedWolfInfectTarget]) };
+  }
+
+  if (text.includes('幻境')) {
+    if (ctx.round >= 2 && draft.lunarSeerCheckTarget != null) {
+      const checkedSeat = seats.find(
+        (s) => s.seatNumber === draft.lunarSeerCheckTarget && s.isAlive,
+      );
+      if (checkedSeat && isSeatEffectiveWolf(checkedSeat, { conversionState, thirdPartySpecialState })) {
+        return { targetSeats: [checkedSeat.seatNumber] };
+      }
+    }
+    return {
+      targetSeats: [],
+      overrideSummary: '今晚月神預言家未查驗到狼人：照常走圈即可（無需拍肩）',
+    };
   }
 
   if (text.includes('獲贈者')) {

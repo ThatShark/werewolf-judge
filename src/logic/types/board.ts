@@ -110,6 +110,14 @@ export type NightActionType =
   | 'phantom_wolf_invincible'
   | 'police_dog_action'
   | 'little_girl_identify'
+  | 'awakened_guard_protect'
+  | 'assassin_white_wolf_king_assassinate'
+  | 'lunar_seer_check'
+  | 'lunar_illusion_guess'
+  | 'venom_mark_witch_action'
+  | 'sniper_hunter_snipe'
+  | 'siren_wind'
+  | 'captain_board'
   | 'confirm_only';
 
 export interface NightStepScript {

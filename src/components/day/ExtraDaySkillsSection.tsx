@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   createInitialCombatState,
   createInitialConversionState,
+  createInitialExpansionBatchState,
   createInitialFinalBatchState,
   createInitialInterferenceState,
   createInitialThirdPartySpecialState,
@@ -28,6 +29,7 @@ const DEFAULT_THIRD_PARTY_STATE = Object.freeze(createInitialThirdPartySpecialSt
 const DEFAULT_COMBAT_STATE = Object.freeze(createInitialCombatState());
 const DEFAULT_INTERFERENCE_STATE = Object.freeze(createInitialInterferenceState());
 const DEFAULT_FINAL_BATCH_STATE = Object.freeze(createInitialFinalBatchState());
+const DEFAULT_EXPANSION_BATCH_STATE = Object.freeze(createInitialExpansionBatchState());
 
 export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectionProps) {
   const round = useGameStore((s) => s.round);
@@ -42,6 +44,16 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
   const combatState = useGameStore((s) => s.combatState ?? DEFAULT_COMBAT_STATE);
   const interferenceState = useGameStore((s) => s.interferenceState ?? DEFAULT_INTERFERENCE_STATE);
   const finalBatchState = useGameStore((s) => s.finalBatchState ?? DEFAULT_FINAL_BATCH_STATE);
+  const expansionBatchState = useGameStore(
+    (s) => s.expansionBatchState ?? DEFAULT_EXPANSION_BATCH_STATE,
+  );
+  const applyAwakenedGuardDayProtect = useGameStore((s) => s.applyAwakenedGuardDayProtect);
+  const triggerAwakenedWhiteWolfKingInduce = useGameStore(
+    (s) => s.triggerAwakenedWhiteWolfKingInduce,
+  );
+  const triggerAwakenedKnightDuel = useGameStore((s) => s.triggerAwakenedKnightDuel);
+  const finishAwakenedKnightChain = useGameStore((s) => s.finishAwakenedKnightChain);
+  const advanceToNextNight = useGameStore((s) => s.advanceToNextNight);
 
   const detectiveCollectiveAccuse = useGameStore((s) => s.detectiveCollectiveAccuse);
   const usePandoraDayGun = useGameStore((s) => s.usePandoraDayGun);
@@ -235,6 +247,29 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
   const hasWhiteNightPanel =
     round >= 2 && Boolean(aliveWhiteNightEnvoy) && !finalBatchState.whiteNightEnvoyUsed;
 
+  // 第 7 批新角色白天技能
+  const aliveAwakenedGuard = seats.find((s) => s.roleId === 'awakened_guard' && s.isAlive);
+  const hasAwakenedGuardDayPanel =
+    Boolean(aliveAwakenedGuard) && expansionBatchState.awakenedGuardUsedRound !== round;
+  const [agDayTarget, setAgDayTarget] = useState<number | null>(null);
+  const [agDayNotice, setAgDayNotice] = useState<string | null>(null);
+
+  const aliveAwakenedWWK = seats.find(
+    (s) => s.roleId === 'awakened_white_wolf_king' && s.isAlive,
+  );
+  const hasAwakenedWWKPanel =
+    Boolean(aliveAwakenedWWK) && !expansionBatchState.awakenedWhiteWolfKingUsed;
+  const [induceSeat, setInduceSeat] = useState<number | null>(null);
+  const [induceDragSeat, setInduceDragSeat] = useState<number | null>(null);
+  const [induceNotice, setInduceNotice] = useState<string | null>(null);
+
+  const aliveAwakenedKnight = seats.find((s) => s.roleId === 'awakened_knight' && s.isAlive);
+  const hasAwakenedKnightPanel =
+    Boolean(aliveAwakenedKnight) &&
+    (!expansionBatchState.awakenedKnightUsed || expansionBatchState.awakenedKnightInChain);
+  const [akTargetSeat, setAkTargetSeat] = useState<number | null>(null);
+  const [akNotice, setAkNotice] = useState<string | null>(null);
+
   const hasAnySection =
     isJackSecondId ||
     pandoraGunHolders.length > 0 ||
@@ -253,7 +288,10 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
     hasDetectivePanel ||
     hasContrarianPanel ||
     hasPrincePanel ||
-    hasWhiteNightPanel;
+    hasWhiteNightPanel ||
+    hasAwakenedGuardDayPanel ||
+    hasAwakenedWWKPanel ||
+    hasAwakenedKnightPanel;
 
   if (!hasAnySection) {
     return null;
@@ -1156,6 +1194,226 @@ export function ExtraDaySkillsSection({ disabled = false }: ExtraDaySkillsSectio
             <div className="border-l-2 border-sheriff pl-3 text-[12px] text-sheriff">
               {whiteNightNotice}
             </div>
+          )}
+        </div>
+      )}
+
+      {/* 14. 覺醒守衛白天偷偷守護 */}
+      {hasAwakenedGuardDayPanel && (
+        <div className="space-y-2 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[14px] font-semibold text-good">
+              覺醒守衛 · 白天守護（暗號）
+            </span>
+            <button
+              type="button"
+              disabled={disabled || agDayTarget === null}
+              onClick={() => {
+                if (agDayTarget === null) return;
+                const res = applyAwakenedGuardDayProtect(agDayTarget);
+                setAgDayNotice(
+                  res.allowed
+                    ? `已於白天守護 ${formatSeatNum(agDayTarget)} 號至本日白天結束`
+                    : (res.reason ?? '守護失敗'),
+                );
+                if (res.allowed) setAgDayTarget(null);
+              }}
+              className="min-h-11 rounded-md bg-good px-3 text-[12px] font-semibold text-inverse disabled:opacity-40"
+            >
+              確認守護
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {aliveSeats.map((s) => {
+              const cannotRepeat =
+                expansionBatchState.awakenedGuardLastProtectedSeat === s.seatNumber;
+              return (
+                <button
+                  key={s.seatNumber}
+                  type="button"
+                  disabled={disabled || cannotRepeat}
+                  onClick={() => setAgDayTarget(s.seatNumber)}
+                  className={`min-h-10 rounded-md border px-2.5 text-xs font-bold tabular-nums ${
+                    agDayTarget === s.seatNumber
+                      ? 'border-good bg-good text-inverse'
+                      : cannotRepeat
+                        ? 'cursor-not-allowed border-subtle bg-surface text-muted opacity-40'
+                        : 'border-subtle bg-surface text-primary'
+                  }`}
+                >
+                  {formatSeatNum(s.seatNumber)}
+                  {cannotRepeat ? ' (不可連守)' : ''}
+                </button>
+              );
+            })}
+          </div>
+          {agDayNotice && (
+            <div className="border-l-2 border-good pl-3 text-[12px] text-good">{agDayNotice}</div>
+          )}
+        </div>
+      )}
+
+      {/* 15. 覺醒白狼王誘導自爆 */}
+      {hasAwakenedWWKPanel && (
+        <div className="space-y-2 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[14px] font-semibold text-wolf">
+              覺醒白狼王 · 誘導自爆（限一次）
+            </span>
+            <button
+              type="button"
+              disabled={disabled || induceSeat === null}
+              onClick={() => {
+                if (induceSeat === null) return;
+                const res = triggerAwakenedWhiteWolfKingInduce(induceSeat, induceDragSeat);
+                setInduceNotice(
+                  res.allowed
+                    ? '誘導自爆結算完成（雙方有遺言，請於遺言後入夜）'
+                    : (res.reason ?? '誘導失敗'),
+                );
+                if (res.allowed) {
+                  setInduceSeat(null);
+                  setInduceDragSeat(null);
+                }
+              }}
+              className="min-h-11 rounded-md bg-wolf px-3 text-[12px] font-semibold text-white disabled:opacity-40"
+            >
+              確認誘導
+            </button>
+          </div>
+          <div className="text-[12px] text-secondary">1. 選擇被誘導自爆的玩家（可選狼隊與自己）：</div>
+          <div className="flex flex-wrap gap-1.5">
+            {aliveSeats.map((s) => (
+              <button
+                key={s.seatNumber}
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  setInduceSeat(s.seatNumber);
+                  if (induceDragSeat === s.seatNumber) setInduceDragSeat(null);
+                }}
+                className={`min-h-10 rounded-md border px-2.5 text-xs font-bold tabular-nums ${
+                  induceSeat === s.seatNumber
+                    ? 'border-wolf bg-wolf text-white'
+                    : 'border-subtle bg-surface text-primary'
+                }`}
+              >
+                {formatSeatNum(s.seatNumber)}
+              </button>
+            ))}
+          </div>
+          {induceSeat !== null && (
+            <>
+              <div className="text-[12px] text-secondary">
+                2. 選擇被誘導者額外帶走的玩家（可不選）：
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {aliveSeats
+                  .filter((s) => s.seatNumber !== induceSeat)
+                  .map((s) => (
+                    <button
+                      key={s.seatNumber}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() =>
+                        setInduceDragSeat((prev) => (prev === s.seatNumber ? null : s.seatNumber))
+                      }
+                      className={`min-h-10 rounded-md border px-2.5 text-xs font-bold tabular-nums ${
+                        induceDragSeat === s.seatNumber
+                          ? 'border-sheriff bg-sheriff text-inverse'
+                          : 'border-subtle bg-surface text-primary'
+                      }`}
+                    >
+                      {formatSeatNum(s.seatNumber)}
+                    </button>
+                  ))}
+              </div>
+            </>
+          )}
+          {induceNotice && (
+            <div className="border-l-2 border-wolf pl-3 text-[12px] text-wolf">{induceNotice}</div>
+          )}
+        </div>
+      )}
+
+      {/* 16. 覺醒騎士連決 */}
+      {hasAwakenedKnightPanel && aliveAwakenedKnight && (
+        <div className="space-y-2 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[14px] font-semibold text-good">
+              覺醒騎士 · 翻牌決鬥
+              {expansionBatchState.awakenedKnightInChain ? '（連決中）' : ''}
+            </span>
+            <div className="flex gap-1.5">
+              {expansionBatchState.awakenedKnightInChain && (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => finishAwakenedKnightChain()}
+                  className="min-h-11 rounded-md border border-sheriff bg-sheriff-tint px-3 text-[12px] font-semibold text-sheriff"
+                >
+                  結束決鬥並入夜
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={disabled || akTargetSeat === null}
+                onClick={() => {
+                  if (akTargetSeat === null) return;
+                  const res = triggerAwakenedKnightDuel(akTargetSeat);
+                  if (!res.allowed) {
+                    setAkNotice(res.reason ?? '決鬥失敗');
+                  } else if (res.canContinueDuel) {
+                    setAkNotice(
+                      `決鬥 ${formatSeatNum(akTargetSeat)} 號命中狼人！可繼續選擇下一位決鬥，或點「結束決鬥並入夜」。`,
+                    );
+                  } else if (res.shouldEnterNightImmediately) {
+                    setAkNotice(
+                      `決鬥 ${formatSeatNum(akTargetSeat)} 號為好人（騎士受盾免死但失去決鬥機會），請遺言後入夜。`,
+                    );
+                    advanceToNextNight();
+                  } else {
+                    setAkNotice(
+                      `決鬥 ${formatSeatNum(akTargetSeat)} 號為好人，雙方出局發表遺言並繼續白天發言。`,
+                    );
+                  }
+                  setAkTargetSeat(null);
+                }}
+                className="min-h-11 rounded-md bg-good px-3 text-[12px] font-semibold text-inverse disabled:opacity-40"
+              >
+                發動決鬥
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {aliveSeats
+              .filter((s) => s.seatNumber !== aliveAwakenedKnight.seatNumber)
+              .map((s) => {
+                const alreadyDueled = expansionBatchState.awakenedKnightDueledSeats.includes(
+                  s.seatNumber,
+                );
+                return (
+                  <button
+                    key={s.seatNumber}
+                    type="button"
+                    disabled={disabled || alreadyDueled}
+                    onClick={() => setAkTargetSeat(s.seatNumber)}
+                    className={`min-h-10 rounded-md border px-2.5 text-xs font-bold tabular-nums ${
+                      akTargetSeat === s.seatNumber
+                        ? 'border-good bg-good text-inverse'
+                        : alreadyDueled
+                          ? 'cursor-not-allowed border-subtle bg-surface text-muted opacity-40'
+                          : 'border-subtle bg-surface text-primary'
+                    }`}
+                  >
+                    {formatSeatNum(s.seatNumber)}
+                    {alreadyDueled ? ' (已決鬥)' : ''}
+                  </button>
+                );
+              })}
+          </div>
+          {akNotice && (
+            <div className="border-l-2 border-good pl-3 text-[12px] text-good">{akNotice}</div>
           )}
         </div>
       )}

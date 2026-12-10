@@ -151,6 +151,14 @@ const VALID_NIGHT_ACTION_TYPES = new Set<NightActionType>([
   'phantom_wolf_invincible',
   'police_dog_action',
   'little_girl_identify',
+  'awakened_guard_protect',
+  'assassin_white_wolf_king_assassinate',
+  'lunar_seer_check',
+  'lunar_illusion_guess',
+  'venom_mark_witch_action',
+  'sniper_hunter_snipe',
+  'siren_wind',
+  'captain_board',
   'confirm_only',
 ]);
 
@@ -164,8 +172,8 @@ function createSeededRng(seed: number): () => number {
 }
 
 describe('全板子 100% 自動化驗證與無頭模擬測試套件', () => {
-  it('1. 【基礎結構與唯一性檢查】：總數須為 143、id 不可重複、name 不可為空、playerCount 與 playerCountFilter 完全對應', () => {
-    expect(ALL_BOARDS).toHaveLength(143);
+  it('1. 【基礎結構與唯一性檢查】：總數須為 150、id 不可重複、name 不可為空、playerCount 與 playerCountFilter 完全對應', () => {
+    expect(ALL_BOARDS).toHaveLength(150);
     expect(Object.keys(BOARDS_BY_ID)).toHaveLength(ALL_BOARDS.length);
 
     const seenIds = new Set<string>();
@@ -477,13 +485,14 @@ describe('全板子 100% 自動化驗證與無頭模擬測試套件', () => {
     }
   });
 
-  it('全量 143 板首夜睜眼順序合規性守衛（陣營查驗前置鐵律 ＋ 身分／神民查驗前置鐵律）', () => {
+  it('全量 150 板首夜睜眼順序合規性守衛（陣營查驗前置鐵律 ＋ 身分／神民查驗前置鐵律）', () => {
     const FACTION_CHECK_ACTIONS = new Set([
       'seer_check',
       'awakened_seer_check',
       'fool_seer_check',
       'lantern_seer_check',
       'drunk_seer_check',
+      'lunar_seer_check',
     ]);
     const EXACT_OR_CLASS_CHECK_ACTIONS = new Set([
       'psychic_check',
@@ -558,7 +567,7 @@ describe('全板子 100% 自動化驗證與無頭模擬測試套件', () => {
     expect(rule2Violations).toEqual([]);
   });
 
-  it('全 143 板資料與 docs/boards-raw.md、規則開關與夜間步驟一致性驗證', () => {
+  it('全 150 板資料與 docs/boards-raw.md、規則開關與夜間步驟一致性驗證', () => {
     const rawBoardHeadings = rawBoardsMarkdown
       .split(/\r?\n/)
       .filter((line: string) => /^# /.test(line))

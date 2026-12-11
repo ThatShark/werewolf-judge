@@ -14,6 +14,7 @@ export * from './conversionRoles';
 export * from './thirdPartySpecialRoles';
 export * from './finalBatchRoles';
 export * from './expansionBatchRoles';
+export * from './newMoonEvents';
 export * from './advancedRoles';
 export * from './speakingOrder';
 export * from './sheriff';

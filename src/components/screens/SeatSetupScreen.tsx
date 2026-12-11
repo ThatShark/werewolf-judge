@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { ttsEngine } from '../../audio/ttsEngine';
 import { getBoardById } from '../../data/boards';
-import { getBoardRoleIdSet, getHostModeDescriptor } from '../../logic';
-import type { BadgeSwallowRule, WitchSelfSaveRule } from '../../logic/types';
+import { getBoardRoleIdSet, getHostModeDescriptor, isNewMoonBoard } from '../../logic';
+import type { BadgeSwallowRule, NewMoonEventCount, WitchSelfSaveRule } from '../../logic/types';
 import { useGameStore } from '../../store/gameStore';
 import { AmbientAudioPlayer } from '../common/AmbientAudioPlayer';
 import { ConfirmModal } from '../common/ConfirmModal';
@@ -24,6 +24,11 @@ const WITCH_SELF_SAVE_OPTIONS: Array<{ value: WitchSelfSaveRule; label: string }
 const BADGE_SWALLOW_OPTIONS: Array<{ value: BadgeSwallowRule; label: string }> = [
   { value: 'double_explode', label: '雙爆吞警徽' },
   { value: 'single_explode', label: '單爆吞警徽' },
+];
+
+const NEW_MOON_EVENT_COUNT_OPTIONS: Array<{ value: NewMoonEventCount; label: string }> = [
+  { value: 1, label: '1 個（預設）' },
+  { value: 2, label: '2 個（首二晚各 1 個）' },
 ];
 
 export function SeatSetupScreen() {
@@ -81,6 +86,8 @@ export function SeatSetupScreen() {
   const isJackBoard =
     board.id === '12p-jack-the-ripper' || board.id === '12p-jack-the-ripper-2';
   const isJackSecondIdBoard = board.id === '12p-jack-the-ripper-2';
+  const supportsNewMoon = isNewMoonBoard(board.id);
+  const newMoonEventCount: NewMoonEventCount = ruleOverrides.newMoonEventCount === 2 ? 2 : 1;
   const { left: leftSeats, right: rightSeats } = splitSeatsIntoSymmetricColumns(seats);
 
   const hasWitchRole = boardRoleIds.has('witch') || boardRoleIds.has('awakened_witch');
@@ -199,7 +206,21 @@ export function SeatSetupScreen() {
               <span className="mx-1.5 text-muted">·</span>
               <span>{formatBoardRoleList(board, seats.length)}</span>
             </div>
-            <div className="mt-0.5 text-[12px] text-secondary">{modeDescriptor.shortTitle}</div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-secondary">
+              <span>{modeDescriptor.shortTitle}</span>
+              {supportsNewMoon && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsTab('rules');
+                    setSettingsOpen(true);
+                  }}
+                  className="rounded-md border border-third-border bg-third-tint px-1.5 py-0.5 text-[12px] font-semibold tabular-nums text-third hover:opacity-90"
+                >
+                  新月事件：{newMoonEventCount} 個
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -344,6 +365,32 @@ export function SeatSetupScreen() {
 
           {settingsTab === 'rules' && (
             <div className="divide-y divide-subtle">
+              {/* 條件顯示：僅新月板子顯示新月事件數量（預設 1，可選 2） */}
+              {supportsNewMoon && (
+                <div className="space-y-1.5 py-2.5">
+                  <div className="text-[14px] font-medium text-primary">新月事件數量</div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {NEW_MOON_EVENT_COUNT_OPTIONS.map((opt) => {
+                      const active = newMoonEventCount === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => updateRuleOverrides({ newMoonEventCount: opt.value })}
+                          className={`min-h-11 tap rounded-md px-2.5 text-[12px] font-semibold tabular-nums ${
+                            active
+                              ? 'border-selected-sheriff bg-sheriff-tint text-primary'
+                              : 'border border-subtle bg-canvas text-secondary hover:border-strong'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* 永遠顯示 1：是否有警長 */}
               <div className="space-y-1.5 py-2.5">
                 <div className="text-[14px] font-medium text-primary">是否有警長</div>

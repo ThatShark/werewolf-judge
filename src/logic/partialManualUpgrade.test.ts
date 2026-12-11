@@ -39,13 +39,13 @@ function emptyDraft(round: number, overrides: Partial<NightActionDraft> = {}): N
   };
 }
 
-describe('全站 150 / 150 全自動升級驗證', () => {
-  it('全站 150 板應 100% 為 automationLevel === full（0 個 partial_manual）', () => {
+describe('全站 152 / 152 全自動升級驗證', () => {
+  it('全站 152 板應 100% 為 automationLevel === full（0 個 partial_manual）', () => {
     const fullBoards = ALL_BOARDS.filter((b) => b.automationLevel === 'full');
     const partialBoards = ALL_BOARDS.filter((b) => b.automationLevel !== 'full');
 
-    expect(ALL_BOARDS).toHaveLength(150);
-    expect(fullBoards).toHaveLength(150);
+    expect(ALL_BOARDS).toHaveLength(152);
+    expect(fullBoards).toHaveLength(152);
     expect(partialBoards).toHaveLength(0);
   });
 

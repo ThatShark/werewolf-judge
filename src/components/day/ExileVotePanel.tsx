@@ -3,6 +3,7 @@ import {
   assignAllVotesToCandidate,
   clearVotesForCandidate,
   getBatch5ExileExtraVotes,
+  getEffectiveSheriffVoteWeightWithNewMoon,
   getEligibleExileVoters,
   getExilePkSpeakingOrder,
   tallyExileVotes,
@@ -24,6 +25,7 @@ interface ExileVotePanelProps {
 export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
   const seats = useGameStore((s) => s.seats);
   const ruleOverrides = useGameStore((s) => s.ruleOverrides);
+  const newMoonState = useGameStore((s) => s.newMoonState);
   const sheriffState = useGameStore((s) => s.sheriffState);
   const speakingQueue = useGameStore((s) => s.speakingQueue);
   const speakingMeta = useGameStore((s) => s.speakingMeta);
@@ -61,7 +63,10 @@ export function ExileVotePanel({ disabled = false }: ExileVotePanelProps) {
     [seats, expansionBatchState?.vortexVoteUsed],
   );
 
-  const sheriffVoteWeight = ruleOverrides.sheriffVoteWeight ?? 1.5;
+  const sheriffVoteWeight = getEffectiveSheriffVoteWeightWithNewMoon(
+    ruleOverrides.sheriffVoteWeight ?? 1.5,
+    newMoonState,
+  );
   const isPkRound = exilePkCandidates.length > 0;
   const aliveSeats = useMemo(() => seats.filter((s) => s.isAlive), [seats]);
   const eligibleVoters = useMemo(

@@ -25,6 +25,7 @@ import type {
   InterferenceRuntimeState,
   MechWolfRuntimeState,
   MoonSpiritHowlResult,
+  NewMoonRuntimeState,
   NineTailedFoxResult,
   PumpkinGhostRuntimeState,
   SeedWolfRuntimeState,
@@ -188,6 +189,8 @@ export interface GameState {
   finalBatchState?: FinalBatchRuntimeState;
   /** 第 7 批：7 新板子 10 新角色持久化狀態 */
   expansionBatchState?: ExpansionBatchRuntimeState;
+  /** 新月事件運行時與已抽事件持久化狀態 */
+  newMoonState?: NewMoonRuntimeState;
 
   /** 自動發言順序與單人倒數計時引擎 */
   dailyRandomDirection: SpeakingDirection;

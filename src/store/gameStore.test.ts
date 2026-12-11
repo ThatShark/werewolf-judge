@@ -796,4 +796,109 @@ describe('Zustand GameStore 與 Persist 持久化', () => {
     expect(persisted.state.seats.find((s: { seatNumber: number }) => s.seatNumber === 2).nickname).toBe('阿華');
     expect(persisted.state.savedNicknames['2']).toBe('阿華');
   });
+
+  it('新月事件引擎（gameStore）：預設 1 個（僅首晚）、切換 2 個（首二晚各抽 1 個不重複）與持久化還原', async () => {
+    const adventRoles = [
+      'wolf',
+      'wolf',
+      'wolf',
+      'wolf',
+      'villager',
+      'villager',
+      'villager',
+      'villager',
+      'seer',
+      'witch',
+      'hunter',
+      'idiot',
+    ];
+
+    // 1. 預設 newMoonEventCount === 1：第一晚抽 1 個，第二晚不再抽新事件
+    useGameStore.getState().selectBoard('12p-new-moon-advent');
+    expect(useGameStore.getState().ruleOverrides.newMoonEventCount).toBe(1);
+    adventRoles.forEach((roleId, idx) => useGameStore.getState().assignRole(idx + 1, roleId));
+    expect(useGameStore.getState().startGame().ok).toBe(true);
+
+    useGameStore.getState().finishNight();
+    const day1EventsDefault = useGameStore.getState().newMoonState?.recordsByRound?.[1] ?? [];
+    expect(day1EventsDefault).toHaveLength(1);
+    expect(useGameStore.getState().nightHistory[0].newMoonEvents).toHaveLength(1);
+
+    useGameStore.getState().proceedToDeathAnnouncement();
+    useGameStore.getState().proceedToDayVote();
+    useGameStore.getState().advanceToNextNight();
+    useGameStore.getState().finishNight();
+    expect(useGameStore.getState().newMoonState?.recordsByRound?.[2] ?? []).toHaveLength(0);
+    expect(useGameStore.getState().newMoonState?.usedEventIds).toHaveLength(1);
+
+    // 2. 切換為 2 個（率土新月 / 西遊新月）：第一晚抽 1 個 ＋ 第二晚再抽 1 個且絕對不重複
+    localStorage.clear();
+    useGameStore.getState().dissolveRoom();
+    useGameStore.getState().selectBoard('12p-shaitu-new-moon');
+    useGameStore.getState().updateRuleOverrides({ newMoonEventCount: 2 });
+    const shaituRoles = [
+      'wolf',
+      'wolf',
+      'wolf_beauty',
+      'awakened_wolf_king',
+      'villager',
+      'villager',
+      'villager',
+      'villager',
+      'seer',
+      'witch',
+      'dream_catcher',
+      'knight',
+    ];
+    shaituRoles.forEach((roleId, idx) => useGameStore.getState().assignRole(idx + 1, roleId));
+    expect(useGameStore.getState().startGame().ok).toBe(true);
+
+    useGameStore.getState().finishNight();
+    const r1Events = useGameStore.getState().newMoonState?.recordsByRound?.[1] ?? [];
+    expect(r1Events).toHaveLength(1);
+
+    useGameStore.getState().proceedToDeathAnnouncement();
+    useGameStore.getState().proceedToDayVote();
+    useGameStore.getState().advanceToNextNight();
+    useGameStore.getState().finishNight();
+
+    const r2Events = useGameStore.getState().newMoonState?.recordsByRound?.[2] ?? [];
+    expect(r2Events).toHaveLength(1);
+    expect(r2Events[0].eventId).not.toBe(r1Events[0].eventId);
+    expect(useGameStore.getState().newMoonState?.usedEventIds).toHaveLength(2);
+    expect(useGameStore.getState().nightHistory[0].newMoonEvents?.[0].eventId).toBe(
+      r1Events[0].eventId,
+    );
+    expect(useGameStore.getState().nightHistory[1].newMoonEvents?.[0].eventId).toBe(
+      r2Events[0].eventId,
+    );
+
+    // 3. 驗證持久化：模擬頁面重整 rehydrate 後事件紀錄與設定完全保留
+    const savedBeforeReload = localStorage.getItem(GAME_STORAGE_KEY);
+    expect(savedBeforeReload).not.toBeNull();
+    useGameStore.setState({ newMoonState: undefined });
+    localStorage.setItem(GAME_STORAGE_KEY, savedBeforeReload!);
+    await useGameStore.persist.rehydrate();
+
+    const restored = useGameStore.getState();
+    expect(restored.ruleOverrides.newMoonEventCount).toBe(2);
+    expect(restored.newMoonState?.recordsByRound?.[1]?.[0].eventId).toBe(r1Events[0].eventId);
+    expect(restored.newMoonState?.recordsByRound?.[2]?.[0].eventId).toBe(r2Events[0].eventId);
+    expect(restored.newMoonState?.usedEventIds).toHaveLength(2);
+
+    // 4. 舊存檔遷移相容：缺少 newMoonState 與 newMoonEventCount 時平滑回填預設值
+    const migrated = migratePersistedGameState(
+      {
+        selectedBoardId: '12p-new-moon-advent',
+        ruleOverrides: { enableSheriff: true },
+      },
+      0,
+    );
+    expect(migrated.ruleOverrides.newMoonEventCount).toBe(1);
+    expect(migrated.newMoonState).toEqual({
+      recordsByRound: {},
+      usedEventIds: [],
+      shortSpeakSeatsByRound: {},
+    });
+  });
 });

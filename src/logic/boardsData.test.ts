@@ -12,10 +12,10 @@ import {
   validateRoleAssignment,
 } from './index';
 
-describe('全量 150 板子與 140 角色資料完整性驗證', () => {
-  it('成功載入全部 150 個不重複板子與 140 個不重複角色', () => {
-    expect(ALL_BOARDS).toHaveLength(150);
-    expect(Object.keys(BOARDS_BY_ID)).toHaveLength(150);
+describe('全量 152 板子與 140 角色資料完整性驗證', () => {
+  it('成功載入全部 152 個不重複板子與 140 個不重複角色', () => {
+    expect(ALL_BOARDS).toHaveLength(152);
+    expect(Object.keys(BOARDS_BY_ID)).toHaveLength(152);
     expect(ROLE_LIST).toHaveLength(140);
     expect(Object.keys(ROLES_BY_ID)).toHaveLength(140);
 
@@ -25,7 +25,7 @@ describe('全量 150 板子與 140 角色資料完整性驗證', () => {
     expect(filterBoards(ALL_BOARDS, '8', '')).toHaveLength(2);
     expect(filterBoards(ALL_BOARDS, '9', '')).toHaveLength(7);
     expect(filterBoards(ALL_BOARDS, '10', '')).toHaveLength(35);
-    expect(filterBoards(ALL_BOARDS, '12', '')).toHaveLength(98);
+    expect(filterBoards(ALL_BOARDS, '12', '')).toHaveLength(100);
     expect(filterBoards(ALL_BOARDS, 'multi', '')).toHaveLength(3);
   });
 

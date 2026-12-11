@@ -1,7 +1,12 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { getBoardById } from '../../data/boards';
 import { getRoleById } from '../../data/roles';
-import { formatChineseDay, formatChineseNight, shouldMaskHistoryRoles } from '../../logic';
+import {
+  NEW_MOON_CATEGORY_LABELS,
+  formatChineseDay,
+  formatChineseNight,
+  shouldMaskHistoryRoles,
+} from '../../logic';
 import type {
   ConversionRuntimeState,
   DayHistoryEntry,
@@ -374,6 +379,29 @@ export function HistoryDrawer({
                               );
                             })}
                         </ul>
+                      )}
+                      {night.newMoonEvents && night.newMoonEvents.length > 0 && (
+                        <div className="mt-1.5 space-y-1 border-l-2 border-third pl-2.5">
+                          <div className="text-[12px] font-semibold text-third">本輪新月事件</div>
+                          {night.newMoonEvents.map((ev) => (
+                            <div key={ev.eventId} className="space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-primary">
+                                <span>{ev.name}</span>
+                                <span className="rounded-md border border-third-border bg-third-tint px-1.5 py-0.5 text-[12px] font-medium text-third">
+                                  {NEW_MOON_CATEGORY_LABELS[ev.category]}
+                                </span>
+                                {ev.isManual && (
+                                  <span className="rounded-md border border-sheriff-border bg-sheriff-tint px-1.5 py-0.5 text-[12px] font-medium text-sheriff">
+                                    手動
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[12px] leading-4 text-secondary">
+                                {ev.description}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
                       )}
                     </div>
                   )}

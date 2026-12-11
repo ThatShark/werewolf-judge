@@ -2147,11 +2147,11 @@ function simulateFullGame(
   assertStateInvariants(board, `${gameTag} [終局覆核]`, finalState, tracker);
 }
 
-describe('全 150 板隨機對戰模擬與規則不變量稽核（Full Board Fuzz & Invariant Audit）', () => {
+describe('全 152 板隨機對戰模擬與規則不變量稽核（Full Board Fuzz & Invariant Audit）', () => {
   it(
-    `1. 【全 150 板隨機盲打】：每板至少模擬 ${GAMES_PER_BOARD} 局完整對局（含實體法官／實體發牌／線上語音法官），全程通過 5 項狀態不變量且無死循環`,
+    `1. 【全 152 板隨機盲打】：每板至少模擬 ${GAMES_PER_BOARD} 局完整對局（含實體法官／實體發牌／線上語音法官），全程通過 5 項狀態不變量且無死循環`,
     () => {
-      expect(ALL_BOARDS).toHaveLength(150);
+      expect(ALL_BOARDS).toHaveLength(152);
       expect(Object.keys(ROLES_BY_ID).length).toBeGreaterThanOrEqual(140);
 
       const modeSchedule: HostModeConfig[] = [

@@ -461,13 +461,25 @@ export function GameOverScreen() {
                     第 {r} 回合
                   </div>
                   {night && (
-                    <div className="text-[12px] text-secondary tabular-nums">
-                      夜間：
-                      {night.deaths.length === 0
-                        ? '平安夜'
-                        : night.deaths
-                            .map((d) => `${formatSeatNum(d.seat)}號(${formatDeathReason(d.reason)})`)
-                            .join('、')}
+                    <div className="space-y-1">
+                      <div className="text-[12px] text-secondary tabular-nums">
+                        夜間：
+                        {night.deaths.length === 0
+                          ? '平安夜'
+                          : night.deaths
+                              .map((d) => `${formatSeatNum(d.seat)}號(${formatDeathReason(d.reason)})`)
+                              .join('、')}
+                      </div>
+                      {night.newMoonEvents && night.newMoonEvents.length > 0 && (
+                        <div className="space-y-0.5 border-l-2 border-third pl-2.5 text-[12px]">
+                          {night.newMoonEvents.map((ev) => (
+                            <div key={ev.eventId} className="text-secondary">
+                              <span className="font-semibold text-third">新月｜{ev.name}</span>：
+                              {ev.description}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                   {day && day.events.length > 0 && (

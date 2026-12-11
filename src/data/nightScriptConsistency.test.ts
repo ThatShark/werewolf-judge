@@ -147,9 +147,9 @@ const SKILL_KEYWORD_RULES: Array<{
   { keyword: '夜僕', validRoleIds: ['night_noble'] },
 ];
 
-describe('全 150 板夜間提詞腳本與實際配置角色一致性掃描', () => {
-  it('涵蓋全部 150 個板子，且每個步驟的 actorRoleIds 皆對應板子實際配置角色', () => {
-    expect(ALL_BOARDS).toHaveLength(150);
+describe('全 152 板夜間提詞腳本與實際配置角色一致性掃描', () => {
+  it('涵蓋全部 152 個板子，且每個步驟的 actorRoleIds 皆對應板子實際配置角色', () => {
+    expect(ALL_BOARDS).toHaveLength(152);
     const violations: string[] = [];
 
     for (const board of ALL_BOARDS) {

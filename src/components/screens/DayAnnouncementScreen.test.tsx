@@ -111,4 +111,46 @@ describe('DayAnnouncementScreen 天亮死訊防口誤與死因折疊驗證', () 
     expect(container.textContent).not.toContain('預言家');
     expect(container.textContent).not.toContain('平民');
   });
+
+  it('新月板子天亮公告應顯示本輪新月事件卡片，並支援重抽與手動指定事件抽屜', () => {
+    const store = useGameStore.getState();
+    store.selectBoard('12p-new-moon-advent');
+    useGameStore.getState().updateHostMode({
+      dealMode: 'physical_deal',
+      judgeMode: 'physical_judge',
+    });
+    CLASSIC_ROLES.forEach((roleId, idx) => {
+      useGameStore.getState().assignRole(idx + 1, roleId);
+    });
+    expect(useGameStore.getState().startGame().ok).toBe(true);
+    useGameStore.getState().finishNight();
+
+    const firstEvent = useGameStore.getState().newMoonState?.recordsByRound?.[1]?.[0];
+    expect(firstEvent).toBeDefined();
+
+    render(<DayAnnouncementScreen />);
+
+    // 1. 應直接顯示本輪抽出的新月事件名稱與效果
+    expect(screen.getByText('本輪新月事件')).toBeTruthy();
+    expect(screen.getByText(firstEvent!.name)).toBeTruthy();
+    expect(screen.getByText(firstEvent!.description)).toBeTruthy();
+
+    // 2. 點擊「重抽」後，畫面更新為不同事件
+    fireEvent.click(screen.getByRole('button', { name: '重抽' }));
+    const rerolledEvent = useGameStore.getState().newMoonState?.recordsByRound?.[1]?.[0];
+    expect(rerolledEvent).toBeDefined();
+    expect(rerolledEvent!.eventId).not.toBe(firstEvent!.eventId);
+    expect(screen.getByText(rerolledEvent!.name)).toBeTruthy();
+
+    // 3. 點擊「指定」打開事件選擇抽屜，手動指定「光耀傳承」並套用
+    fireEvent.click(screen.getByRole('button', { name: '指定' }));
+    const searchInput = screen.getByLabelText('搜尋新月事件');
+    fireEvent.change(searchInput, { target: { value: '光耀傳承' } });
+    fireEvent.click(screen.getByRole('button', { name: /光耀傳承/ }));
+    fireEvent.click(screen.getByRole('button', { name: '套用新月事件' }));
+
+    const currentEvents = useGameStore.getState().newMoonState?.recordsByRound?.[1] ?? [];
+    expect(currentEvents.some((e) => e.eventId === 'nm_adv_radiant_legacy')).toBe(true);
+    expect(screen.getByText('光耀傳承')).toBeTruthy();
+  });
 });

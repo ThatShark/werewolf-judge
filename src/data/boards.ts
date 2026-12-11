@@ -1,4 +1,4 @@
-﻿// 此檔案由 scripts/parseBoards.ts 自動自 docs/boards-raw.md 解析生成（共 150 個板子）
+﻿// 此檔案由 scripts/parseBoards.ts 自動自 docs/boards-raw.md 解析生成（共 152 個板子）
 import type { BoardDefinition, PlayerCountFilter } from '../logic/types';
 
 export const ALL_BOARDS: BoardDefinition[] = [
@@ -20850,6 +20850,427 @@ export const ALL_BOARDS: BoardDefinition[] = [
     "supportedRuleToggles": [
       "witchSelfSave",
       "wolfKillPriority"
+    ]
+  },
+  {
+    "id": "12p-new-moon-advent",
+    "name": "12 人局 - 新月降臨 / 雙月奇境",
+    "playerCount": 12,
+    "playerCountFilter": "12",
+    "keywords": [
+      "新月降臨",
+      "雙月奇境",
+      "新月事件",
+      "12人",
+      "小狼",
+      "普通狼人",
+      "狼人",
+      "平民",
+      "村民",
+      "預言家",
+      "女巫",
+      "獵人",
+      "白痴",
+      "愚者",
+      "白神"
+    ],
+    "composition": {
+      "wolf": [
+        {
+          "roleId": "wolf",
+          "count": 4
+        }
+      ],
+      "good": [
+        {
+          "roleId": "villager",
+          "count": 4
+        },
+        {
+          "roleId": "seer",
+          "count": 1
+        },
+        {
+          "roleId": "witch",
+          "count": 1
+        },
+        {
+          "roleId": "hunter",
+          "count": 1
+        },
+        {
+          "roleId": "idiot",
+          "count": 1
+        }
+      ]
+    },
+    "specialRules": [
+      "新月事件於晚上所有角色行動後、剛天亮時公布，每局可觸發 1 次（僅第一晚）或 2 次（第一晚與第二晚各抽 1 個不重複事件）。"
+    ],
+    "automationLevel": "full",
+    "nightSchedule": {
+      "firstNight": [
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        },
+        {
+          "stepId": "hunter_gesture",
+          "actorLabel": "獵人",
+          "actorRoleIds": [
+            "hunter"
+          ],
+          "actionType": "hunter_gesture",
+          "openPrompt": "獵人請睜眼",
+          "actionPrompt": "今晚的開槍手勢是...",
+          "closePrompt": "獵人請閉眼"
+        },
+        {
+          "stepId": "step_5",
+          "actorLabel": "白痴",
+          "actorRoleIds": [
+            "idiot"
+          ],
+          "actionType": "confirm_only",
+          "openPrompt": "白痴請睜眼",
+          "actionPrompt": "(確認白痴是誰)",
+          "closePrompt": "白痴請閉眼"
+        }
+      ],
+      "subsequentNights": [
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        },
+        {
+          "stepId": "hunter_gesture",
+          "actorLabel": "獵人",
+          "actorRoleIds": [
+            "hunter"
+          ],
+          "actionType": "hunter_gesture",
+          "openPrompt": "獵人請睜眼",
+          "actionPrompt": "今晚的開槍手勢是...",
+          "closePrompt": "獵人請閉眼"
+        }
+      ]
+    },
+    "qaList": [],
+    "supportedRuleToggles": [
+      "witchSelfSave",
+      "idiotNeedsExtraKill",
+      "wolfKillPriority",
+      "newMoonEventCount"
+    ]
+  },
+  {
+    "id": "12p-shaitu-new-moon",
+    "name": "12 人局 - 率土新月 / 西遊新月",
+    "playerCount": 12,
+    "playerCountFilter": "12",
+    "keywords": [
+      "率土新月",
+      "西遊新月",
+      "新月事件",
+      "12人",
+      "小狼",
+      "普通狼人",
+      "狼人",
+      "狼美人",
+      "覺醒狼王",
+      "平民",
+      "村民",
+      "預言家",
+      "女巫",
+      "攝夢人",
+      "騎士"
+    ],
+    "composition": {
+      "wolf": [
+        {
+          "roleId": "wolf",
+          "count": 2
+        },
+        {
+          "roleId": "wolf_beauty",
+          "count": 1
+        },
+        {
+          "roleId": "awakened_wolf_king",
+          "count": 1
+        }
+      ],
+      "good": [
+        {
+          "roleId": "villager",
+          "count": 4
+        },
+        {
+          "roleId": "seer",
+          "count": 1
+        },
+        {
+          "roleId": "witch",
+          "count": 1
+        },
+        {
+          "roleId": "dream_catcher",
+          "count": 1
+        },
+        {
+          "roleId": "knight",
+          "count": 1
+        }
+      ]
+    },
+    "specialRules": [
+      "新月事件於晚上所有角色行動後、剛天亮時公布，每局可觸發 1 次（僅第一晚）或 2 次（第一晚與第二晚各抽 1 個不重複事件）。"
+    ],
+    "automationLevel": "full",
+    "nightSchedule": {
+      "firstNight": [
+        {
+          "stepId": "dream_catcher_dream",
+          "actorLabel": "攝夢人",
+          "actorRoleIds": [
+            "dream_catcher"
+          ],
+          "actionType": "dream_catcher_dream",
+          "openPrompt": "攝夢人請睜眼",
+          "actionPrompt": "請選擇要攝夢的玩家",
+          "closePrompt": "攝夢人請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "wolf_beauty",
+            "awakened_wolf_king"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "awakened_wolf_king_give_gun",
+          "actorLabel": "覺醒狼王",
+          "actorRoleIds": [
+            "awakened_wolf_king"
+          ],
+          "actionType": "awakened_wolf_king_give_gun",
+          "openPrompt": "覺醒狼王請睜眼",
+          "actionPrompt": "請選擇要分槍的對象",
+          "closePrompt": "覺醒狼王請閉眼"
+        },
+        {
+          "stepId": "step_4",
+          "actorLabel": "其他狼",
+          "actorRoleIds": [
+            "wolf"
+          ],
+          "actionType": "confirm_only",
+          "openPrompt": "其他狼請睜眼",
+          "actionPrompt": "他被分到了槍",
+          "closePrompt": "其他狼請閉眼",
+          "judgeTips": [
+            "此步驟由法官口頭通知獲得槍的小狼；若產生狀態變化可於座位總覽即時同步。"
+          ]
+        },
+        {
+          "stepId": "wolf_beauty_charm",
+          "actorLabel": "狼美人",
+          "actorRoleIds": [
+            "wolf_beauty"
+          ],
+          "actionType": "wolf_beauty_charm",
+          "openPrompt": "狼美人請睜眼",
+          "actionPrompt": "請選擇要魅惑的玩家",
+          "closePrompt": "狼美人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        },
+        {
+          "stepId": "step_8",
+          "actorLabel": "騎士",
+          "actorRoleIds": [
+            "knight"
+          ],
+          "actionType": "confirm_only",
+          "openPrompt": "騎士請睜眼",
+          "actionPrompt": "(確認騎士是誰)",
+          "closePrompt": "騎士請閉眼"
+        }
+      ],
+      "subsequentNights": [
+        {
+          "stepId": "dream_catcher_dream",
+          "actorLabel": "攝夢人",
+          "actorRoleIds": [
+            "dream_catcher"
+          ],
+          "actionType": "dream_catcher_dream",
+          "openPrompt": "攝夢人請睜眼",
+          "actionPrompt": "請選擇要攝夢的玩家",
+          "closePrompt": "攝夢人請閉眼"
+        },
+        {
+          "stepId": "wolf_kill",
+          "actorLabel": "狼人",
+          "actorRoleIds": [
+            "wolf",
+            "wolf_beauty",
+            "awakened_wolf_king"
+          ],
+          "actionType": "wolf_kill",
+          "openPrompt": "狼人請睜眼",
+          "actionPrompt": "請選擇要擊殺的目標",
+          "closePrompt": "狼人請閉眼"
+        },
+        {
+          "stepId": "awakened_wolf_king_give_gun",
+          "actorLabel": "覺醒狼王",
+          "actorRoleIds": [
+            "awakened_wolf_king"
+          ],
+          "actionType": "awakened_wolf_king_give_gun",
+          "openPrompt": "覺醒狼王請睜眼",
+          "actionPrompt": "請選擇要分槍的對象",
+          "closePrompt": "覺醒狼王請閉眼"
+        },
+        {
+          "stepId": "step_4",
+          "actorLabel": "其他狼",
+          "actorRoleIds": [
+            "wolf"
+          ],
+          "actionType": "confirm_only",
+          "openPrompt": "其他狼請睜眼",
+          "actionPrompt": "他被分到了槍",
+          "closePrompt": "其他狼請閉眼",
+          "judgeTips": [
+            "此步驟由法官口頭通知獲得槍的小狼；若產生狀態變化可於座位總覽即時同步。"
+          ]
+        },
+        {
+          "stepId": "wolf_beauty_charm",
+          "actorLabel": "狼美人",
+          "actorRoleIds": [
+            "wolf_beauty"
+          ],
+          "actionType": "wolf_beauty_charm",
+          "openPrompt": "狼美人請睜眼",
+          "actionPrompt": "請選擇要魅惑的玩家",
+          "closePrompt": "狼美人請閉眼"
+        },
+        {
+          "stepId": "witch_action",
+          "actorLabel": "女巫",
+          "actorRoleIds": [
+            "witch"
+          ],
+          "actionType": "witch_action",
+          "openPrompt": "女巫請睜眼",
+          "actionPrompt": "昨晚他被殺死了，你要使用解藥嗎？\n你要使用毒藥嗎？你要毒誰呢？",
+          "closePrompt": "女巫請閉眼"
+        },
+        {
+          "stepId": "seer_check",
+          "actorLabel": "預言家",
+          "actorRoleIds": [
+            "seer"
+          ],
+          "actionType": "seer_check",
+          "openPrompt": "預言家請睜眼",
+          "actionPrompt": "請選擇要查驗的玩家，他的身分是...",
+          "closePrompt": "預言家請閉眼"
+        }
+      ]
+    },
+    "qaList": [],
+    "supportedRuleToggles": [
+      "witchSelfSave",
+      "wolfKillPriority",
+      "newMoonEventCount"
     ]
   },
   {

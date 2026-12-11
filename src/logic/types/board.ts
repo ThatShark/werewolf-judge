@@ -155,6 +155,8 @@ export type BadgeSwallowRule = 'single_explode' | 'double_explode';
 export type SheriffVoteWeight = 1.5 | 2;
 /** 熊咆哮公布時機：跟著夜晚死訊公布（預設） / 警前公布 */
 export type BearRoarTiming = 'with_death_announcement' | 'before_sheriff_election';
+/** 新月事件數量：1 個（僅第一晚天亮公布，預設） / 2 個（第一晚與第二晚各公布 1 個不重複事件） */
+export type NewMoonEventCount = 1 | 2;
 
 /** 幸運兒首夜可用技能細部設定 */
 export interface LuckyFirstNightSkillsConfig {
@@ -192,6 +194,8 @@ export interface RuleOverrides {
   luckyFirstNightSkills: LuckyFirstNightSkillsConfig;
   /** 7. 熊咆哮公布時機：跟著夜晚死訊公布（預設） / 警前公布 */
   bearRoarTiming?: BearRoarTiming;
+  /** 8. 新月事件數量（僅新月板子生效）：1 個（預設，僅第一晚） / 2 個（第一晚＋第二晚各抽 1 個不重複） */
+  newMoonEventCount?: NewMoonEventCount;
   /** 內部／板子固定規則（不於房間設定 UI 開放修改） */
   idiotNeedsExtraKill?: boolean;
   wolfKillPriority?: boolean;

@@ -20,6 +20,7 @@ import type {
   MechWolfRuntimeState,
   MerchantGiftItem,
   MoonSpiritHowlResult,
+  NewMoonTriggeredEvent,
   NineTailedFoxResult,
   PandoraBoxItem,
   PsychicCheckOutcome,
@@ -260,6 +261,8 @@ export interface NightHistoryEntry {
   maskedWolfCheckResult?: { targetSeat: number; inDanceFloor: boolean } | null;
   /** 通靈者繼承預言家查驗結果 */
   mediumSeerResult?: { actorSeat: number; targetSeat: number; faction: 'wolf' | 'good' } | null;
+  /** 當晚天亮公布的新月事件清單 */
+  newMoonEvents?: NewMoonTriggeredEvent[];
 }
 
 export interface PendingNightAnnouncement {

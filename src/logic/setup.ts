@@ -71,6 +71,7 @@ export const DEFAULT_RULE_OVERRIDES: RuleOverrides = {
   mechWolfForceLearnNight1: true,
   luckyFirstNightSkills: cloneLuckyFirstNightSkills(),
   bearRoarTiming: 'with_death_announcement',
+  newMoonEventCount: 1,
   idiotNeedsExtraKill: false,
   wolfKillPriority: true,
   sheriffUseDeadSideOnDeath: false,

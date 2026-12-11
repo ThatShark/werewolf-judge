@@ -11,6 +11,7 @@ import {
   addNineTailsMark,
   advanceSheriffPkToVoting as advanceSheriffPkToVotingLogic,
   advanceSheriffToVoting as advanceSheriffToVotingLogic,
+  applyNewMoonDrawForRound,
   applyPandoraGift,
   canAwakenedGuardProtectDay,
   canWhiteNightEnvoyRewind,
@@ -33,6 +34,7 @@ import {
   createInitialHybridState,
   createInitialInterferenceState,
   createInitialMechWolfState,
+  createInitialNewMoonState,
   createInitialPumpkinGhostState,
   createInitialSeats,
   createInitialSeedWolfState,
@@ -46,17 +48,21 @@ import {
   formatChineseDay,
   generateSpeakingOrder as generateSpeakingOrderLogic,
   getDefaultRuleOverridesForBoard,
+  getEffectiveSheriffVoteWeightWithNewMoon,
   getExilePkSpeakingOrder,
   getNightSteps,
   getSeatEffectiveFaction,
   getSheriffLossReasonLabel,
   getSheriffPkSpeakingOrder,
   handleSheriffElectionExplode,
+  hasActiveNewMoonEvent,
   isFirstNightNoWolfKillBoard,
+  isNewMoonBoard,
   isSeatEffectiveWolf,
   isSheriffElectionActive,
   isValidPlayerCountForBoard,
   mergeRuleOverrides,
+  normalizeNewMoonState,
   normalizePlayerSeats,
   pickRandomDirection,
   resolveAlchemySnakeRevive,
@@ -103,7 +109,10 @@ import {
   withdrawSheriffCandidate as withdrawSheriffCandidateLogic,
   resolveAwakenedKnightDuel,
   resolveAwakenedWhiteWolfKingInduce,
+  rollShortSpeakSeatsForRound,
   rollSniperHunterCandidates,
+  setManualNewMoonEventsForRound,
+  shouldTriggerNewMoonOnNight,
 } from '../logic';
 import type { SheriffVoteResolution } from '../logic/sheriff';
 import type {
@@ -119,6 +128,7 @@ import type {
   HostModeConfig,
   KnightDuelResult,
   ManualVictoryOverrideKind,
+  NewMoonTriggeredEvent,
   NightActionDraft,
   OnlineJudgeSettings,
   RuleOverrides,
@@ -190,6 +200,7 @@ export type GameSnapshotData = Pick<
   | 'thirdPartySpecialState'
   | 'finalBatchState'
   | 'expansionBatchState'
+  | 'newMoonState'
   | 'speakingQueue'
   | 'currentSpeakerIndex'
   | 'speakingMeta'
@@ -253,6 +264,9 @@ export interface GameStore extends GameState {
   prevNightStep: () => void;
   checkEarlyNightVictory: () => boolean;
   finishNight: () => void;
+  rerollNewMoonEvents: (round?: number, rng?: () => number) => NewMoonTriggeredEvent[];
+  setManualNewMoonEvents: (eventIds: string[], round?: number) => NewMoonTriggeredEvent[];
+  rerollNewMoonShortSpeakSeats: (round?: number, rng?: () => number) => number[];
 
   /** 自動發言順序與單人倒數計時 */
   setDefaultSpeakDuration: (seconds: number) => void;
@@ -541,6 +555,7 @@ function createInitialGameState(): GameState & {
     thirdPartySpecialState: createInitialThirdPartySpecialState(),
     finalBatchState: createInitialFinalBatchState(),
     expansionBatchState: createInitialExpansionBatchState(),
+    newMoonState: createInitialNewMoonState(),
     dailyRandomDirection: 'clockwise',
     speakingQueue: [],
     currentSpeakerIndex: 0,
@@ -632,6 +647,7 @@ function captureGameSnapshot(state: GameStore): GameSnapshotData {
     thirdPartySpecialState: state.thirdPartySpecialState,
     finalBatchState: state.finalBatchState,
     expansionBatchState: state.expansionBatchState,
+    newMoonState: state.newMoonState ?? createInitialNewMoonState(),
     speakingQueue: state.speakingQueue,
     currentSpeakerIndex: state.currentSpeakerIndex,
     speakingMeta: state.speakingMeta,
@@ -850,10 +866,16 @@ export function migratePersistedGameState(
         ? (raw.ambientAudio as Partial<AmbientAudioSettings>)
         : {}),
     },
-    ruleOverrides: mergeRuleOverrides(
-      DEFAULT_RULE_OVERRIDES,
-      isPlainRecord(raw.ruleOverrides) ? (raw.ruleOverrides as Partial<RuleOverrides>) : undefined,
-    ),
+    ruleOverrides: (() => {
+      const merged = mergeRuleOverrides(
+        DEFAULT_RULE_OVERRIDES,
+        isPlainRecord(raw.ruleOverrides) ? (raw.ruleOverrides as Partial<RuleOverrides>) : undefined,
+      );
+      return {
+        ...merged,
+        newMoonEventCount: merged.newMoonEventCount === 2 ? 2 : 1,
+      };
+    })(),
     mechWolfState: {
       ...createInitialMechWolfState(),
       ...(isPlainRecord(raw.mechWolfState) ? raw.mechWolfState : {}),
@@ -914,6 +936,7 @@ export function migratePersistedGameState(
       ...createInitialExpansionBatchState(),
       ...(isPlainRecord(raw.expansionBatchState) ? raw.expansionBatchState : {}),
     },
+    newMoonState: normalizeNewMoonState(raw.newMoonState),
     sheriffState: {
       ...createInitialSheriffState(),
       ...(isPlainRecord(raw.sheriffState) ? (raw.sheriffState as Partial<SheriffState>) : {}),
@@ -1787,6 +1810,40 @@ export const useGameStore = create<GameStore>()(
           state.forceContinueAfterVictory,
         );
 
+        // 新月事件引擎：依開局設定（1 個＝僅第 1 晚；2 個＝第 1 晚＋第 2 晚各抽 1 個不重複事件）
+        let nextNewMoonState = normalizeNewMoonState(state.newMoonState);
+        let roundNewMoonEvents: NewMoonTriggeredEvent[] = [];
+        const configuredNewMoonCount = state.ruleOverrides.newMoonEventCount === 2 ? 2 : 1;
+        if (shouldTriggerNewMoonOnNight(state.selectedBoardId, state.round, configuredNewMoonCount)) {
+          const drawRes = applyNewMoonDrawForRound(nextNewMoonState, {
+            boardId: state.selectedBoardId,
+            round: state.round,
+            count: 1,
+            excludeCurrentRoundOnReroll: false,
+          });
+          nextNewMoonState = drawRes.state;
+          roundNewMoonEvents = drawRes.drawnEvents;
+          if (roundNewMoonEvents.length > 0) {
+            const eventSummary = `新月事件：${roundNewMoonEvents.map((e) => e.name).join('、')}`;
+            nextDayHistory = appendDayEvent(nextDayHistory, state.round, eventSummary, {
+              type: 'new_moon_event',
+              summary: eventSummary,
+            });
+          }
+        }
+        // 若已觸發「三氣周瑜 / 唐僧念經」，每日天亮隨機抽出 3 位 21 秒發言玩家
+        if (hasActiveNewMoonEvent(nextNewMoonState, 'nm_sha_three_angers')) {
+          const targetSeatsForRoll = deferNightDeaths ? resolvedInputSeats : result.seats;
+          const shortSeats = rollShortSpeakSeatsForRound(targetSeatsForRoll);
+          nextNewMoonState = {
+            ...nextNewMoonState,
+            shortSpeakSeatsByRound: {
+              ...(nextNewMoonState.shortSpeakSeatsByRound ?? {}),
+              [state.round]: shortSeats,
+            },
+          };
+        }
+
         const nextNightEntry = {
           round: state.round,
           draft: JSON.parse(JSON.stringify(state.currentNightDraft)) as NightActionDraft,
@@ -1823,6 +1880,7 @@ export const useGameStore = create<GameStore>()(
               : null,
           maskedWolfCheckResult: result.maskedWolfCheckResult ?? null,
           mediumSeerResult: result.mediumSeerResult ?? null,
+          ...(roundNewMoonEvents.length > 0 ? { newMoonEvents: roundNewMoonEvents } : {}),
         };
         const nextNightHistory = [
           ...state.nightHistory.filter((entry) => entry.round !== state.round),
@@ -1864,6 +1922,7 @@ export const useGameStore = create<GameStore>()(
           thirdPartySpecialState: result.thirdPartySpecialState,
           finalBatchState: result.finalBatchState,
           expansionBatchState: result.expansionBatchState,
+          newMoonState: nextNewMoonState,
           sheriffState: nextSheriffState,
           dailyRandomDirection: pickRandomDirection(),
           speakingQueue: [],
@@ -1893,6 +1952,140 @@ export const useGameStore = create<GameStore>()(
           phase: !deferNightDeaths && triggerGameOver ? 'game_over' : 'day_announcement',
           dayStage: initialDayStage,
         });
+      },
+
+      rerollNewMoonEvents: (targetRound, rng) => {
+        const state = get();
+        if (!isNewMoonBoard(state.selectedBoardId)) return [];
+        const roundToUse = targetRound ?? state.round;
+        const currentCount = Math.max(
+          1,
+          state.newMoonState?.recordsByRound?.[roundToUse]?.length ?? 1,
+        );
+        const { state: nextNewMoonBase, drawnEvents } = applyNewMoonDrawForRound(
+          state.newMoonState,
+          {
+            boardId: state.selectedBoardId,
+            round: roundToUse,
+            count: currentCount,
+            excludeCurrentRoundOnReroll: true,
+            rng,
+          },
+        );
+        let nextNewMoonState = nextNewMoonBase;
+        if (hasActiveNewMoonEvent(nextNewMoonState, 'nm_sha_three_angers')) {
+          nextNewMoonState = {
+            ...nextNewMoonState,
+            shortSpeakSeatsByRound: {
+              ...(nextNewMoonState.shortSpeakSeatsByRound ?? {}),
+              [roundToUse]: rollShortSpeakSeatsForRound(state.seats, rng),
+            },
+          };
+        }
+
+        const nextNightHistory = state.nightHistory.map((entry) =>
+          entry.round === roundToUse ? { ...entry, newMoonEvents: drawnEvents } : entry,
+        );
+        const eventSummary = `新月事件：${drawnEvents.map((e) => e.name).join('、')}`;
+        const cleanedDayHistory = state.dayHistory.map((entry) =>
+          entry.round === roundToUse
+            ? {
+                ...entry,
+                events: entry.events.filter((ev) => !ev.startsWith('新月事件：')),
+                structuredEvents: (entry.structuredEvents ?? []).filter(
+                  (se) => se.type !== 'new_moon_event',
+                ),
+              }
+            : entry,
+        );
+        const nextDayHistory =
+          drawnEvents.length > 0
+            ? appendDayEvent(cleanedDayHistory, roundToUse, eventSummary, {
+                type: 'new_moon_event',
+                summary: eventSummary,
+              })
+            : cleanedDayHistory;
+
+        set({
+          newMoonState: nextNewMoonState,
+          nightHistory: nextNightHistory,
+          dayHistory: nextDayHistory,
+        });
+        return drawnEvents;
+      },
+
+      setManualNewMoonEvents: (eventIds, targetRound) => {
+        const state = get();
+        if (!isNewMoonBoard(state.selectedBoardId)) return [];
+        const roundToUse = targetRound ?? state.round;
+        const { state: nextNewMoonBase, selectedEvents } = setManualNewMoonEventsForRound(
+          state.newMoonState,
+          {
+            boardId: state.selectedBoardId,
+            round: roundToUse,
+            eventIds,
+          },
+        );
+        let nextNewMoonState = nextNewMoonBase;
+        if (
+          hasActiveNewMoonEvent(nextNewMoonState, 'nm_sha_three_angers') &&
+          !(nextNewMoonState.shortSpeakSeatsByRound?.[roundToUse]?.length)
+        ) {
+          nextNewMoonState = {
+            ...nextNewMoonState,
+            shortSpeakSeatsByRound: {
+              ...(nextNewMoonState.shortSpeakSeatsByRound ?? {}),
+              [roundToUse]: rollShortSpeakSeatsForRound(state.seats),
+            },
+          };
+        }
+
+        const nextNightHistory = state.nightHistory.map((entry) =>
+          entry.round === roundToUse ? { ...entry, newMoonEvents: selectedEvents } : entry,
+        );
+        const cleanedDayHistory = state.dayHistory.map((entry) =>
+          entry.round === roundToUse
+            ? {
+                ...entry,
+                events: entry.events.filter((ev) => !ev.startsWith('新月事件：')),
+                structuredEvents: (entry.structuredEvents ?? []).filter(
+                  (se) => se.type !== 'new_moon_event',
+                ),
+              }
+            : entry,
+        );
+        const eventSummary = `新月事件：${selectedEvents.map((e) => e.name).join('、')}（手動指定）`;
+        const nextDayHistory =
+          selectedEvents.length > 0
+            ? appendDayEvent(cleanedDayHistory, roundToUse, eventSummary, {
+                type: 'new_moon_event',
+                summary: eventSummary,
+              })
+            : cleanedDayHistory;
+
+        set({
+          newMoonState: nextNewMoonState,
+          nightHistory: nextNightHistory,
+          dayHistory: nextDayHistory,
+        });
+        return selectedEvents;
+      },
+
+      rerollNewMoonShortSpeakSeats: (targetRound, rng) => {
+        const state = get();
+        const roundToUse = targetRound ?? state.round;
+        const base = normalizeNewMoonState(state.newMoonState);
+        const shortSeats = rollShortSpeakSeatsForRound(state.seats, rng);
+        set({
+          newMoonState: {
+            ...base,
+            shortSpeakSeatsByRound: {
+              ...(base.shortSpeakSeatsByRound ?? {}),
+              [roundToUse]: shortSeats,
+            },
+          },
+        });
+        return shortSeats;
       },
 
       setDefaultSpeakDuration: (seconds) => {
@@ -2585,7 +2778,11 @@ export const useGameStore = create<GameStore>()(
           votes,
           sheriffSeat: activeSheriffSeat,
           sheriffVoteWeight:
-            options.sheriffVoteWeight ?? state.ruleOverrides.sheriffVoteWeight ?? 1.5,
+            options.sheriffVoteWeight ??
+            getEffectiveSheriffVoteWeightWithNewMoon(
+              state.ruleOverrides.sheriffVoteWeight ?? 1.5,
+              state.newMoonState,
+            ),
           extraVotes: mergedExtraVotes,
           pkCandidates: state.exilePkCandidates,
           roundIndex: isPkRound ? 2 : 1,

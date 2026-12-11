@@ -428,3 +428,52 @@ export interface ExpansionBatchRuntimeState {
   captainLastBoardedSeat: number | null;
   lastAnnouncedWind: SirenWindDirection | null;
 }
+
+/** 新月事件分類 */
+export type NewMoonEventCategory =
+  | 'role_change'
+  | 'victory_change'
+  | 'skill'
+  | 'info'
+  | 'night_chat'
+  | 'other';
+
+/** 新月事件靜態定義 */
+export interface NewMoonEventDefinition {
+  id: string;
+  boardId: '12p-new-moon-advent' | '12p-shaitu-new-moon';
+  name: string;
+  category: NewMoonEventCategory;
+  description: string;
+  /** 簡短生效時機標籤（如「立即生效」「下夜生效」「第2天公布」「第3天公布」「常駐」） */
+  timingTag: string;
+}
+
+/** 單一已觸發的新月事件紀錄 */
+export interface NewMoonTriggeredEvent {
+  eventId: string;
+  name: string;
+  category: NewMoonEventCategory;
+  description: string;
+  timingTag: string;
+  /** 該事件最初於哪一輪（第幾晚天亮）觸發 */
+  triggeredRound: number;
+  /** 是否為法官手動指定（方便辨識線下實體抽卡同步） */
+  isManual?: boolean;
+}
+
+/** 單輪新月事件觸發紀錄 */
+export interface NewMoonRoundRecord {
+  round: number;
+  events: NewMoonTriggeredEvent[];
+}
+
+/** 新月事件持久化運行時狀態 */
+export interface NewMoonRuntimeState {
+  /** 依輪次儲存已觸發的新月事件紀錄 */
+  recordsByRound: Record<number, NewMoonTriggeredEvent[]>;
+  /** 單局已抽過的事件 ID 清單（確保單局不重複抽取） */
+  usedEventIds: string[];
+  /** 三氣周瑜／唐僧念經：各輪隨機抽出的 21 秒發言座號 */
+  shortSpeakSeatsByRound?: Record<number, number[]>;
+}

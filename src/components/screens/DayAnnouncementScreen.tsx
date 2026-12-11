@@ -22,6 +22,7 @@ import {
 } from '../common/displayHelpers';
 import { DayBurstSkillsPanel } from '../day/DayBurstSkillsPanel';
 import { DayStageStepper } from '../day/DayStageStepper';
+import { NewMoonEventCard } from '../day/NewMoonEventCard';
 import { NightStatusBanners } from '../day/NightStatusBanners';
 import { SheriffElectionPanel } from '../day/SheriffElectionPanel';
 import { SpeakingTimerPanel } from '../day/SpeakingTimerPanel';
@@ -205,6 +206,9 @@ export function DayAnnouncementScreen() {
             已解除自動勝負鎖定（法官強制繼續中）
           </div>
         )}
+
+        {/* 新月事件公布與操作卡片（警上與死訊階段展開，發言階段收斂為單行可展開） */}
+        <NewMoonEventCard compact={dayStage === 'speaking'} latestNight={latestNight} />
 
         {/* 階段一：警長競選（在報死訊之前；若房規設為警前公布熊咆哮則優先顯示） */}
         {dayStage === 'sheriff_election' && (

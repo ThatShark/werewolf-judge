@@ -137,6 +137,7 @@ export type DayStructuredEventType =
   | 'awakened_knight_duel'
   | 'vortex_vote'
   | 'wolf_beauty_charm_death'
+  | 'new_moon_event'
   | 'manual_judge'
   | 'victory_override_continue'
   | 'declare_winner';

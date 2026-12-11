@@ -164,6 +164,10 @@ export const RULE_TOGGLE_META: Record<
     label: '熊咆哮公布時機',
     description: '設定熊咆哮於「跟著夜晚死訊公布」或「警前公布」。',
   },
+  newMoonEventCount: {
+    label: '新月事件數量',
+    description: '設定單局觸發的新月事件數：1 個（僅第一晚）或 2 個（第一晚與第二晚各抽 1 個不重複）。',
+  },
   idiotNeedsExtraKill: {
     label: '白痴翻牌後需追刀',
     description: '開啟後，白痴白天翻牌免死仍計入存活神職，狼隊須追刀才會屠神。',
@@ -499,6 +503,11 @@ export function buildGameReplayText(
       }
       if (nightEntry.bearRoar) {
         lines.push(`  • 熊判定：${nightEntry.bearRoar.reason}`);
+      }
+      if (nightEntry.newMoonEvents && nightEntry.newMoonEvents.length > 0) {
+        for (const ev of nightEntry.newMoonEvents) {
+          lines.push(`  • 新月事件：${ev.name}（${ev.description}）`);
+        }
       }
       if (deaths.length === 0) {
         lines.push('  • 天亮結果：平安夜');
